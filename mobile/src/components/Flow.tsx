@@ -1,0 +1,68 @@
+import { type ReactNode, type Ref } from "react";
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, View, type ScrollViewInstance } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Icon, type IconName } from "./Icon";
+import { colors, T } from "./ui";
+
+/** The pages of the two assistants: a round back button, the title in the middle, and the main button always in reach. */
+export function Flow({ title, onBack, side, foot, page, children }: { title: string; onBack: () => void; side?: ReactNode; foot: ReactNode; page?: Ref<ScrollViewInstance>; children: ReactNode }) {
+  const edge = useSafeAreaInsets();
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <Image source={require("../../assets/setup-wave.png")} style={look.wave} resizeMode="stretch" accessible={false} />
+      <ScrollView ref={page} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: edge.top + 8, paddingBottom: 24, paddingHorizontal: 16 }}>
+        <View style={look.page}>
+          <View style={look.head}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={({ pressed }) => [look.round, pressed && { opacity: 0.7 }]}><Icon name="arrow" size={20} color={colors.text} /></Pressable>
+            <T size="heading" maxFontSizeMultiplier={1.2} style={{ flex: 1, textAlign: "center" }}>{title}</T>
+            <View style={{ minWidth: 48, alignItems: "flex-end" }}>{side}</View>
+          </View>
+          {children}
+        </View>
+      </ScrollView>
+      <View style={{ width: "100%", maxWidth: 640, alignSelf: "center", gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: Math.max(edge.bottom, 12) + 4 }}>{foot}</View>
+    </KeyboardAvoidingView>
+  );
+}
+
+export const Steps = ({ names, at }: { names: readonly string[]; at: number }) => (
+  <View accessible accessibilityLabel={`Step ${at + 1} of ${names.length}, ${names[at]}`} style={{ flexDirection: "row" }}>
+    {names.map((name, i) => (
+      <View key={name} style={{ flex: 1, alignItems: "center", gap: 6 }}>
+        {i > 0 && <View style={[look.line, i <= at && { backgroundColor: colors.primary }]} />}
+        <View style={[look.number, i <= at && { backgroundColor: colors.primary }]}>
+          {i < at ? <Icon name="tick" size={18} color={colors.white} /> : <T size="strong" maxFontSizeMultiplier={1.1} color={i === at ? colors.white : colors.text} style={{ fontSize: 15, lineHeight: 20 }}>{i + 1}</T>}
+        </View>
+        <T size={i === at ? "strong" : "small"} maxFontSizeMultiplier={1.1} numberOfLines={1} style={{ fontSize: 14, lineHeight: 19 }}>{name}</T>
+      </View>
+    ))}
+  </View>
+);
+
+export const Part = ({ icon, title, children }: { icon: IconName; title: string; children: ReactNode }) => (
+  <View style={[box.card, { gap: 16 }]}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Icon name={icon} /><T size="heading" style={{ flex: 1 }}>{title}</T></View>
+    {children}
+  </View>
+);
+
+export const Toggle = ({ text, on, onChange }: { text: string; on: boolean; onChange: (on: boolean) => void }) => (
+  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 52 }}>
+    <T style={{ flex: 1 }}>{text}</T>
+    <Switch accessibilityLabel={text} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={colors.white} value={on} onValueChange={onChange} />
+  </View>
+);
+
+export const box = StyleSheet.create({
+  card: { padding: 16, borderRadius: 18, backgroundColor: colors.card, boxShadow: "0 4px 14px rgba(41, 68, 136, 0.08)" },
+  badge: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg2 },
+});
+
+const look = StyleSheet.create({
+  wave: { position: "absolute", left: 0, right: 0, bottom: 0, width: "100%", height: 90 },
+  page: { width: "100%", maxWidth: 640, alignSelf: "center", gap: 20 },
+  head: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48 },
+  round: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.card, boxShadow: "0 4px 14px rgba(41, 68, 136, 0.08)", transform: [{ scaleX: -1 }] },
+  line: { position: "absolute", top: 15, left: "-50%", right: "50%", marginHorizontal: 20, height: 2, backgroundColor: colors.border },
+  number: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "#d5e4fc" },
+});

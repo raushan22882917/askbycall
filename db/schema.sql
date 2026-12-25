@@ -57,9 +57,11 @@ create index if not exists practice_calls_started on practice_calls (started_at)
 -- People who log in with Google have Google's id for them and no password.
 alter table users add column if not exists google_id text unique;
 alter table users alter column password_hash drop not null;
-do $$ begin
-  alter table users add constraint users_can_login check (password_hash is not null or google_id is not null);
-exception when duplicate_object then null; end $$;
+-- A guest is a visitor of the demo page. Guests cannot log in, and are deleted after one day with everything they did.
+alter table users add column if not exists guest boolean not null default false;
+alter table users drop constraint if exists users_can_login;
+alter table users add constraint users_can_login check (guest or password_hash is not null or google_id is not null);
+create index if not exists users_guest on users (created_at) where guest;
 
 -- The two AI assistants: "incoming" answers for the person, "outgoing" calls for them. Both use the tables below.
 create table if not exists ai_agent_settings (
@@ -68,6 +70,8 @@ create table if not exists ai_agent_settings (
   caller_note text not null default '' check (char_length(caller_note) <= 400),
   updated_at timestamptz not null default now()
 );
+-- When and how to answer, from the setup in the app. Empty until the person finishes it.
+alter table ai_agent_settings add column if not exists handling jsonb;
 
 create table if not exists outgoing_tasks (
   id uuid primary key default gen_random_uuid(),

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CARRIED_TASK } from "./carried";
 
-/** The task stays in this tab while the person signs up. It is never put in the web address. */
+/** The words stay in this tab. They are never put in the web address. */
 export function AskBox({ signedIn }: { signedIn: boolean }) {
   const router = useRouter();
   const [text, setText] = useState("");
@@ -19,13 +19,13 @@ export function AskBox({ signedIn }: { signedIn: boolean }) {
         } catch {
           // Storage can be turned off. The person can type the task again.
         }
-        router.push(signedIn ? "/dashboard" : "/signup");
+        router.push(signedIn ? "/dashboard" : "/demo");
       }}
     >
       <label htmlFor="ask">Which call are you avoiding?</label>
       <div className="ask-row">
         <input id="ask" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} autoComplete="off" placeholder="Clinic mein kal shaam ka appointment" />
-        <button className="button">Put it on my list</button>
+        <button className="button">{signedIn ? "Put it on my list" : "Try it now"}</button>
       </div>
     </form>
   );

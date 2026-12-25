@@ -96,6 +96,20 @@ ART |= {
     "robot-out": robot('<path d="M126 138C130 120 138 112 146 106L166 116C164 126 158 134 154 138Z" fill="#fff" opacity=".75"/><g transform="rotate(20 156 88)"><rect x="142" y="62" width="29" height="54" rx="8" fill="#fff" opacity=".85"/><rect x="146" y="66" width="21" height="46" rx="5.500" fill="url(#c)"/><rect x="149" y="70" width="15" height="34" rx="2.500" fill="#0c2a7d"/><circle cx="156.500" cy="108" r="1.700" fill="#fff"/></g><g fill="none" stroke="#2f7bf5" stroke-width="4" stroke-linecap="round"><path d="M160 42C168 39 178 44 181 52M156 29C172 22 190 32 194 48"/></g>'),
     "home-wave": """<svg viewBox="0 0 400 130" width="1200" height="390"><defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe1fd"/><stop offset="1" stop-color="#e6eefe" stop-opacity="0"/></linearGradient></defs>
 <path d="M120 60C190 78 250 38 300 20C340 6 370 6 400 12V130H60Z" fill="url(#a)"/><g fill="none" stroke="#7fb0f7" stroke-width="2.200" stroke-linecap="round"><path d="M318 48C324 42 327 54 332 46S338 44 341 50M344 38V58M348.500 30V66M353 36V60M357.500 26V70M362 32V64M366.500 38V58M370 50C374 40 377 54 382 46S389 50 393 46"/></g></svg>""",
+    "setup-back": '''<svg viewBox="0 0 360 170" width="1080" height="510"><defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c3dafd"/><stop offset="1" stop-color="#e6eefe" stop-opacity="0"/></linearGradient></defs>
+<path d="M0 62C50 26 96 30 140 74S230 120 270 66S330 26 360 44V170H0Z" fill="url(#a)"/><g fill="none" stroke="#8db8f8" stroke-width="6" stroke-linecap="round"><path d="M18 91V93M31 84V100M44 72V112M57 60V124M70 76V108M290 78V106M303 60V124M316 70V114M329 82V102M342 91V93"/></g></svg>''',
+    "setup-wave": '''<svg viewBox="0 0 400 90" width="1200" height="270"><path d="M0 34C70 6 130 18 200 44S330 40 400 12V90H0Z" fill="#dbe8fd"/><path d="M0 70C70 30 140 30 210 62S340 66 400 40V90H0Z" fill="#c3dafb"/></svg>''',
+    "caller-back": '''<svg viewBox="0 0 360 170" width="1080" height="510"><defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe1fd"/><stop offset="1" stop-color="#e6eefe" stop-opacity="0"/></linearGradient></defs>
+<path d="M0 90C44 56 84 40 128 74S216 60 262 26S340 40 360 62V170H0Z" fill="url(#a)"/><path d="M200 120C250 70 310 60 360 78V170H180Z" fill="url(#a)" opacity=".7"/></svg>''',
+    "i-info": icon('<circle cx="12" cy="12" r="9.500"/><path d="M12 11v6M12 7.300h.01"/>'),
+    "i-clock": icon('<circle cx="12" cy="12" r="9.500"/><path d="M12 6.500V12l3.500 2.500"/>'),
+    "i-clip": icon('<path d="M8.500 4H6.500A2.500 2.500 0 0 0 4 6.500v12A2.500 2.500 0 0 0 6.500 21h11a2.500 2.500 0 0 0 2.500-2.500v-12A2.500 2.500 0 0 0 17.500 4h-2"/><rect x="8.500" y="2" width="7" height="4.500" rx="1.500"/>'),
+    "i-tick": icon('<path d="M5 12.500l4.700 4.700L19 7.500" stroke-width="2.800"/>'),
+    "i-ban": icon('<circle cx="12" cy="12" r="9.500"/><path d="M5.500 5.500l13 13"/>'),
+    "i-minus": icon('<circle cx="12" cy="12" r="9.500"/><path d="M8 12h8"/>'),
+    "i-chat": icon('<path d="M6 3h12a3.500 3.500 0 0 1 3.500 3.500v7A3.500 3.500 0 0 1 18 17h-8l-5.500 4v-4.400A3.500 3.500 0 0 1 2.500 13.500v-7A3.500 3.500 0 0 1 6 3ZM8.500 10h.01M12 10h.01M15.500 10h.01"/>'),
+    "i-bolt": icon('<path d="M13.500 2.500L4 14h7l-1 7.500L20 10h-7.500Z"/>'),
+    "i-note": icon('<rect x="3" y="3" width="18" height="18" rx="3.500"/><path d="M8 8.500h8M8 12.500h8M8 16.500h4.500"/>'),
     "i-bell": icon('<path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.500 2 6.500H4S6 15 6 10ZM10 20.300a2.300 2.300 0 0 0 4 0"/>'),
     "i-gear": icon('<circle cx="12" cy="12" r="3.200"/><path d="M12 2.500l1.500 2.300 2.600-.8.9 2.600 2.700.4-.4 2.700 2.200 1.700-1.700 2.200.8 2.600-2.600.9-.4 2.700-2.700-.4L12 21.500l-2-2.100-2.700.4-.4-2.700-2.600-.9.8-2.600L3.400 11.400l2.200-1.700-.4-2.700 2.700-.4.9-2.600 2.600.8Z"/>'),
     "i-plus": icon('<circle cx="12" cy="12" r="9.500"/><path d="M12 7.500v9M7.500 12h9"/>'),

@@ -1,0 +1,52 @@
+// How the person wants their calls answered, from the setup in the app.
+
+export const AVAILABILITY = ["always", "unanswered", "unavailable", "schedule"] as const;
+export const STYLES = ["friendly", "formal", "brief"] as const;
+export const DETAILS = ["name", "reason", "time", "number"] as const;
+
+/** `when`, `days` and the times are kept for real calls. A test call is always answered. */
+export type Handling = {
+  when: (typeof AVAILABILITY)[number];
+  days: number[]; // 0 is Sunday
+  from: string; // 09:00
+  to: string;
+  style: (typeof STYLES)[number];
+  collect: (typeof DETAILS)[number][];
+  reminders: boolean;
+};
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Only known choices are kept. Null when something is wrong. */
+export function cleanHandling(input: unknown): Handling | null {
+  if (!input || typeof input !== "object") return null;
+  const { when, days, from, to, style, collect, reminders } = input as Record<string, unknown>;
+  const handling = {
+    when, from, to, style, reminders: reminders !== false,
+    days: [0, 1, 2, 3, 4, 5, 6].filter((day) => Array.isArray(days) && days.includes(day)),
+    collect: DETAILS.filter((detail) => Array.isArray(collect) && collect.includes(detail)),
+  } as Handling;
+  const fine = AVAILABILITY.includes(handling.when) && STYLES.includes(handling.style) && typeof from === "string" && TIME.test(from) && typeof to === "string" && TIME.test(to);
+  return fine && (when !== "schedule" || (handling.days.length > 0 && from !== to)) ? handling : null;
+}
+
+const MANNER = {
+  friendly: "One short, warm, everyday sentence, or two at most, together under 25 words.",
+  formal: "One short, formal and very polite sentence, or two at most, together under 25 words, as in a good office. Use the respectful form of the language.",
+  brief: "One plain sentence, under 12 words. Go straight to the next question, without repeating what the caller said.",
+};
+export const manner = (handling?: Handling | null) => MANNER[handling?.style ?? "friendly"];
+
+/** The list of what to ask. What the person switched off is not on it, but is still noted if the caller says it. */
+export function toFindOut(name: string, handling?: Handling | null) {
+  const asks = (detail: Handling["collect"][number]) => !handling || handling.collect.includes(detail);
+  const off = [!asks("name") && "who they are", !asks("reason") && "why they call", !asks("time") && "a day, time, price or amount", !asks("number") && "their phone number or a callback number"].filter(Boolean);
+  return [
+    asks("name") && "- Who is calling, and from which company or place",
+    asks("reason") ? `- Why they call, and the message for ${name}` : `- The message for ${name}`,
+    asks("time") && "- The day, time, price or amount, if there is one",
+    `- What ${name} must do${asks("time") ? ", and by when" : ""}`,
+    asks("number") && "- A number to call back, only if a call back is needed",
+    off.length && `Never ask for ${off.join(", or ")}. If the caller says it anyway, note it.`,
+  ].filter(Boolean).join("\n");
+}

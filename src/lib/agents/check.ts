@@ -123,8 +123,12 @@ export function futureDate(value: string | null, today: string, heard: string) {
 }
 
 /** Models like to write "none" or "not mentioned" instead of leaving a field empty. */
+/** Our label for the person in the script sometimes slips into a report. */
+export const noLabel = (text: string) =>
+  text.replace(/\bOTHER\b/g, (_, at: number) => (/[\u0900-\u097f]/.test(text) ? "सामने वाले" : /(^|[.!?]\s+)$/.test(text.slice(0, at)) ? "The other person" : "the other person"));
+
 export function orNull(value: string | null | undefined) {
-  const text = value?.trim();
+  const text = value && noLabel(value.trim());
   return !text || /^(null|none|n\/?a|nil|unknown|-+|not (mentioned|given|said|provided|specified|available|applicable).*|no .{0,20}(mentioned|given|provided).*|नहीं बताया.*|कोई नहीं)[.।]?$/i.test(text) ? null : text;
 }
 

@@ -3,6 +3,8 @@
 Tell it the phone call you keep putting off. You check the plan, the AI has the conversation, and you get a report.
 
 **Live:** https://askbycall.autobot360.com
+**Try it without an account:** https://askbycall.autobot360.com/demo
+**Android test app:** https://askbycall.autobot360.com/download/askbycall.apk
 **Track:** Stop Procrastinating, Sarvam Year-End Hackathon 2026
 
 ## What works today
@@ -16,7 +18,7 @@ Tell it the phone call you keep putting off. You check the plan, the AI has the 
 
 **No real phone rings yet.** You test both assistants by playing the other person.
 
-The two assistants are in the Android app (`mobile/`). The website has accounts, the call list and the practice call.
+Both assistants work in the browser on the Try it page, without an account, and in the Android app (`mobile/`). The website also has accounts, the call list and the practice call.
 
 ## How it uses Sarvam
 
@@ -30,7 +32,7 @@ The two assistants are in the Android app (`mobile/`). The website has accounts,
 
 ## Safety
 
-The AI always says it is an AI. It never pays, shares OTPs or card details, or books anything you did not allow. Your keys stay on the server. Only the words of an assistant call are saved, not the sound, and you can delete them.
+The AI always says it is an AI. It never pays, shares OTPs or card details, or books anything you did not allow. Your keys stay on the server. Only the words of an assistant call are saved, not the sound, and you can delete them. Talks on the Try it page are deleted after one day, and have daily limits.
 
 ## Run the website and server
 

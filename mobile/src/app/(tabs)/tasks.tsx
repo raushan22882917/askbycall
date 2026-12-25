@@ -20,7 +20,7 @@ export default function Tasks() {
             <T size="heading">Plans not called yet</T>
             {all.tasks.length ? <Plans tasks={all.tasks} /> : <T color={colors.text2}>Plans you have not started will wait here.</T>}
           </View>
-          <Button text="Create a task" onPress={() => router.push("/assistant/outgoing")} />
+          <Button text="Create a task" onPress={() => router.push({ pathname: "/assistant/outgoing", params: { mode: "new" } })} />
         </>
       )}
     </Page>

@@ -28,15 +28,20 @@ export type SessionDetail = {
 export type SessionRow = { id: string; kind: Kind; started_at: string; contact: string | null; summary: string | null; urgency: IncomingReport["urgency"] | null; status: OutgoingReport["status"] | null };
 export type Reminder = { id: string; session_id: string; content: string; due_on: string | null; late: boolean | null };
 export type Counts = { incoming: number; outgoing: number; completed: number };
-export type Overview = { counts: Counts; settings: { language: Language; note: string }; sessions: SessionRow[]; tasks: { id: string; request: string; status: string; contact: string; when?: string | null }[]; reminders: Reminder[] };
+export type Overview = { counts: Counts; settings: { language: Language; note: string; handling?: Handling | null }; sessions: SessionRow[]; tasks: { id: string; request: string; status: string; contact: string; when?: string | null }[]; reminders: Reminder[] };
+/** How the AI answers calls. `days` starts at 0 for Sunday, and the times look like 09:00. */
+export type Handling = {
+  when: "always" | "unanswered" | "unavailable" | "schedule"; days: number[]; from: string; to: string;
+  style: "friendly" | "formal" | "brief"; collect: ("name" | "reason" | "time" | "number")[]; reminders: boolean;
+};
 export type TaskDetail = { id: string; request: string; plan: Plan; status: "draft" | "approved" | "cancelled"; sessions: { id: string; started_at: string; status: string | null }[] };
 
 const assistant = <T = object>(method: string, path: string, body?: object) => request<T>(method, `/api/assistant/${path}`, body);
 
 export const getOverview = () => assistant<Overview>("GET", "overview");
-export const saveAssistant = (language: Language, note: string) => assistant("POST", "settings", { language, note });
+export const saveAssistant = (language: Language, note: string, handling: Handling) => assistant("POST", "settings", { language, note, handling });
 export const sendVoiceNote = async (audio: string) => (await assistant<{ text: string }>("POST", "voice-note", { audio })).text;
-export const addTask = async (words: string, chosen: { when?: string; language?: Language }) => (await assistant<{ id: string }>("POST", "tasks", { request: words, ...chosen })).id;
+export const addTask = async (words: string, chosen: { when?: string; language?: Language; contact?: string; phone?: string }) => (await assistant<{ id: string }>("POST", "tasks", { request: words, ...chosen })).id;
 export const getTask = (id: string) => assistant<TaskDetail>("GET", `tasks/${id}`);
 export const approveTask = (id: string, plan: Plan) => assistant("POST", `tasks/${id}/approve`, { plan });
 export const cancelTask = (id: string) => assistant("POST", `tasks/${id}/cancel`, {});

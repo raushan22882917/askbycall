@@ -7,7 +7,7 @@ const anek = Anek_Devanagari({ subsets: ["latin", "devanagari"], axes: ["wdth"],
 
 export const metadata: Metadata = {
   title: { default: "AskByCall: finish the calls you keep avoiding", template: "%s | AskByCall" },
-  description: "AskByCall plans the phone call you keep avoiding and lets you practise it with an AI voice, in Hindi or English.",
+  description: "Tell AskByCall the phone call you keep avoiding. An AI does the talking in 11 languages and writes you a report. Try it without an account.",
   applicationName: "AskByCall",
   openGraph: { siteName: "AskByCall", title: "AskByCall: finish the calls you keep avoiding", type: "website" },
 };

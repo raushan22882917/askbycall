@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Terms of Service", description: "The
 export const dynamic = "force-dynamic";
 
 const PARTS = [
-  ["What AskByCall does", "You tell it about a call you are putting off. It writes a plan, and you can practice that call with an AI voice. In the app, two AI assistants can also take messages for you and ask questions for you, as a test. It does not ring real phones today."],
+  ["What AskByCall does", "You tell it about a call you are putting off. It writes a plan, and you can practice that call with an AI voice. Two AI assistants can also take messages for you and ask questions for you, as a test, in the app and on the Try it page. It does not ring real phones today."],
   ["Your account", "Use your own email and keep your password private. You can delete your account at any time in Settings."],
   ["Use it fairly", "Do not use it to cheat, threaten or trouble anyone, or to pretend to be someone else."],
   ["Check what the AI says", "The AI can make mistakes. Check important things, like prices, dates and medical or legal matters, yourself."],

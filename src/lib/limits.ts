@@ -9,13 +9,13 @@ function hashed(value: string) {
   return createHmac("sha256", secret).update(value).digest("hex");
 }
 
-async function clientIp() {
+export async function clientIp() {
   // Our own web server adds the last address. Earlier ones can be made up by the sender.
   const forwarded = (await headers()).get("x-forwarded-for");
   return forwarded?.split(",").at(-1)?.trim() || "unknown";
 }
 
-async function tooMany(name: string, limit: number, minutes: number) {
+export async function tooMany(name: string, limit: number, minutes: number) {
   const key = hashed(name);
   // Record first, then count, so requests sent at the same moment cannot all slip through.
   await query("insert into auth_attempts (key) values ($1)", [key]);

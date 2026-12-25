@@ -13,4 +13,5 @@ cp scripts/migrate.mjs "$box/app/scripts/"
 cp deploy/Dockerfile "$box/app/"
 cp deploy/compose.yml "$box/"
 rm -f "$box"/app/.env*
-COPYFILE_DISABLE=1 tar -C "$box" -czf - app compose.yml | ssh "$1" 'set -e; cd /opt/askbycall; rm -rf app.new; mkdir app.new; tar -xzf - -C app.new --no-same-owner; rm -rf app.old; mv app app.old; mv app.new/app app; mv app.new/compose.yml compose.yml; rmdir app.new; chmod -R a+rX app; docker compose up -d --build --wait'
+rm -rf "$box/app/files" # The Android app has its own script, deploy/apk.sh.
+COPYFILE_DISABLE=1 tar -C "$box" -czf - app compose.yml | ssh "$1" 'set -e; cd /opt/askbycall; mkdir -p files; chmod 755 files; rm -rf app.new; mkdir app.new; tar -xzf - -C app.new --no-same-owner; rm -rf app.old; mv app app.old; mv app.new/app app; mv app.new/compose.yml compose.yml; rmdir app.new; chmod -R a+rX app; docker compose up -d --build --wait'

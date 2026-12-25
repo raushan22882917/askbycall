@@ -3,6 +3,7 @@ import { oneAtATime, query } from "../db";
 import type { User } from "../session";
 import { cleanRequest, isUuid, todayInIndia } from "../validate";
 import { nextReply, type Heard } from "./engine";
+import { cleanHandling, type Handling } from "./handling";
 import { incoming } from "./incoming";
 import { isLanguage, type Language } from "./language";
 import { cleanPlan, draftPlan, outgoing } from "./outgoing";
@@ -36,16 +37,23 @@ const TOMORROW = { problem: "You have reached today’s limit. Please come back 
 
 // ---- Settings of the incoming assistant ----
 
-export async function getSettings(user: User): Promise<{ language: Language; note: string }> {
-  const [row] = await query<{ language: string; note: string }>("select language, caller_note as note from ai_agent_settings where user_id = $1", [user.id]);
-  return { language: isLanguage(row?.language) ? row.language : user.language, note: row?.note ?? "" };
+export async function getSettings(user: User): Promise<{ language: Language; note: string; handling: Handling | null }> {
+  const [row] = await query<{ language: string; note: string; handling: unknown }>("select language, caller_note as note, handling from ai_agent_settings where user_id = $1", [user.id]);
+  return { language: isLanguage(row?.language) ? row.language : user.language, note: row?.note ?? "", handling: cleanHandling(row?.handling) };
 }
 
 export async function saveSettings(user: User, input: Record<string, unknown>) {
   const note = typeof input.note === "string" ? input.note.replace(/\s+/g, " ").trim() : "";
   if (!isLanguage(input.language) || note.length > 400) return { problem: "Please check the language and the note." };
-  await query("insert into ai_agent_settings (user_id, language, caller_note) values ($1, $2, $3) on conflict (user_id) do update set language = $2, caller_note = $3, updated_at = now()", [user.id, input.language, note]);
-  return { language: input.language, note };
+  const handling = input.handling === undefined ? null : cleanHandling(input.handling);
+  if (input.handling !== undefined && !handling) return { problem: "Please check when the AI should answer." };
+  // Without new choices, the earlier ones stay.
+  await query(
+    `insert into ai_agent_settings (user_id, language, caller_note, handling) values ($1, $2, $3, $4)
+     on conflict (user_id) do update set language = $2, caller_note = $3, handling = coalesce($4, ai_agent_settings.handling), updated_at = now()`,
+    [user.id, input.language, note, handling && JSON.stringify(handling)],
+  );
+  return getSettings(user);
 }
 
 // ---- Tasks of the outgoing assistant ----
@@ -65,14 +73,18 @@ export async function hearRequest(user: User, audio: unknown) {
 }
 
 /** `chosen` holds what the person picked with buttons. It goes into the plan as it is, so the AI cannot mix it up. */
-export async function addTask(user: User, input: unknown, chosen: { when?: unknown; language?: unknown } = {}) {
+export async function addTask(user: User, input: unknown, chosen: { when?: unknown; language?: unknown; contact?: unknown; phone?: unknown } = {}) {
   const request = cleanRequest(input);
+  const typed = (value: unknown, most: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, most) : "");
+  const phone = typed(chosen.phone, 20);
   if (!request) return { errors: { request: "Say what you need in 3 to 500 letters." } };
+  if (phone && !/^\+?[\d\s()-]{3,20}$/.test(phone)) return { errors: { phone: "Check this number, or leave it empty." } };
   if (await overLimit(user, "task-plan", PLANS_PER_DAY)) return TOMORROW;
   try {
-    const draft = await draftPlan(request, user.first_name, todayInIndia());
+    const draft = await draftPlan(request, user.first_name, todayInIndia(), typed(chosen.contact, 80));
     if ("refused" in draft) return { problem: "AskByCall does not make this kind of call. It can ask about appointments, shops, suppliers and repairs." };
-    if (typeof chosen.when === "string" && chosen.when.trim()) draft.plan.when = chosen.when.replace(/\s+/g, " ").trim().slice(0, 100);
+    if (phone) draft.plan.phone = phone;
+    draft.plan.when = typed(chosen.when, 100) || draft.plan.when;
     if (isLanguage(chosen.language)) draft.plan.language = chosen.language;
     const [task] = await query<{ id: string }>("insert into outgoing_tasks (user_id, request, plan) values ($1, $2, $3) returning id", [user.id, request, draft.plan]);
     return task;

@@ -7,6 +7,8 @@ services:
     container_name: askbycall-web
     restart: unless-stopped
     env_file: .env
+    environment: { FILES_DIR: /files }
+    volumes: [./files:/files:ro]
     mem_limit: 400m
     depends_on:
       db: { condition: service_healthy }

@@ -42,7 +42,7 @@ function Bar({ state, emitter, navigateToTab }: BottomTabBarProps) {
         <View style={{ width: 68 }} />
         {tabs.slice(2)}
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Create a task" onPress={() => router.push("/assistant/outgoing")} style={({ pressed }) => [look.add, { opacity: pressed ? 0.88 : 1 }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Create a task" onPress={() => router.push({ pathname: "/assistant/outgoing", params: { mode: "new" } })} style={({ pressed }) => [look.add, { opacity: pressed ? 0.88 : 1 }]}>
         <Icon name="add" size={30} color={colors.white} />
       </Pressable>
     </View>

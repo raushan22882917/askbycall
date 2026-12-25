@@ -16,6 +16,7 @@ export function Header({ user }: { user: User | null }) {
           </>
         ) : (
           <>
+            <Link href="/demo" className="navlink">Try it</Link>
             <Link href="/login" className="navlink">Log in</Link>
             <Link href="/signup" className="button">Sign up</Link>
           </>
