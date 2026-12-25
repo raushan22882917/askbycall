@@ -1,0 +1,47 @@
+import { router, useLocalSearchParams } from "expo-router";
+import { View } from "react-native";
+import { colors, Logo, Page, Quiet, T } from "@/components/ui";
+
+// Plain descriptions of what the app does today. Change them whenever the app changes.
+const PAGES = {
+  terms: {
+    title: "Terms of Service",
+    parts: [
+      ["What AskByCall does", "You tell it about a call you are putting off. It writes a plan, and you can practice that call with an AI voice. Two AI assistants can also take messages for you and ask questions for you, as a test in the app. It does not ring real phones today."],
+      ["Your account", "Use your own email and keep your password private. You can delete your account at any time in Settings."],
+      ["Use it fairly", "Do not use it to cheat, threaten or trouble anyone, or to pretend to be someone else."],
+      ["Check what the AI says", "The AI can make mistakes. Check important things, like prices, dates and medical or legal matters, yourself."],
+      ["An early version", "AskByCall is new. It may change or stop working at times, so do not depend on it for anything urgent."],
+    ],
+  },
+  privacy: {
+    title: "Privacy Policy",
+    parts: [
+      ["What we save", "Your first name, email, calls, plans, the text of practice and assistant calls, their results and reminders. Your password is saved only in a scrambled form that we cannot read. If you log in with Google, we get only your name, email and Google account number, never your Google password."],
+      ["Your recordings", "The sound of a practice call is saved only on your phone. We do not keep it on our server. The sound of a talk with an assistant is not saved at all, only the words."],
+      ["Who helps us", "Sarvam AI writes the plans and results, and runs the voice in practice and assistant calls. It receives your request, your plan and your voice during the call."],
+      ["Who can see your calls", "Other users cannot see your calls. The owner of AskByCall runs the server and can open saved text when it is needed to fix a problem."],
+      ["Deleting", "Deleting a call removes its plan, text, result and recording. Deleting your account in Settings removes everything we saved about you on our server, and the recordings on this phone."],
+    ],
+  },
+} as const;
+
+export default function Legal() {
+  const { page } = useLocalSearchParams<{ page?: string }>();
+  const { title, parts } = PAGES[page === "terms" ? "terms" : "privacy"];
+  return (
+    <Page>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+        <Logo />
+        <Quiet text="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/welcome"))} style={{ paddingHorizontal: 0 }} />
+      </View>
+      <T size="title">{title}</T>
+      {parts.map(([heading, text]) => (
+        <View key={heading} style={{ gap: 4 }}>
+          <T size="strong" accessibilityRole="header">{heading}</T>
+          <T color={colors.text2}>{text}</T>
+        </View>
+      ))}
+    </Page>
+  );
+}

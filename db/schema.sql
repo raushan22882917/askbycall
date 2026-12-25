@@ -1,0 +1,140 @@
+-- Safe to run more than once.
+create table if not exists users (
+  id uuid primary key default gen_random_uuid(),
+  email text not null unique check (email = lower(email)),
+  first_name text not null check (char_length(first_name) between 1 and 40),
+  password_hash text not null,
+  language text not null default 'hi' check (language in ('hi', 'en')),
+  created_at timestamptz not null default now()
+);
+
+-- Only a hash of the cookie is kept, so a copy of this table cannot be used to sign in.
+create table if not exists sessions (
+  token_hash text primary key,
+  user_id uuid not null references users (id) on delete cascade,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists sessions_user on sessions (user_id);
+
+create table if not exists tasks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users (id) on delete cascade,
+  request text not null check (char_length(request) between 3 and 500),
+  status text not null default 'draft'
+    check (status in ('draft', 'needs_answer', 'ready', 'calling', 'done', 'not_sure', 'not_done', 'no_answer', 'failed')),
+  waiting_since date not null default (now() at time zone 'Asia/Kolkata')::date,
+  created_at timestamptz not null default now()
+);
+create index if not exists tasks_user on tasks (user_id, waiting_since);
+
+-- Counts sign-in and sign-up attempts. Keys are keyed hashes, never a plain email or IP address.
+create table if not exists auth_attempts (
+  key text not null,
+  at timestamptz not null default now()
+);
+create index if not exists auth_attempts_key on auth_attempts (key, at);
+
+-- The call plan: who to call, the goal, the questions, the limits and what may be shared.
+alter table tasks add column if not exists card jsonb;
+
+-- One row per practice call. The card is copied, so later edits cannot change what the result is checked against.
+create table if not exists practice_calls (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users (id) on delete cascade,
+  task_id uuid not null references tasks (id) on delete cascade,
+  card jsonb not null,
+  started_at timestamptz not null default now(),
+  connected_at timestamptz,
+  ended_at timestamptz,
+  interaction_id text unique,
+  transcript jsonb,
+  result jsonb
+);
+create index if not exists practice_calls_user on practice_calls (user_id, started_at);
+create index if not exists practice_calls_started on practice_calls (started_at);
+
+-- People who log in with Google have Google's id for them and no password.
+alter table users add column if not exists google_id text unique;
+alter table users alter column password_hash drop not null;
+do $$ begin
+  alter table users add constraint users_can_login check (password_hash is not null or google_id is not null);
+exception when duplicate_object then null; end $$;
+
+-- The two AI assistants: "incoming" answers for the person, "outgoing" calls for them. Both use the tables below.
+create table if not exists ai_agent_settings (
+  user_id uuid primary key references users (id) on delete cascade,
+  language text not null default 'hi',
+  caller_note text not null default '' check (char_length(caller_note) <= 400),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists outgoing_tasks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users (id) on delete cascade,
+  request text not null check (char_length(request) between 3 and 500),
+  plan jsonb not null,
+  status text not null default 'draft' check (status in ('draft', 'approved', 'cancelled')),
+  approved_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists outgoing_tasks_user on outgoing_tasks (user_id, created_at);
+
+create table if not exists call_sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users (id) on delete cascade,
+  kind text not null check (kind in ('incoming', 'outgoing')),
+  task_id uuid references outgoing_tasks (id) on delete cascade,
+  -- What the assistant was given, copied so later edits cannot change what the report is checked against.
+  context jsonb not null,
+  language text not null,
+  turn int not null default 0,
+  quiet int not null default 0,
+  end_reason text,
+  started_at timestamptz not null default now(),
+  ended_at timestamptz,
+  check ((kind = 'outgoing') = (task_id is not null))
+);
+create index if not exists call_sessions_user on call_sessions (user_id, kind, started_at);
+create index if not exists call_sessions_started on call_sessions (started_at);
+
+create table if not exists call_transcripts (
+  session_id uuid not null references call_sessions (id) on delete cascade,
+  no int not null,
+  speaker text not null check (speaker in ('ai', 'person')),
+  content text not null,
+  language text not null,
+  cut boolean not null default false,
+  at timestamptz not null default now(),
+  primary key (session_id, no)
+);
+
+create table if not exists extracted_information (
+  session_id uuid primary key references call_sessions (id) on delete cascade,
+  user_id uuid not null references users (id) on delete cascade,
+  summary text not null,
+  data jsonb not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists follow_up_reminders (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users (id) on delete cascade,
+  session_id uuid not null references call_sessions (id) on delete cascade,
+  content text not null,
+  due_on date,
+  done_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists follow_up_reminders_user on follow_up_reminders (user_id, done_at, due_on);
+
+-- What the person allowed for one task, written down at the moment they approved it.
+create table if not exists call_permissions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users (id) on delete cascade,
+  task_id uuid not null references outgoing_tasks (id) on delete cascade,
+  action text not null,
+  decision text not null check (decision in ('allowed', 'ask_first')),
+  decided_at timestamptz not null default now(),
+  unique (task_id, action)
+);

@@ -1,0 +1,38 @@
+# AskByCall's own containers. The database has no public port; the shared web server reaches only the app.
+name: askbycall
+services:
+  web:
+    build: ./app
+    image: askbycall-web
+    container_name: askbycall-web
+    restart: unless-stopped
+    env_file: .env
+    mem_limit: 400m
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [private, web]
+  db:
+    image: postgres:16-alpine
+    container_name: askbycall-db
+    restart: unless-stopped
+    env_file: db.env
+    mem_limit: 256m
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U askbycall"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks: [private]
+networks:
+  private:
+  web:
+    external: true
+    name: digitalocean_internal
+volumes:
+  data:

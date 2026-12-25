@@ -1,0 +1,70 @@
+import "server-only";
+import { setting } from "../sarvam";
+import { LANGUAGES, writtenIn } from "./language";
+
+// Sarvam's three separate services: ears, thoughts and voice.
+const RATE = 16_000;
+const key = () => ({ "api-subscription-key": setting("SARVAM_API_KEY") });
+
+/** Raw 16-bit sound needs a short header before it is a wav file. */
+function wav(sound: Buffer) {
+  const head = Buffer.alloc(44);
+  head.write("RIFF", 0);
+  head.writeUInt32LE(36 + sound.length, 4);
+  head.write("WAVEfmt ", 8);
+  head.writeUInt32LE(16, 16);
+  head.writeUInt16LE(1, 20);
+  head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(RATE, 24);
+  head.writeUInt32LE(RATE * 2, 28);
+  head.writeUInt16LE(2, 32);
+  head.writeUInt16LE(16, 34);
+  head.write("data", 36);
+  head.writeUInt32LE(sound.length, 40);
+  return Buffer.concat([head, sound]);
+}
+
+/** Speech to text. It also finds the language. The sound is not kept. */
+export async function listen(sound: Buffer) {
+  const form = new FormData();
+  form.append("file", new Blob([new Uint8Array(wav(sound))], { type: "audio/wav" }), "speech.wav");
+  form.append("model", "saaras:v4");
+  form.append("mode", "transcribe");
+  form.append("language_code", "unknown");
+  const response = await fetch("https://api.sarvam.ai/speech-to-text", { method: "POST", headers: key(), body: form, signal: AbortSignal.timeout(15_000) });
+  if (!response.ok) throw new Error(`Sarvam speech to text answered ${response.status}`);
+  const { transcript, language_code, language_probability } = await response.json();
+  return { text: String(transcript ?? "").trim(), heard: language_code as string | null, sure: (language_probability as number | null) ?? 1 };
+}
+
+/** Text to speech. Returns raw 16 kHz sound, which is what the app plays. */
+export async function speak(text: string, voice: string) {
+  const response = await fetch("https://api.sarvam.ai/text-to-speech", {
+    method: "POST",
+    headers: { ...key(), "content-type": "application/json" },
+    body: JSON.stringify({ text, language_code: LANGUAGES[writtenIn(text)].speech, model: "bulbul:v4-flash", speaker: voice, speech_sample_rate: RATE }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error(`Sarvam text to speech answered ${response.status}`);
+  const file = Buffer.from((await response.json()).audios[0], "base64");
+  return file.subarray(file.indexOf("data") + 8);
+}
+
+export type Talk = { role: "assistant" | "user"; content: string }[];
+
+/** The model Sarvam made for live talk. It is fast, but only good for plain sentences, so plans and reports use 105B itself. */
+export async function think(system: string, talk: Talk) {
+  const send = () => fetch("https://api.sarvam.ai/v2/chat/completions", {
+    method: "POST",
+    headers: { ...key(), "content-type": "application/json" },
+    body: JSON.stringify({ model: "sarvam-105b-conversations", temperature: 0.2, max_tokens: 200, messages: [{ role: "system", content: system }, ...talk] }),
+    signal: AbortSignal.timeout(12_000),
+  });
+  let response = await send();
+  for (let wait = 1000; wait <= 2000 && (response.status === 429 || response.status >= 500); wait += 1000) {
+    await new Promise((done) => setTimeout(done, wait));
+    response = await send();
+  }
+  if (!response.ok) throw new Error(`Sarvam chat answered ${response.status}`);
+  return String((await response.json()).choices[0].message.content ?? "");
+}

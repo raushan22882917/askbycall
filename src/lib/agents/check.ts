@@ -1,0 +1,102 @@
+import { numbers, plain, UNSURE } from "../proof";
+import { writtenIn } from "./language";
+import type { Said } from "./types";
+
+// Checks what the models wrote against the words of the call. The model gives an opinion, the code decides.
+
+const WORDS: Record<string, number> = {
+  एक: 1, दो: 2, तीन: 3, चार: 4, पांच: 5, पाँच: 5, छह: 6, छः: 6, सात: 7, आठ: 8, नौ: 9, दस: 10, ग्यारह: 11, बारह: 12, सौ: 100, हज़ार: 1000, हजार: 1000,
+  साढ़े: 30, सवा: 15, पौने: 45, डेढ़: 5, ढाई: 5,
+  ek: 1, do: 2, teen: 3, char: 4, chaar: 4, panch: 5, paanch: 5, che: 6, chhe: 6, saat: 7, aath: 8, nau: 9, das: 10, gyarah: 11, barah: 12, sau: 100, hazar: 1000, hazaar: 1000, sadhe: 30, saadhe: 30,
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, hundred: 100, thousand: 1000, half: 30, quarter: 15,
+};
+
+/** All numbers in a text, also small ones said as words. "1,500" is one number. */
+export function heardNumbers(text: string) {
+  const together = text.replace(/(\d),(?=\d{2,3})/g, "$1");
+  const found = [...numbers(together), ...together.toLowerCase().split(/[^\p{L}\p{M}]+/u).flatMap((word) => WORDS[word.normalize("NFC")] ?? [])];
+  for (const [i, number] of [...found].entries()) if ([100, 1000].includes(found[i + 1]) && number < 100) found.push(number * found[i + 1]);
+  return found;
+}
+
+/** True if the text has a number that is not in what is known. 18:30 and 6:30 are the same time. */
+export function madeUpNumber(text: string, known: string) {
+  const allowed = new Set([0, 1, ...heardNumbers(known)]);
+  for (const number of [...allowed]) if (number > 0 && number <= 12) allowed.add(number + 12);
+  return numbers(text.replace(/(\d),(?=\d{2,3})/g, "$1")).some((number) => !allowed.has(number) && !allowed.has(number + 12));
+}
+
+/** Models sometimes change one digit of a long number. If only one number from the call is that close, it is put back. */
+export function fixNumbers<T extends string | null>(text: T, heard: string): T {
+  const said = [...new Set(heard.match(/\d{4,}/g) ?? [])];
+  return (text && text.replace(/\d{4,}/g, (number) => {
+    if (said.includes(number)) return number;
+    const close = said.filter((other) => other.length === number.length && [...other].filter((digit, i) => digit !== number[i]).length <= 2);
+    return close.length === 1 ? close[0] : number;
+  })) as T;
+}
+
+export const allWords = (lines: Said[]) => lines.map((line) => line.content).join(" ");
+
+/** The fields with numbers that were never said, so the person can check them. */
+export const doubtful = (fields: Record<string, string | null>, known: string) => Object.keys(fields).filter((name) => fields[name] && madeUpNumber(fields[name], known));
+
+/** The other person's own words on that line, or null. */
+export function wordsOn(lines: Said[], number: number) {
+  const line = lines[number - 1];
+  return line?.speaker === "person" && plain(line.content) ? line.content : null;
+}
+export const unsure = (words: string) => UNSURE.test(plain(words));
+
+/** Asks up to three times while the answer has mistakes that the code can see, and keeps the best one. */
+export async function careful<T>(read: () => Promise<T>, mistakes: (answer: T) => number) {
+  let best = await read();
+  for (let again = 0; again < 2 && mistakes(best); again++) {
+    const next = await read().catch(() => best);
+    if (mistakes(next) < mistakes(best)) best = next;
+  }
+  return best;
+}
+
+const WEEK = ["sunday|रविवार|इतवार|संडे", "monday|सोमवार|मंडे", "tuesday|मंगलवार|ट्यूज़डे", "wednesday|बुधवार", "thursday|गुरुवार|बृहस्पतिवार", "friday|शुक्रवार|फ्राइडे", "saturday|शनिवार|सैटरडे"];
+const NEAR = ["today|tonight|आज|aaj|अभी|तुरंत|right now", "tomorrow|कल|kal", "day after tomorrow|परसों|parso"];
+
+/** The days of the next week and a half that somebody really named. Models like to add a date nobody said. */
+export function saidDays(heard: string, today: string) {
+  const start = Date.parse(`${today}T00:00:00Z`);
+  const count = new Set(heardNumbers((heard.match(/\S+\s+(days?|दिन|din)(?=\P{L}|$)/giu) ?? []).join(" ")));
+  return Array.from({ length: 10 }, (_, i) => new Date(start + i * 86_400_000))
+    .filter((day, i) => count.has(i) || [WEEK[day.getUTCDay()], NEAR[i]].some((words) => words && new RegExp(`(^|\\P{L})(${words})(?=\\P{L}|$)`, "iu").test(heard)))
+    .map((day) => day.toISOString().slice(0, 10));
+}
+/** Those days as text, so their numbers count as said. */
+export const daysAsText = (days: string[]) => days.join(" ");
+
+/** True if someone clearly said that nothing may be written down. A wrong guess here would throw a message away. */
+export const refusesNotes = (words: string | null) =>
+  !!words && /(नहीं|ना |मत|not|n't|never|mat |nahi)/i.test(words) && /(लिख|नोट|सेव|रिकॉर्ड|रिकार्ड|write|writ|note|sav(e|ing)|record|likh)/i.test(words);
+
+/** Whole sentences in the wrong language. */
+export const wrongLanguage = (texts: (string | null)[], reader: string) => texts.filter((text) => text && text.trim().split(/\s+/).length > 3 && writtenIn(text) !== reader).length;
+
+/** "I cannot say yet" is a reply, but not an answer. */
+export const noAnswer = (text: string) =>
+  /(can ?not|can't|unable to|will not) (tell|say|give|confirm)|(do not|don't|does not|doesn't|did not|not) know|depends on|not sure|not decided|नहीं बता|पता नहीं|नहीं पता|निर्भर|देखने के बाद|देखकर (ही )?(पता|बता|चल)/i.test(text);
+
+/** A real date from today up to a year ahead that was named in the call, or null. */
+export function futureDate(value: string | null, today: string, heard: string) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== value) return null;
+  const days = (time - Date.parse(`${today}T00:00:00Z`)) / 86_400_000;
+  const said = saidDays(heard, today).includes(value) || heardNumbers(heard).includes(Number(value.slice(8)));
+  return days >= 0 && days <= 366 && said ? value : null;
+}
+
+/** Models like to write "none" or "not mentioned" instead of leaving a field empty. */
+export function orNull(value: string | null | undefined) {
+  const text = value?.trim();
+  return !text || /^(null|none|n\/?a|nil|unknown|-+|not (mentioned|given|said|provided|specified|available|applicable).*|no .{0,20}(mentioned|given|provided).*|नहीं बताया.*|कोई नहीं)[.।]?$/i.test(text) ? null : text;
+}
+
+export const script = (lines: Said[]) => lines.map((line, i) => `${i + 1}. ${line.speaker === "ai" ? "AI" : "OTHER"}: ${line.content.replace(/\s+/g, " ")}`).join("\n");

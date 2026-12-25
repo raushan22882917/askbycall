@@ -1,0 +1,270 @@
+import "server-only";
+import { oneAtATime, query } from "../db";
+import type { User } from "../session";
+import { cleanRequest, isUuid, todayInIndia } from "../validate";
+import { nextReply, type Heard } from "./engine";
+import { incoming } from "./incoming";
+import { isLanguage, type Language } from "./language";
+import { cleanPlan, draftPlan, outgoing } from "./outgoing";
+import { listen, speak, think } from "./speech";
+import { ACTIONS, type Agent, type Kind, type Plan, type Report, type Said } from "./types";
+
+// Connects the two assistants to the database. Everything is found by the person's own id.
+
+const PER_DAY = 25; // conversations for each person
+const ALL_PER_DAY = 150; // for the whole app, so the cost has a ceiling
+const PLANS_PER_DAY = 40;
+const LONGEST = 5 * 60; // seconds
+const MOST_SOUND = 30 * 32_000; // Sarvam takes 30 seconds at once.
+const LOCK = 7002;
+
+const GONE = { problem: "This is no longer here." };
+const FAILED = { problem: "The assistant could not answer. Please try again." };
+const AGENTS = { incoming, outgoing } as unknown as Record<Kind, Agent<unknown, Report>>;
+
+const log = (what: string, error: unknown) => console.error(`${what} failed:`, error instanceof Error ? error.message : "unknown error");
+
+async function overLimit(user: User, name: string, limit: number) {
+  const key = `${name}:${user.id}`;
+  await query("insert into auth_attempts (key) values ($1)", [key]);
+  const [{ count }] = await query<{ count: number }>("select count(*)::int as count from auth_attempts where key = $1 and at > now() - interval '1 day'", [key]);
+  return count > limit;
+}
+
+const TOMORROW = { problem: "You have reached today’s limit. Please come back tomorrow." };
+
+// ---- Settings of the incoming assistant ----
+
+export async function getSettings(user: User): Promise<{ language: Language; note: string }> {
+  const [row] = await query<{ language: string; note: string }>("select language, caller_note as note from ai_agent_settings where user_id = $1", [user.id]);
+  return { language: isLanguage(row?.language) ? row.language : user.language, note: row?.note ?? "" };
+}
+
+export async function saveSettings(user: User, input: Record<string, unknown>) {
+  const note = typeof input.note === "string" ? input.note.replace(/\s+/g, " ").trim() : "";
+  if (!isLanguage(input.language) || note.length > 400) return { problem: "Please check the language and the note." };
+  await query("insert into ai_agent_settings (user_id, language, caller_note) values ($1, $2, $3) on conflict (user_id) do update set language = $2, caller_note = $3, updated_at = now()", [user.id, input.language, note]);
+  return { language: input.language, note };
+}
+
+// ---- Tasks of the outgoing assistant ----
+
+/** Words from a voice note. The sound is not kept. */
+export async function hearRequest(user: User, audio: unknown) {
+  const sound = readSound(audio);
+  if (!sound) return { problem: "Nothing was heard. Please say it again." };
+  if (await overLimit(user, "voice-note", PLANS_PER_DAY)) return TOMORROW;
+  try {
+    const { text } = await listen(sound);
+    return text ? { text } : { problem: "Nothing was heard. Please say it again." };
+  } catch (error) {
+    log("Voice note", error);
+    return FAILED;
+  }
+}
+
+/** `chosen` holds what the person picked with buttons. It goes into the plan as it is, so the AI cannot mix it up. */
+export async function addTask(user: User, input: unknown, chosen: { when?: unknown; language?: unknown } = {}) {
+  const request = cleanRequest(input);
+  if (!request) return { errors: { request: "Say what you need in 3 to 500 letters." } };
+  if (await overLimit(user, "task-plan", PLANS_PER_DAY)) return TOMORROW;
+  try {
+    const draft = await draftPlan(request, user.first_name, todayInIndia());
+    if ("refused" in draft) return { problem: "AskByCall does not make this kind of call. It can ask about appointments, shops, suppliers and repairs." };
+    if (typeof chosen.when === "string" && chosen.when.trim()) draft.plan.when = chosen.when.replace(/\s+/g, " ").trim().slice(0, 100);
+    if (chosen.language === "hi" || chosen.language === "en") draft.plan.language = chosen.language;
+    const [task] = await query<{ id: string }>("insert into outgoing_tasks (user_id, request, plan) values ($1, $2, $3) returning id", [user.id, request, draft.plan]);
+    return task;
+  } catch (error) {
+    log("Task plan", error);
+    return { problem: "The plan could not be written. Please try again." };
+  }
+}
+
+export async function getTask(user: User, id: string) {
+  const [task] = await query("select id, request, plan, status from outgoing_tasks where id = $1 and user_id = $2", [id, user.id]);
+  if (!task) return null;
+  const sessions = await query("select s.id, s.started_at, e.data->>'status' as status from call_sessions s left join extracted_information e on e.session_id = s.id where s.task_id = $1 and s.user_id = $2 order by s.started_at desc limit 10", [id, user.id]);
+  return { ...task, sessions };
+}
+
+/** The person has seen the plan and says yes. Every permission is written down, also the ones they did not give. */
+export async function approveTask(user: User, id: string, input: unknown) {
+  const { plan, wrong } = cleanPlan((input ?? {}) as Record<string, unknown>);
+  if (!plan) return { wrong };
+  return oneAtATime(LOCK, async (run) => {
+    const [task] = await run<{ id: string }>("update outgoing_tasks set plan = $3, status = 'approved', approved_at = now() where id = $1 and user_id = $2 returning id", [id, user.id, plan]);
+    if (!task) return GONE;
+    for (const action of ACTIONS)
+      await run("insert into call_permissions (user_id, task_id, action, decision) values ($1, $2, $3, $4) on conflict (task_id, action) do update set decision = $4, decided_at = now()", [user.id, id, action, plan.allowed.includes(action) ? "allowed" : "ask_first"]);
+    return { id };
+  });
+}
+
+export async function cancelTask(user: User, id: string) {
+  await query("update outgoing_tasks set status = 'cancelled' where id = $1 and user_id = $2", [id, user.id]);
+  await query("update call_sessions set ended_at = now(), end_reason = 'cancelled' where task_id = $1 and user_id = $2 and ended_at is null", [id, user.id]);
+  await forgetTask(user, id);
+  return {};
+}
+
+/** A cancelled task without calls is of no use to anyone. */
+const forgetTask = (user: User, id: string) =>
+  query("delete from outgoing_tasks t where id = $1 and user_id = $2 and status = 'cancelled' and not exists (select 1 from call_sessions where task_id = t.id)", [id, user.id]);
+
+// ---- Conversations ----
+
+export async function startSession(user: User, kind: Kind, taskId?: unknown) {
+  let context: unknown;
+  if (kind === "outgoing") {
+    if (!isUuid(taskId)) return GONE;
+    const [task] = await query<{ plan: Plan; status: string }>("select plan, status from outgoing_tasks where id = $1 and user_id = $2", [taskId, user.id]);
+    if (!task) return GONE;
+    if (task.status !== "approved") return { problem: "Check and approve the plan first." };
+    // The written permissions decide, not the plan's own copy.
+    const allowed = await query<{ action: string }>("select action from call_permissions where task_id = $1 and user_id = $2 and decision = 'allowed'", [taskId, user.id]);
+    context = { name: user.first_name, reader: user.language, plan: { ...task.plan, allowed: ACTIONS.filter((action) => allowed.some((row) => row.action === action)) } };
+  } else {
+    context = { name: user.first_name, reader: user.language, ...(await getSettings(user)) };
+  }
+  const agent = AGENTS[kind];
+  const language = agent.language(context);
+  const greeting = agent.greeting(context, language);
+
+  const started = await oneAtATime(LOCK, async (run) => {
+    const [now] = await run<{ mine: number; everyone: number }>("select count(*) filter (where user_id = $1)::int as mine, count(*)::int as everyone from call_sessions where started_at > now() - interval '1 day'", [user.id]);
+    if (now.mine >= PER_DAY || now.everyone >= ALL_PER_DAY) return TOMORROW;
+    // One conversation at a time for each person.
+    await run("update call_sessions set ended_at = now(), end_reason = coalesce(end_reason, 'left') where user_id = $1 and ended_at is null", [user.id]);
+    const [session] = await run<{ id: string }>("insert into call_sessions (user_id, kind, task_id, context, language) values ($1, $2, $3, $4, $5) returning id", [user.id, kind, kind === "outgoing" ? taskId : null, context, language]);
+    await run("insert into call_transcripts (session_id, no, speaker, content, language) values ($1, 1, 'ai', $2, $3)", [session.id, greeting, language]);
+    return session;
+  });
+  if ("problem" in started) return started;
+  return { id: started.id, turn: 0, say: greeting, language, end: false, audio: await voiced(greeting, agent.voice) };
+}
+
+/** If the voice fails, the words still reach the screen. */
+async function voiced(text: string, voice: string) {
+  try {
+    return (await speak(text, voice)).toString("base64");
+  } catch (error) {
+    log("Voice", error);
+    return null;
+  }
+}
+
+function readSound(audio: unknown) {
+  if (typeof audio !== "string") return null;
+  const sound = Buffer.from(audio, "base64").subarray(0, MOST_SOUND);
+  return sound.length >= 6_400 ? sound.subarray(0, sound.length - (sound.length % 2)) : null; // Under 0.2 seconds is only a click.
+}
+
+type Session = { id: string; kind: Kind; context: unknown; language: Language; turn: number; quiet: number; age: number; started_at: string; ended_at: string | null; end_reason: string | null; task_id: string | null };
+
+async function ownSession(user: User, id: string) {
+  const [session] = await query<Session>("select id, kind, task_id, context, language, turn, quiet, started_at, ended_at, end_reason, extract(epoch from now() - started_at)::int as age from call_sessions where id = $1 and user_id = $2", [id, user.id]);
+  return session;
+}
+const linesOf = (id: string) => query<Said>("select speaker, content, language, cut from call_transcripts where session_id = $1 order by no", [id]);
+
+/** One turn: ears, language, thoughts, voice. `input` has audio, text, or neither when it was silent. */
+export async function takeTurn(user: User, id: string, input: Record<string, unknown>) {
+  const session = await ownSession(user, id);
+  if (!session) return GONE;
+  if (session.ended_at) return { problem: "This conversation is over." };
+  if (input.turn !== session.turn) return { problem: "This part was already answered." };
+  const agent = AGENTS[session.kind];
+  try {
+    const sound = readSound(input.audio);
+    const typed = typeof input.text === "string" ? input.text.trim().slice(0, 1000) : "";
+    const heard: Heard = typed ? { text: typed } : sound ? await listen(sound) : { text: input.audio ? "" : null };
+    const said = await linesOf(id);
+    const interrupted = input.interrupted === true;
+    if (interrupted && said.length) said[said.length - 1].cut = true;
+    const today = todayInIndia();
+    const next = await nextReply(
+      { instructions: agent.instructions(session.context, today), known: agent.known(session.context), said, heard, state: { language: session.language, quiet: session.quiet }, lateIn: session.age > LONGEST },
+      think,
+    );
+    const audio = await voiced(next.ai.content, agent.voice);
+    const saved = await oneAtATime(LOCK, async (run) => {
+      const [mine] = await run("update call_sessions set turn = turn + 1, language = $3, quiet = $4, end_reason = $5, ended_at = case when $5::text is null then null else now() end where id = $1 and turn = $2 and ended_at is null returning id", [id, session.turn, next.state.language, next.state.quiet, next.end]);
+      if (!mine) return false;
+      if (interrupted) await run("update call_transcripts set cut = true where session_id = $1 and no = $2", [id, said.length]);
+      for (const [i, line] of [next.person, next.ai].filter((line) => !!line).entries())
+        await run("insert into call_transcripts (session_id, no, speaker, content, language) values ($1, $2, $3, $4, $5)", [id, said.length + i + 1, line.speaker, line.content, line.language]);
+      return true;
+    });
+    // The person ended or cancelled the call while the assistant was thinking.
+    if (!saved) return { problem: "This conversation is over." };
+    return { turn: session.turn + 1, heard: next.person?.content ?? null, say: next.ai.content, language: next.state.language, end: !!next.end, audio };
+  } catch (error) {
+    log("Turn", error);
+    return FAILED;
+  }
+}
+
+/** Ends the conversation and writes its report once. It can be asked again if the first try failed. */
+export async function finishSession(user: User, id: string, reason?: unknown) {
+  const session = await ownSession(user, id);
+  if (!session) return GONE;
+  if (!session.ended_at) await query("update call_sessions set ended_at = now(), end_reason = $2 where id = $1 and ended_at is null", [id, reason === "cancelled" ? "cancelled" : "person_ended"]);
+  if (!(await query("select 1 from extracted_information where session_id = $1", [id])).length) {
+    const lines = await linesOf(id);
+    const agent = AGENTS[session.kind];
+    try {
+      const { report, reminders, keepWords } = lines.some((line) => line.speaker === "person")
+        ? await agent.report(session.context, lines, todayInIndia())
+        : { report: agent.nobody(session.context), reminders: [], keepWords: true };
+      await oneAtATime(LOCK, async (run) => {
+        const [first] = await run("insert into extracted_information (session_id, user_id, summary, data) select $1, $2, $3, $4 where exists (select 1 from call_sessions where id = $1) on conflict do nothing returning session_id", [id, user.id, report.summary, report]);
+        if (!first) return;
+        for (const { content, due_on } of reminders) await run("insert into follow_up_reminders (user_id, session_id, content, due_on) values ($1, $2, $3, $4)", [user.id, id, content.slice(0, 500), due_on]);
+        if (!keepWords) await run("delete from call_transcripts where session_id = $1", [id]);
+      });
+    } catch (error) {
+      log("Report", error);
+      return { problem: "The report could not be written yet. Please try again." };
+    }
+  }
+  return (await getSession(user, id)) ?? GONE;
+}
+
+export async function getSession(user: User, id: string): Promise<object | null> {
+  const [session] = await query(
+    `select s.id, s.kind, s.task_id, s.language, s.started_at, s.end_reason, s.ended_at is not null as ended, extract(epoch from s.ended_at - s.started_at)::int as seconds,
+            s.context->'plan'->>'contact' as contact, s.context->'plan'->>'phone' as phone, e.data as report
+       from call_sessions s left join extracted_information e on e.session_id = s.id where s.id = $1 and s.user_id = $2`,
+    [id, user.id],
+  );
+  if (!session) return null;
+  const reminders = await query("select id, content, due_on::text, done_at is not null as done from follow_up_reminders where session_id = $1 and user_id = $2 order by created_at", [id, user.id]);
+  return { ...session, lines: await linesOf(id), reminders };
+}
+
+export async function deleteSession(user: User, id: string) {
+  const [gone] = await query<{ task_id: string | null }>("delete from call_sessions where id = $1 and user_id = $2 returning task_id", [id, user.id]);
+  if (gone?.task_id) await forgetTask(user, gone.task_id);
+  return {};
+}
+
+export async function setReminder(user: User, id: string, done: boolean) {
+  await query("update follow_up_reminders set done_at = case when $3 then now() end where id = $1 and user_id = $2", [id, user.id, done]);
+  return {};
+}
+
+/** Everything for the assistants' own page. The two kinds of calls stay apart. */
+export async function overview(user: User) {
+  const [settings, sessions, tasks, reminders, [counts]] = await Promise.all([
+    getSettings(user),
+    query("select s.id, s.kind, s.started_at, s.context->'plan'->>'contact' as contact, e.summary, e.data->>'urgency' as urgency, e.data->>'status' as status from call_sessions s left join extracted_information e on e.session_id = s.id where s.user_id = $1 order by s.started_at desc limit 40", [user.id]),
+    query("select t.id, t.request, t.status, t.plan->>'contact' as contact, t.plan->>'when' as \"when\" from outgoing_tasks t where t.user_id = $1 and t.status <> 'cancelled' and not exists (select 1 from call_sessions s where s.task_id = t.id) order by t.created_at desc limit 20", [user.id]),
+    query("select id, session_id, content, due_on::text, due_on < $2::date as late from follow_up_reminders where user_id = $1 and done_at is null order by due_on nulls last, created_at desc limit 30", [user.id, todayInIndia()]),
+    // Completed means there is a report with something in it.
+    query(`select (select count(*)::int from call_sessions where user_id = $1 and kind = 'incoming') as incoming,
+      (select count(*)::int from outgoing_tasks where user_id = $1 and status <> 'cancelled') as outgoing,
+      (select count(*)::int from call_sessions s join extracted_information e on e.session_id = s.id where s.user_id = $1 and coalesce(e.data->>'status', '') not in ('no_answer', 'not_done')) as completed`, [user.id]),
+  ]);
+  return { settings, sessions, tasks, reminders, counts };
+}

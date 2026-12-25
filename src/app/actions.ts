@@ -1,0 +1,75 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { changeSettings, checkLogin, createAccount, removeAccount, saveTask, type Errors } from "@/lib/accounts";
+import { query } from "@/lib/db";
+import { endSession, requireUser, startSession } from "@/lib/session";
+import { isUuid } from "@/lib/validate";
+
+export type FormState = {
+  message?: string;
+  ok?: boolean;
+  errors?: Errors;
+  values?: { name?: string; email?: string; request?: string; since?: string };
+};
+
+const field = (form: FormData, name: string) => String(form.get(name) ?? "");
+
+/** Saves the task typed on the landing page before the person had an account. */
+async function saveCarriedTask(userId: string, form: FormData) {
+  if (form.get("task")) await saveTask(userId, { request: form.get("task") });
+}
+
+export async function signUp(_: FormState, form: FormData): Promise<FormState> {
+  const account = await createAccount({ name: form.get("name"), email: form.get("email"), password: form.get("password") });
+  if (!("id" in account)) return { ...account, values: { name: field(form, "name").slice(0, 80), email: field(form, "email").slice(0, 254) } };
+  await saveCarriedTask(account.id, form);
+  await startSession(account.id);
+  redirect("/dashboard");
+}
+
+export async function logIn(_: FormState, form: FormData): Promise<FormState> {
+  const account = await checkLogin({ email: form.get("email"), password: form.get("password") });
+  if (!("id" in account)) return { ...account, values: { email: field(form, "email").slice(0, 254) } };
+  await saveCarriedTask(account.id, form);
+  await endSession();
+  await startSession(account.id);
+  redirect("/dashboard");
+}
+
+export async function logOut() {
+  await endSession();
+  redirect("/");
+}
+
+export async function addTask(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const saved = await saveTask(user.id, { request: form.get("request"), since: form.get("since") });
+  if (!("id" in saved)) return { ...saved, values: { request: field(form, "request").slice(0, 600), since: field(form, "since") } };
+  revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+export async function deleteTask(form: FormData) {
+  const user = await requireUser();
+  const id = form.get("id");
+  if (isUuid(id)) await query("delete from tasks where id = $1 and user_id = $2", [id, user.id]);
+  revalidatePath("/dashboard");
+}
+
+export async function saveSettings(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const refused = await changeSettings(user.id, { name: form.get("name"), language: form.get("language") });
+  if (refused.errors) return refused;
+  revalidatePath("/dashboard", "layout");
+  return { ok: true, message: "Saved." };
+}
+
+export async function deleteAccount(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const refused = await removeAccount(user, form.get("password"));
+  if (refused.errors || refused.message) return refused;
+  await endSession();
+  redirect("/");
+}

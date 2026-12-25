@@ -1,0 +1,170 @@
+import { requestRecordingPermissionsAsync } from "expo-audio";
+import { File, Paths } from "expo-file-system";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
+import Voice from "@modules/voice";
+import { explain, Problem } from "./api";
+import { finishTalk, startTalk, takeTurn, type Kind, type Turn } from "./assistant";
+import { makeEars } from "./ears";
+import type { Line } from "./lines";
+import { BARS } from "./useVoiceCall";
+
+export type Phase = "idle" | "connecting" | "listening" | "thinking" | "speaking" | "reporting";
+const SILENCE = 9 / 0.04; // After 9 quiet seconds the AI asks if you are there.
+
+// The sound module always writes a file. For the assistants nobody agreed to a recording, so it is thrown away.
+const scratch = () => new File(Paths.cache, "assistant.wav");
+export async function openVoice() {
+  if (!(await requestRecordingPermissionsAsync()).granted) throw new Problem("AskByCall needs the microphone to hear you. Allow it in the phone’s settings, then try again.", { microphone: "blocked" });
+  try {
+    await Voice.start(scratch().uri);
+  } catch {
+    throw new Problem("The microphone could not start. Close other apps that use it, then try again.");
+  }
+}
+export async function closeVoice() {
+  await Voice.stop().catch(() => {});
+  if (scratch().exists) scratch().delete();
+}
+
+/** One talk with an assistant: it listens until you stop, sends that to our server, and plays the answer. */
+export function useAssistantCall(onDone: (id: string) => void) {
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [seconds, setSeconds] = useState(0);
+  const [levels, setLevels] = useState<number[]>([]);
+  const call = useRef<{ end: () => void; type: (text: string) => void } | null>(null);
+
+  const end = useCallback(() => call.current?.end(), []);
+  const type = useCallback((text: string) => call.current?.type(text), []);
+
+  // The microphone must not stay on when the app is not on screen, or the page is closed.
+  useEffect(() => {
+    const watcher = AppState.addEventListener("change", (state) => state === "background" && end());
+    return () => {
+      watcher.remove();
+      end();
+    };
+  }, [end]);
+
+  async function start(kind: Kind, task?: string) {
+    if (call.current) return;
+    let over = () => {};
+    const ended = new Promise<void>((done) => (over = done));
+    let left = false;
+    call.current = { end: () => { left = true; over(); }, type: () => {} };
+    setProblem(null);
+    setLines([]);
+    setSeconds(0);
+    setLevels([]);
+    setPhase("connecting");
+
+    let id = "";
+    const stops: { remove: () => void }[] = [];
+    try {
+      await openVoice(); // Asked first, so a blocked microphone never uses up a call.
+      const first = await startTalk(kind, task);
+      id = first.id;
+      const ears = makeEars();
+      const began = Date.now();
+      let now: Phase = "connecting";
+      let turn = first.turn;
+      let quiet = 0;
+      let shown = 0;
+      let failed = 0;
+      let interrupted = false;
+      let ending = false;
+      let speakingUntil = 0;
+      const go = (next: Phase) => setPhase((now = next));
+
+      const answer = (reply: Turn) => {
+        turn = reply.turn;
+        ending = reply.end;
+        setLines((all) => [...all, ...(reply.heard ? [{ role: "user" as const, content: reply.heard }] : []), { role: "assistant", content: reply.say }]);
+        ears.reset();
+        quiet = 0;
+        if (reply.audio && !left) {
+          Voice.play(reply.audio);
+          speakingUntil = Date.now() + 300; // The player needs a moment to take the sound.
+          go("speaking");
+        } else if (ending) over();
+        else go("listening");
+      };
+      const send = async (what: { audio?: string; text?: string }) => {
+        go("thinking");
+        try {
+          const reply = await takeTurn(id, { turn, interrupted, ...what });
+          if (left) return;
+          failed = 0;
+          interrupted = false;
+          setProblem(null);
+          answer(reply);
+        } catch (error) {
+          if (left) return;
+          setProblem(explain(error));
+          ears.reset();
+          quiet = 0;
+          if (++failed === 3 || explain(error).loggedOut) over();
+          else go("listening");
+        }
+      };
+
+      call.current.type = (text) => {
+        if (now !== "listening" && now !== "speaking") return;
+        if (ending) return;
+        if (now === "speaking") interrupted = true;
+        Voice.interrupt();
+        send({ text });
+      };
+      stops.push(
+        Voice.addListener("onInterrupted", () => { left = true; over(); }),
+        Voice.addListener("onSound", ({ audio, level }) => {
+          if (Date.now() - shown >= 100) { // Ten times a second is enough for the eye.
+            shown = Date.now();
+            setSeconds(Math.floor((shown - began) / 1000));
+            setLevels((all) => [...all.slice(1 - BARS), level]);
+          }
+          if (now === "speaking") {
+            if (Date.now() > speakingUntil && !Voice.isPlaying()) {
+              if (ending) return over();
+              ears.reset();
+              quiet = 0;
+              return go("listening");
+            }
+            // The person talks over the AI, so it stops and listens.
+            if (!ending && ears.hear(atob(audio), true).type === "started") {
+              Voice.interrupt();
+              interrupted = true;
+              quiet = 0;
+              go("listening");
+            }
+          } else if (now === "listening") {
+            const heard = ears.hear(atob(audio));
+            if (heard.type === "said") send({ audio: btoa(heard.sound) });
+            else if (heard.type !== "quiet") quiet = 0;
+            else if (++quiet > SILENCE) send({});
+          }
+        }),
+      );
+      if (!left) {
+        answer(first);
+        await ended;
+      }
+    } catch (error) {
+      setProblem(explain(error));
+    }
+    stops.forEach((stop) => stop.remove());
+    await closeVoice();
+    if (id) {
+      setPhase("reporting");
+      // If this fails, the call's own page offers to try again.
+      await finishTalk(id).catch(() => {});
+    }
+    call.current = null;
+    setPhase("idle");
+    if (id) onDone(id);
+  }
+
+  return { phase, live: phase !== "idle" && phase !== "reporting", problem, lines, seconds, levels, start, end, type };
+}

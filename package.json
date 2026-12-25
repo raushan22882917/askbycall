@@ -1,0 +1,36 @@
+{
+  "name": "askbycall",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=20.9"
+  },
+  "scripts": {
+    "dev": "next dev -p 3210",
+    "build": "next build",
+    "start": "next start -p 3210",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "node --env-file=.env.local scripts/migrate.mjs",
+    "test": "node --conditions=react-server --import tsx --test test/*.test.ts",
+    "try:assistants": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-assistants.mts"
+  },
+  "dependencies": {
+    "@sarvam/voice-agents-sdk": "0.0.42",
+    "jose": "^6.3.1",
+    "next": "^16.5.3",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}

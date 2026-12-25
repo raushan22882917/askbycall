@@ -1,0 +1,4 @@
+askbycall.autobot360.com {
+	encode zstd gzip
+	reverse_proxy askbycall-web:3000
+}

@@ -1,0 +1,58 @@
+import { request } from "./api";
+import type { Line } from "./lines";
+
+// The two AI assistants: one answers calls for the person, the other makes calls for them.
+
+export type Kind = "incoming" | "outgoing";
+export type Language = "hi" | "en";
+export type Action = "book" | "change" | "cancel";
+export type Plan = { contact: string; phone: string; purpose: string; questions: string[]; language: Language; when: string; limits: string; share: string; allowed: Action[] };
+
+export type IncomingReport = {
+  kind: "incoming"; summary: string; caller_name: string | null; caller_phone: string | null; organization: string | null; reason: string | null; message: string | null;
+  when: string | null; amount: string | null; commitment: string | null; urgency: "normal" | "soon" | "urgent"; follow_up_date: string | null; actions: string[]; check: string[];
+};
+export type OutgoingReport = {
+  kind: "outgoing"; status: "done" | "partly" | "not_done" | "no_answer"; summary: string; answers: { question: string; answer: string | null; words: string | null }[];
+  availability: string | null; when: string | null; price: string | null; extra: string | null; agreed: { action: Action; words: string } | null;
+  next: string | null; follow_up_date: string | null; needs_you: string | null; check: string[];
+};
+
+export type Turn = { turn: number; say: string; heard?: string | null; language: Language; end: boolean; audio: string | null };
+export type SessionDetail = {
+  id: string; kind: Kind; task_id: string | null; language: Language; started_at: string; ended: boolean; seconds: number | null; contact: string | null; phone: string | null;
+  report: IncomingReport | OutgoingReport | null; lines: { speaker: "ai" | "person"; content: string }[]; reminders: { id: string; content: string; due_on: string | null; done: boolean }[];
+};
+export type SessionRow = { id: string; kind: Kind; started_at: string; contact: string | null; summary: string | null; urgency: IncomingReport["urgency"] | null; status: OutgoingReport["status"] | null };
+export type Reminder = { id: string; session_id: string; content: string; due_on: string | null; late: boolean | null };
+export type Counts = { incoming: number; outgoing: number; completed: number };
+export type Overview = { counts: Counts; settings: { language: Language; note: string }; sessions: SessionRow[]; tasks: { id: string; request: string; status: string; contact: string; when?: string | null }[]; reminders: Reminder[] };
+export type TaskDetail = { id: string; request: string; plan: Plan; status: "draft" | "approved" | "cancelled"; sessions: { id: string; started_at: string; status: string | null }[] };
+
+const assistant = <T = object>(method: string, path: string, body?: object) => request<T>(method, `/api/assistant/${path}`, body);
+
+export const getOverview = () => assistant<Overview>("GET", "overview");
+export const saveAssistant = (language: Language, note: string) => assistant("POST", "settings", { language, note });
+export const sendVoiceNote = async (audio: string) => (await assistant<{ text: string }>("POST", "voice-note", { audio })).text;
+export const addTask = async (words: string, chosen: { when?: string; language?: Language }) => (await assistant<{ id: string }>("POST", "tasks", { request: words, ...chosen })).id;
+export const getTask = (id: string) => assistant<TaskDetail>("GET", `tasks/${id}`);
+export const approveTask = (id: string, plan: Plan) => assistant("POST", `tasks/${id}/approve`, { plan });
+export const cancelTask = (id: string) => assistant("POST", `tasks/${id}/cancel`, {});
+export const startTalk = (kind: Kind, task?: string) => assistant<Turn & { id: string }>("POST", "sessions", { kind, task });
+export const takeTurn = (id: string, turn: { turn: number; audio?: string; text?: string; interrupted?: boolean }) => assistant<Turn>("POST", `sessions/${id}/turn`, turn);
+export const finishTalk = (id: string) => assistant<SessionDetail>("POST", `sessions/${id}/finish`, {});
+export const getTalk = (id: string) => assistant<SessionDetail>("GET", `sessions/${id}`);
+export const deleteTalk = (id: string) => assistant("DELETE", `sessions/${id}`);
+export const setReminder = (id: string, done: boolean) => assistant("POST", `reminders/${id}`, { done });
+
+export const asLines = (lines: SessionDetail["lines"]): Line[] => lines.map((line) => ({ role: line.speaker === "ai" ? "assistant" : "user", content: line.content }));
+/** "2026-12-26" as "Sat 26 Dec". */
+export const day = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+export const moment = (time: string) => new Date(time).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+/** "Today, 10:24 AM", "Yesterday, 6:30 PM" or "26 Dec, 6:30 PM". */
+export function recently(time: string) {
+  const then = new Date(time);
+  const ago = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(time).setHours(0, 0, 0, 0)) / 86_400_000);
+  const clock = then.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }).toUpperCase();
+  return `${ago === 0 ? "Today" : ago === 1 ? "Yesterday" : then.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}, ${clock}`;
+}

@@ -1,0 +1,99 @@
+import { type ReactNode, useState } from "react";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextProps, type ViewStyle } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg from "./Phone";
+
+// The owner's colours, the same as on the website.
+export const colors = {
+  bg: "#f2f6fe", bg2: "#e6eefe", card: "#f8f9fd", primary: "#1d65e5", input: "#fbfcfe", border: "#c5d7f3", text: "#14213d", text2: "#294488",
+  muted: "#5c6b87", success: "#20a66b", warning: "#f2a640", error: "#f04452", errorText: "#b3364a", white: "#ffffff",
+};
+
+const sizes = StyleSheet.create({
+  title: { fontFamily: "Anek-SemiBold", fontSize: 30, lineHeight: 38 },
+  heading: { fontFamily: "Anek-SemiBold", fontSize: 22, lineHeight: 29 },
+  strong: { fontFamily: "Anek-SemiBold", fontSize: 17, lineHeight: 25 },
+  body: { fontFamily: "Anek", fontSize: 17, lineHeight: 25 },
+  small: { fontFamily: "Anek", fontSize: 15, lineHeight: 21 },
+});
+
+export function T({ size = "body", color = colors.text, style, ...rest }: TextProps & { size?: keyof typeof sizes; color?: string }) {
+  const heading = size === "title" || size === "heading";
+  return <Text accessibilityRole={heading ? "header" : undefined} maxFontSizeMultiplier={1.6} {...rest} style={[sizes[size], { color }, style]} />;
+}
+
+/** Room for the bottom bar on the pages that have it. */
+export const BAR = 96;
+
+export function Page({ children, refresh, bar }: { children: ReactNode; refresh?: React.ComponentProps<typeof ScrollView>["refreshControl"]; bar?: boolean }) {
+  const edge = useSafeAreaInsets();
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, paddingTop: edge.top, backgroundColor: colors.bg }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" refreshControl={refresh} contentContainerStyle={{ paddingTop: 4, paddingBottom: edge.bottom + (bar ? BAR + 16 : 32), paddingHorizontal: 20 }}>
+        <View style={{ width: "100%", maxWidth: 640, alignSelf: "center", gap: 20 }}>{children}</View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+export function Logo() {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48 }}>
+      <Svg size={24} color={colors.primary} />
+      <T size="heading">AskByCall</T>
+    </View>
+  );
+}
+
+type ButtonProps = { text: string; onPress: () => void; disabled?: boolean; label?: string; style?: ViewStyle };
+
+export function Button({ text, onPress, disabled, label, style, color = colors.primary, on = colors.white }: ButtonProps & { color?: string; on?: string }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+      style={({ pressed }) => [look.button, { backgroundColor: disabled ? colors.border : color, opacity: pressed ? 0.85 : 1 }, style]}>
+      <T size="strong" color={disabled ? colors.text2 : on}>{text}</T>
+    </Pressable>
+  );
+}
+
+export function Quiet({ text, onPress, disabled, label, style, color = colors.primary }: ButtonProps & { color?: string }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => [look.quiet, { opacity: pressed || disabled ? 0.5 : 1 }, style]}>
+      <T size="strong" color={color}>{text}</T>
+    </Pressable>
+  );
+}
+
+export function Field({ label, hint, error, style, children, value, onChangeText, ...input }: TextInputProps & { label: string; hint?: string; error?: string; children?: ReactNode }) {
+  // Text the person typed is never written back into the box: that drops letters when they arrive fast.
+  const [typed, setTyped] = useState<string>();
+  // Autocorrect is off because it turns Hindi written in English letters into other words.
+  return (
+    <View style={{ gap: 6 }}>
+      <T size="strong">{label}</T>
+      <View style={[look.field, { borderColor: error ? colors.error : colors.border, backgroundColor: input.editable === false ? colors.bg2 : colors.input }]}>
+        <TextInput accessibilityLabel={label} accessibilityHint={error ?? hint} placeholderTextColor={colors.muted} maxFontSizeMultiplier={1.6} autoCorrect={false} spellCheck={false} {...input}
+          value={value === typed ? undefined : value} onChangeText={(text) => { setTyped(text); onChangeText?.(text); }}
+          style={[look.input, input.multiline && { minHeight: 76, textAlignVertical: "top" }, style]} />
+        {children}
+      </View>
+      {(error || hint) && <T size="small" color={error ? colors.errorText : colors.text2}>{error || hint}</T>}
+    </View>
+  );
+}
+
+export function Notice({ text }: { text?: string | null | false }) {
+  return text ? <View accessibilityLiveRegion="polite" accessibilityRole="alert" style={look.notice}><T>{text}</T></View> : null;
+}
+
+export const Rule = ({ color = colors.border }) => <View style={{ height: 1, backgroundColor: color }} />;
+export const Waiting = () => <ActivityIndicator color={colors.primary} size="large" style={{ alignSelf: "flex-start" }} />;
+export const Dot = ({ color, size = 8 }: { color: string; size?: number }) => <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />;
+
+const look = StyleSheet.create({
+  button: { minHeight: 52, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  quiet: { minHeight: 48, paddingHorizontal: 8, alignItems: "center", justifyContent: "center" },
+  field: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderRadius: 10 },
+  input: { flex: 1, minHeight: 52, paddingHorizontal: 16, paddingVertical: 12, fontFamily: "Anek", fontSize: 17, color: colors.text },
+  notice: { padding: 16, borderWidth: 1, borderColor: colors.border, borderRadius: 10, backgroundColor: colors.bg2 },
+});
