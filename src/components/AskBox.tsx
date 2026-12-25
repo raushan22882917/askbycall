@@ -19,7 +19,7 @@ export function AskBox({ signedIn }: { signedIn: boolean }) {
         } catch {
           // Storage can be turned off. The person can type the task again.
         }
-        router.push(signedIn ? "/dashboard" : "/demo");
+        router.push(signedIn ? "/dashboard/to-call" : "/demo");
       }}
     >
       <label htmlFor="ask">Which call are you avoiding?</label>

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Header } from "@/components/Header";
 import { PracticeCall } from "@/components/PracticeCall";
 import type { Card } from "@/lib/card";
 import { query } from "@/lib/db";
@@ -22,13 +21,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     [id, user.id],
   );
   return (
-    <>
-      <Header user={user} />
-      <main className="wrap practice">
-        <Link href="/dashboard" className="back">All calls</Link>
+    <main className="d-page practice">
+        <Link href="/dashboard/to-call" className="back">To call</Link>
         <h1 dir="auto">{task.request}</h1>
         <PracticeCall taskId={id} saved={task.card} last={last ? { result: last.result, lines: last.transcript } : null} />
-      </main>
-    </>
+    </main>
   );
 }

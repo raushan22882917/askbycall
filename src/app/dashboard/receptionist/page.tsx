@@ -1,33 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { disconnectLine, requestLine } from "@/app/actions";
-import { Header } from "@/components/Header";
 import { ReceptionistForm } from "@/components/Receptionist";
 import { getSettings } from "@/lib/agents/sessions";
-import { query } from "@/lib/db";
 import { myLine } from "@/lib/lines";
 import { requireUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Receptionist" };
 
-type Row = { id: string; at: string; from: string | null; summary: string | null; urgency: string | null };
-
 export default async function Receptionist() {
   const user = await requireUser();
-  const [line, { knowledge, wishes }, calls] = await Promise.all([
-    myLine(user),
-    getSettings(user),
-    query<Row>(
-      `select s.id, to_char(s.started_at at time zone 'Asia/Kolkata', 'FMDD Mon, FMHH12:MI AM') as at, s.context->>'from' as "from", e.summary, e.data->>'urgency' as urgency
-         from call_sessions s left join extracted_information e on e.session_id = s.id
-        where s.user_id = $1 and s.interaction_id is not null order by s.started_at desc limit 50`,
-      [user.id],
-    ),
-  ]);
+  const [line, { knowledge, wishes }] = await Promise.all([myLine(user), getSettings(user)]);
   return (
-    <>
-      <Header user={user} />
-      <main className="wrap receptionist">
+    <main className="d-page receptionist">
         <div>
           <h1>Your AI receptionist</h1>
           <p className="lead">It answers when you cannot, tells callers what you wrote here, and takes a message.</p>
@@ -66,22 +51,7 @@ export default async function Receptionist() {
           <ReceptionistForm saved={{ knowledge, wishes }} />
         </section>
 
-        <section aria-labelledby="calls">
-          <h2 id="calls">Calls it answered</h2>
-          {calls.length === 0 ? <p>No calls yet.</p> : (
-            <ol className="answered">
-              {calls.map((call) => (
-                <li key={call.id}>
-                  <Link href={`/dashboard/receptionist/${call.id}`}>
-                    <span className="meta">{call.at}{call.from && `, from ${call.from}`}{call.urgency === "urgent" && <b className="urgent"> Urgent</b>}</span>
-                    <span dir="auto">{call.summary ?? "The report is being written"}</span>
-                  </Link>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-      </main>
-    </>
+        <p><Link href="/dashboard/history?kind=phone">See the calls it answered</Link></p>
+    </main>
   );
 }

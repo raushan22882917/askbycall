@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { changeSettings, checkLogin, createAccount, removeAccount, saveTask, type Errors } from "@/lib/accounts";
+import { changeSettings, checkLogin, createAccount, enterWithGoogle, removeAccount, saveTask, type Errors } from "@/lib/accounts";
 import { query } from "@/lib/db";
-import { deleteSession, saveKnowledge } from "@/lib/agents/sessions";
+import { deleteSession, saveKnowledge, setReminder } from "@/lib/agents/sessions";
 import { askForLine, leaveLine } from "@/lib/lines";
 import { endSession, requireUser, startSession } from "@/lib/session";
 import { isUuid } from "@/lib/validate";
@@ -40,6 +40,16 @@ export async function logIn(_: FormState, form: FormData): Promise<FormState> {
   redirect("/dashboard");
 }
 
+/** Logs in with Google, or makes the account the first time. The app uses the same rule. */
+export async function continueWithGoogle(_: FormState, form: FormData): Promise<FormState> {
+  const account = await enterWithGoogle(form.get("proof"));
+  if (!("id" in account)) return account;
+  await saveCarriedTask(account.id, form);
+  await endSession();
+  await startSession(account.id);
+  redirect("/dashboard");
+}
+
 export async function logOut() {
   await endSession();
   redirect("/");
@@ -49,7 +59,7 @@ export async function addTask(_: FormState, form: FormData): Promise<FormState> 
   const user = await requireUser();
   const saved = await saveTask(user.id, { request: form.get("request"), since: form.get("since") });
   if (!("id" in saved)) return { ...saved, values: { request: field(form, "request").slice(0, 600), since: field(form, "since") } };
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
   return { ok: true };
 }
 
@@ -57,7 +67,7 @@ export async function deleteTask(form: FormData) {
   const user = await requireUser();
   const id = form.get("id");
   if (isUuid(id)) await query("delete from tasks where id = $1 and user_id = $2", [id, user.id]);
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
 }
 
 export async function saveSettings(_: FormState, form: FormData): Promise<FormState> {
@@ -75,7 +85,7 @@ export async function saveReceptionist(_: ReceptionistState, form: FormData): Pr
   const values = { knowledge: field(form, "knowledge").slice(0, 20_000), wishes: field(form, "wishes").slice(0, 20_000) };
   const { errors } = await saveKnowledge(user, values);
   if (errors) return { errors, values };
-  revalidatePath("/dashboard/receptionist");
+  revalidatePath("/dashboard", "layout");
   return { ok: true };
 }
 
@@ -83,22 +93,29 @@ export async function deleteAnswered(form: FormData) {
   const user = await requireUser();
   const id = form.get("id");
   if (isUuid(id)) await deleteSession(user, id);
-  redirect("/dashboard/receptionist");
+  redirect("/dashboard/history");
+}
+
+export async function markReminder(form: FormData) {
+  const user = await requireUser();
+  const id = form.get("id");
+  if (isUuid(id)) await setReminder(user, id, form.get("done") === "1");
+  revalidatePath("/dashboard", "layout");
 }
 
 export async function requestLine() {
   await askForLine(await requireUser());
-  revalidatePath("/dashboard/receptionist");
+  revalidatePath("/dashboard", "layout");
 }
 
 export async function disconnectLine() {
   await leaveLine(await requireUser());
-  revalidatePath("/dashboard/receptionist");
+  revalidatePath("/dashboard", "layout");
 }
 
 export async function deleteAccount(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
-  const refused = await removeAccount(user, form.get("password"));
+  const refused = await removeAccount(user, form.get("password"), form.get("proof"));
   if (refused.errors || refused.message) return refused;
   await endSession();
   redirect("/");

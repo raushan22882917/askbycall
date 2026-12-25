@@ -7,7 +7,10 @@ export type GooglePerson = { googleId: string; email: string; name: string };
 const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
 const clientIds = () => (process.env.GOOGLE_CLIENT_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean);
 
-/** Reads the proof the Google button gives the app. Returns null unless Google signed it, for this app, and it is still fresh. */
+/** The public ID the website gives to the Google button. It is the first one, and empty when Google login is not set up. */
+export const webClientId = () => clientIds()[0] ?? "";
+
+/** Reads the proof the Google button gives the website or the app. Returns null unless Google signed it, for this app, and it is still fresh. */
 export async function readGoogleProof(proof: unknown, apps = clientIds(), keys: JWTVerifyGetKey = googleKeys): Promise<GooglePerson | null> {
   if (typeof proof !== "string" || !proof || !apps.length) return null;
   try {

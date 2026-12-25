@@ -127,6 +127,11 @@ td + td, th + th { padding-left: 24px; width: 44%; }
 .password { position: relative; }
 .password .textbutton { position: absolute; right: 0; top: 29px; }
 .password input { padding-right: 72px; }
+.ways { display: grid; gap: 16px; margin-bottom: 20px; }
+.google { min-height: 48px; display: grid; align-content: center; }
+.or { display: flex; align-items: center; gap: 16px; color: var(--text-2); }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.agree { margin-top: 20px; color: var(--text-2); font-size: 0.875rem; }
 .switch { margin-top: 24px; color: var(--text-2); }
 .switch a { display: inline-block; padding-block: 12px; }
 .note { display: grid; place-items: center; padding: 48px; border-radius: 16px; background: var(--primary); }

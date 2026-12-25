@@ -10,9 +10,7 @@ export function Header({ user }: { user: User | null }) {
       <nav aria-label="Main">
         {user ? (
           <>
-            <Link href="/dashboard" className="navlink">Calls</Link>
-            <Link href="/dashboard/receptionist" className="navlink">Receptionist</Link>
-            <Link href="/dashboard/settings" className="navlink">Settings</Link>
+            <Link href="/dashboard" className="navlink">Dashboard</Link>
             <form action={logOut}><button className="navlink">Log out</button></form>
           </>
         ) : (

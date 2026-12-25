@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
-import { logIn, signUp, type FormState } from "@/app/actions";
+import { startTransition, useActionState, useEffect, useState } from "react";
+import { continueWithGoogle, logIn, signUp, type FormState } from "@/app/actions";
 import { CARRIED_TASK } from "./carried";
 import { Field } from "./Field";
+import { GoogleButton } from "./GoogleButton";
 
-export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+export function AuthForm({ mode, google }: { mode: "login" | "signup"; google: string }) {
   const isSignup = mode === "signup";
   const [state, action, pending] = useActionState<FormState, FormData>(isSignup ? signUp : logIn, {});
+  const [googleState, enterGoogle, googlePending] = useActionState<FormState, FormData>(continueWithGoogle, {});
   const [task, setTask] = useState("");
   const [show, setShow] = useState(false);
 
@@ -18,10 +20,25 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     } catch {}
   }, []);
 
+  function withGoogle(proof: string) {
+    const form = new FormData();
+    form.set("proof", proof);
+    if (task) form.set("task", task);
+    startTransition(() => enterGoogle(form));
+  }
+
   return (
     <main className="wrap auth">
       <div className="auth-form">
         <h1>{isSignup ? "Create your account" : "Log in"}</h1>
+        {google && (
+          <div className="ways">
+            {googleState.message && !googlePending && <p className="notice" role="alert">{googleState.message}</p>}
+            <GoogleButton clientId={google} onProof={withGoogle} />
+            <p role="status" className={googlePending ? undefined : "sr"}>{googlePending ? "Logging you in" : ""}</p>
+            <p className="or">Or use your email</p>
+          </div>
+        )}
         <form action={action} className="stack" noValidate>
           {task && <input type="hidden" name="task" value={task} />}
           {state.message && <p className="notice" role="alert">{state.message}</p>}
@@ -37,8 +54,9 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               error={state.errors?.password} />
             <button type="button" className="textbutton" aria-pressed={show} onClick={() => setShow(!show)}>{show ? "Hide" : "Show"}<span className="sr"> password</span></button>
           </div>
-          <button className="button" disabled={pending}>{pending ? "One moment" : isSignup ? "Create account" : "Log in"}</button>
+          <button className="button" disabled={pending || googlePending}>{pending ? "One moment" : isSignup ? "Create account" : "Log in"}</button>
         </form>
+        <p className="agree">By continuing, you agree to our <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</p>
         <p className="switch">
           {isSignup ? <>Already have an account? <Link href="/login">Log in</Link></> : <>New here? <Link href="/signup">Create an account</Link></>}
         </p>
