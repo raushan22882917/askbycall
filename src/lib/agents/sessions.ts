@@ -7,6 +7,8 @@ import { secretIn } from "./guard";
 import { activeStatus, cleanHandling, MOST_STATUS, untilAfter, type Handling, type Status } from "./handling";
 import { incoming } from "./incoming";
 import { isLanguage, type Language } from "./language";
+import { keepLead } from "./leads";
+import { analyse, type Analysis } from "./minutes";
 import { cleanPlan, draftPlan, outgoing } from "./outgoing";
 import { againstTheRules } from "./rules";
 import { listen, speak, think } from "./speech";
@@ -295,15 +297,19 @@ export async function finishSession(user: User, id: string, reason?: unknown) {
     const agent = AGENTS[session.kind];
     try {
       const lines = said.some((line) => line.speaker === "person") ? await withMeaning(said, user.language) : said;
-      const { report, reminders, keepWords } = lines.some((line) => line.speaker === "person")
-        ? await agent.report(session.context, lines, todayInIndia())
-        : { report: agent.nobody(session.context), reminders: [], keepWords: true };
+      const spoke = lines.some((line) => line.speaker === "person");
+      // Both read the same words at the same time. Without the minutes, the report is still saved.
+      const [{ report, reminders, keepWords }, found] = await Promise.all([
+        spoke ? agent.report(session.context, lines, todayInIndia()) : { report: agent.nobody(session.context), reminders: [], keepWords: true },
+        spoke ? readMinutes(session, lines, 12) : null,
+      ]);
       await oneAtATime(LOCK, async (run) => {
         const [first] = await run("insert into extracted_information (session_id, user_id, summary, data) select $1, $2, $3, $4 where exists (select 1 from call_sessions where id = $1) on conflict do nothing returning session_id", [id, user.id, report.summary, report]);
         if (!first) return;
         for (const [i, line] of lines.entries()) if (line.translation) await run("update call_transcripts set translation = $3 where session_id = $1 and no = $2", [id, i + 1, line.translation]);
         for (const { content, due_on } of reminders) await run("insert into follow_up_reminders (user_id, session_id, content, due_on) values ($1, $2, $3, $4)", [user.id, id, content.slice(0, 500), due_on]);
         if (!keepWords) await run("delete from call_transcripts where session_id = $1", [id]);
+        else if (found) await saveMinutes(run, user, session, found);
       });
     } catch (error) {
       log("Report", error);
@@ -313,10 +319,45 @@ export async function finishSession(user: User, id: string, reason?: unknown) {
   return (await getSession(user, id)) ?? GONE;
 }
 
+const readMinutes = (session: Session, lines: Said[], patience?: number) => {
+  const { name, reader, plan } = session.context as { name: string; reader: Language; plan?: Plan };
+  return analyse(lines, { name, reader, kind: session.kind, contact: plan?.contact, purpose: plan?.purpose }, todayInIndia(), patience).catch((error) => { log("Minutes", error); return null; });
+};
+
+async function saveMinutes(run: typeof query, user: User, session: Session, { minutes, lead }: Analysis) {
+  // The report names what the person must do. It fills the gap when the minutes missed that.
+  if (minutes && !minutes.tasks.some((task) => task.who === "you")) {
+    const mine = await run<{ content: string; due_on: string | null }>("select content, to_char(due_on, 'YYYY-MM-DD') as due_on from follow_up_reminders where session_id = $1 order by created_at", [session.id]);
+    minutes.tasks.unshift(...mine.map(({ content, due_on }) => ({ text: content, who: "you" as const, due_on })));
+  }
+  if (minutes) await run("update extracted_information set minutes = $2 where session_id = $1 and minutes is null", [session.id, minutes]);
+  const { plan, from } = session.context as { plan?: Plan; from?: string | null };
+  const [known] = await run("select 1 from call_sessions where id = $1 and lead_id is not null", [session.id]);
+  if (lead && !known) await keepLead(run, user.id, session.id, lead, plan?.phone || from || null);
+}
+
+const MINUTES_PER_DAY = 40;
+/** For calls from before there were minutes, and when the first try failed. */
+export async function writeMinutes(user: User, id: string) {
+  const session = await ownSession(user, id);
+  if (!session) return GONE;
+  const [row] = await query<{ minutes: unknown }>("select minutes from extracted_information where session_id = $1", [id]);
+  const said = await linesOf(id);
+  if (row && !row.minutes && said.some((line) => line.speaker === "person")) {
+    if (await overLimit(user, "minutes", MINUTES_PER_DAY)) return TOMORROW;
+    const { reader } = session.context as { reader: Language };
+    const found = await withMeaning(said, reader).then((lines) => readMinutes(session, lines)).catch((error) => { log("Minutes", error); return null; });
+    if (!found) return { problem: "The minutes could not be written yet. Please try again." };
+    await oneAtATime(LOCK, (run) => saveMinutes(run, user, session, found));
+    if (!found.minutes) return { problem: "The minutes could not be written yet. Please try again." };
+  }
+  return (await getSession(user, id)) ?? GONE;
+}
+
 export async function getSession(user: User, id: string): Promise<object | null> {
   const [session] = await query(
     `select s.id, s.kind, s.task_id, s.language, s.started_at, s.end_reason, s.ended_at is not null as ended, extract(epoch from s.ended_at - s.started_at)::int as seconds,
-            s.context->'plan'->>'contact' as contact, s.context->'plan'->>'phone' as phone, s.context->>'from' as "from", s.interaction_id is not null as real, e.data as report
+            s.context->'plan'->>'contact' as contact, s.context->'plan'->>'phone' as phone, s.context->>'from' as "from", s.interaction_id is not null as real, s.lead_id, e.data as report, e.minutes
        from call_sessions s left join extracted_information e on e.session_id = s.id where s.id = $1 and s.user_id = $2`,
     [id, user.id],
   );
@@ -332,7 +373,9 @@ export async function getSession(user: User, id: string): Promise<object | null>
 }
 
 export async function deleteSession(user: User, id: string) {
-  const [gone] = await query<{ task_id: string | null }>("delete from call_sessions where id = $1 and user_id = $2 returning task_id", [id, user.id]);
+  const [gone] = await query<{ task_id: string | null; lead_id: string | null }>("delete from call_sessions where id = $1 and user_id = $2 returning task_id, lead_id", [id, user.id]);
+  // A lead that was only known from this call goes with it.
+  if (gone?.lead_id) await query("delete from leads l where id = $1 and user_id = $2 and not exists (select 1 from call_sessions where lead_id = l.id)", [gone.lead_id, user.id]);
   if (gone?.task_id) await forgetTask(user, gone.task_id);
   return {};
 }
@@ -368,7 +411,7 @@ export async function setReminder(user: User, id: string, done: boolean) {
 
 /** Everything for the assistants' own page. The two kinds of calls stay apart. */
 export async function overview(user: User) {
-  const [settings, sessions, tasks, reminders, [counts]] = await Promise.all([
+  const [settings, sessions, tasks, reminders, [counts], [leads]] = await Promise.all([
     getSettings(user),
     // Missed means that the AI spoke and nobody answered it.
     query(`select s.id, s.kind, s.started_at, s.context->'plan'->>'contact' as contact, e.summary, e.data->>'urgency' as urgency, e.data->>'status' as status,
@@ -382,6 +425,7 @@ export async function overview(user: User) {
     query(`select (select count(*)::int from call_sessions where user_id = $1 and kind = 'incoming') as incoming,
       (select count(*)::int from outgoing_tasks where user_id = $1 and status <> 'cancelled') as outgoing,
       (select count(*)::int from call_sessions s join extracted_information e on e.session_id = s.id where s.user_id = $1 and coalesce(e.data->>'status', '') not in ('no_answer', 'not_done')) as completed`, [user.id]),
+    query("select count(*)::int as open, count(*) filter (where data->>'interest' = 'hot')::int as hot from leads where user_id = $1 and stage in ('new', 'contacted')", [user.id]),
   ]);
-  return { settings, sessions, tasks, reminders, counts };
+  return { settings, sessions, tasks, reminders, counts, leads };
 }

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
 import Voice from "@modules/voice";
 import { explain, Problem } from "./api";
 import { sendVoiceNote } from "./assistant";
 import { makeEars } from "./ears";
+import { onLeave } from "./microphone";
 import { closeVoice, openVoice } from "./useAssistantCall";
 
 const PATIENCE = 8 / 0.04;
@@ -16,7 +16,7 @@ export function useVoiceNote(onWords: (words: string) => void) {
   const cancel = useCallback(() => stop.current?.(), []);
 
   useEffect(() => {
-    const watcher = AppState.addEventListener("change", (now) => now === "background" && cancel());
+    const watcher = onLeave(cancel);
     return () => {
       watcher.remove();
       cancel();

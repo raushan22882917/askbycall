@@ -1,7 +1,8 @@
 import "server-only";
 import type { User } from "../session";
 import { isUuid } from "../validate";
-import { addReminder, addTask, approveTask, cancelTask, deleteSession, finishSession, getSession, getTask, hearRequest, overview, saveSettings, setReminder, startSession, takeTurn } from "./sessions";
+import { deleteLead, getLead, listLeads, listMinutes, setStage } from "./leads";
+import { addReminder, addTask, approveTask, cancelTask, deleteSession, finishSession, getSession, getTask, hearRequest, overview, saveSettings, setReminder, startSession, takeTurn, writeMinutes } from "./sessions";
 
 // What the two assistants can be asked to do. The phone app and the demo page use the same list.
 
@@ -34,6 +35,12 @@ export async function answer(request: Request, user: User, path: string[]) {
     case "POST sessions/:id/finish": return reply(await finishSession(user, id, body.reason));
     case "POST sessions/:id/reminders": return reply(await addReminder(user, id, body));
     case "DELETE sessions/:id": return reply(await deleteSession(user, id));
+    case "POST sessions/:id/minutes": return reply(await writeMinutes(user, id));
+    case "GET minutes": return reply({ minutes: await listMinutes(user) });
+    case "GET leads": return reply({ leads: await listLeads(user) });
+    case "GET leads/:id": return found(await getLead(user, id));
+    case "POST leads/:id": return reply(await setStage(user, id, body.stage));
+    case "DELETE leads/:id": return reply(await deleteLead(user, id));
     case "POST reminders/:id": return reply(await setReminder(user, id, body.done !== false));
     default: return reply({ message: "Not found" }, 404);
   }

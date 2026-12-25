@@ -161,3 +161,20 @@ create table if not exists phone_lines (
 );
 -- Sarvam's id of a real call, so a report that is sent twice is saved once.
 alter table call_sessions add column if not exists interaction_id text unique;
+
+-- The minutes of a call, written by the AI after its report. Null means not written yet.
+alter table extracted_information add column if not exists minutes jsonb;
+
+-- People who may become customers. The AI finds them in calls. The same phone number is the same lead.
+create table if not exists leads (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users (id) on delete cascade,
+  phone_key text,
+  data jsonb not null,
+  stage text not null default 'new' check (stage in ('new', 'contacted', 'won', 'lost')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id, phone_key)
+);
+create index if not exists leads_user on leads (user_id, updated_at);
+alter table call_sessions add column if not exists lead_id uuid references leads (id) on delete set null;

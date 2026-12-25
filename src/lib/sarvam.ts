@@ -14,7 +14,7 @@ export class Busy extends Error {}
 export async function ask<T>(name: string, properties: Record<string, unknown>, mustHave: (keyof T)[], system: string, user: string): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
-      const answer = await askOnce<T>(name, properties, system, user);
+      const answer = await askOnce<T>(name, properties, system, user, attempt === 1 ? 0.1 : 0.4); // A broken answer comes back the same when nothing changes.
       if (mustHave.some((key) => !String(answer[key] ?? "").trim())) throw new Error("Sarvam chat sent a blank answer");
       return answer;
     } catch (error) {
@@ -26,14 +26,14 @@ export async function ask<T>(name: string, properties: Record<string, unknown>, 
   }
 }
 
-async function askOnce<T>(name: string, properties: Record<string, unknown>, system: string, user: string): Promise<T> {
+async function askOnce<T>(name: string, properties: Record<string, unknown>, system: string, user: string, temperature: number): Promise<T> {
   const response = await fetch("https://api.sarvam.ai/v2/chat/completions", {
     method: "POST",
     signal: AbortSignal.timeout(15_000),
     headers: { "api-subscription-key": setting("SARVAM_API_KEY"), "content-type": "application/json" },
     body: JSON.stringify({
       model: "sarvam-105b",
-      temperature: 0.1,
+      temperature,
       reasoning_effort: "medium",
       max_tokens: 4000,
       messages: [{ role: "system", content: system }, { role: "user", content: user }],

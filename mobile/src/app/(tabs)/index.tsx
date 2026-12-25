@@ -104,6 +104,11 @@ function Dashboard() {
             </View>
           </View>
 
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <Found icon="target" title="Leads" text={!all?.leads?.open ? "People who may buy" : all.leads.hot ? `${all.leads.open} open, ${all.leads.hot} hot` : `${all.leads.open} open`} to="/assistant/leads" />
+            <Found icon="note" title="Minutes" text="Notes of every call" to="/assistant/minutes" />
+          </View>
+
           <View style={{ gap: 8 }}>
             <T size="heading">Recent Activity</T>
             <Notice text={trouble} />
@@ -143,6 +148,13 @@ function Count({ icon, color, back, number, label, to }: { icon: IconName; color
     </Pressable>
   );
 }
+
+const Found = ({ icon, title, text, to }: { icon: IconName; title: string; text: string; to: Href }) => (
+  <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${text}`} onPress={() => router.push(to)} style={({ pressed }) => [look.recent, { flex: 1 }, pressed && look.pressed]}>
+    <Icon name={icon} size={26} />
+    <View style={{ flex: 1 }}><T size="strong" maxFontSizeMultiplier={1.2}>{title}</T><T size="small" maxFontSizeMultiplier={1.2} color={colors.text2} style={{ fontSize: 14, lineHeight: 18 }}>{text}</T></View>
+  </Pressable>
+);
 
 function Recent({ row }: { row: SessionRow }) {
   const incoming = row.kind === "incoming";

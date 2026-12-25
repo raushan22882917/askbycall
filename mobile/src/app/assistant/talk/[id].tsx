@@ -4,6 +4,7 @@ import { Reminders } from "@/components/Assistant";
 import { Bubbles } from "@/components/Bubbles";
 import { box, Flow } from "@/components/Flow";
 import { Forward } from "@/components/Intro";
+import { After } from "@/components/Leads";
 import { Banner, Details, Getting, Outcome } from "@/components/Summary";
 import { Button, colors, Notice, Quiet, T } from "@/components/ui";
 import { asLines } from "@/lib/assistant";
@@ -28,6 +29,7 @@ export default function Report() {
       <Notice text={trouble} />
       <Outcome report={report} lines={talk.lines} />
       {reminders.length > 0 && <View style={box.card}><T size="heading">Things to do</T><Reminders list={reminders} /></View>}
+      {lines.some((line) => line.role === "user") && <View style={box.card}><T size="heading">Written by AI</T><After id={id} lead={talk.lead_id} /></View>}
       <Details talk={talk} task={task} />
       {lines.length > 0 && <><T size="heading">Everything that was said</T><Bubbles lines={lines} place={report.kind === "incoming" ? report.caller_name ?? "Caller" : talk.contact ?? "They"} /></>}
     </Flow>

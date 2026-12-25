@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
-import { requestRecordingPermissionsAsync } from "expo-audio";
 import Voice from "@modules/voice";
 import { explain, finishPractice, noteConversation, Problem, startPractice, voiceAddress, type Card, type Result } from "./api";
 import { addLine, type Line } from "./lines";
+import { allowMicrophone, onLeave } from "./microphone";
 import { keepOnly, recordingFor } from "./recordings";
 
 export type Phase = "idle" | "connecting" | "listening" | "speaking" | "checking" | "unchecked";
@@ -100,7 +99,7 @@ export function useVoiceCall(task: string, onFinish: (practice: string, result: 
 
   // The microphone must not stay on when the app is not on screen, or the page is closed.
   useEffect(() => {
-    const watcher = AppState.addEventListener("change", (state) => state === "background" && end());
+    const watcher = onLeave(end);
     return () => {
       watcher.remove();
       end();
@@ -134,7 +133,7 @@ export function useVoiceCall(task: string, onFinish: (practice: string, result: 
     hangUp.current.now = () => (left = true);
     try {
       // Asked first, so a blocked microphone never uses up a call.
-      if (!(await requestRecordingPermissionsAsync()).granted) {
+      if (!(await allowMicrophone())) {
         setNeedsPermission(true);
         throw new Problem("AskByCall needs the microphone to hear you. Allow it in the phone’s settings, then try again.");
       }

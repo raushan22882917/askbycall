@@ -22,13 +22,13 @@ export type OutgoingReport = {
 
 export type Turn = { turn: number; say: string; heard?: string | null; language: Language; end: boolean; audio: string | null };
 export type SessionDetail = {
-  id: string; kind: Kind; task_id: string | null; language: Language; started_at: string; ended: boolean; seconds: number | null; contact: string | null; phone: string | null; from?: string | null; real?: boolean;
+  id: string; kind: Kind; task_id: string | null; language: Language; started_at: string; ended: boolean; seconds: number | null; contact: string | null; phone: string | null; from?: string | null; real?: boolean; minutes?: Minutes | null; lead_id?: string | null;
   report: IncomingReport | OutgoingReport | null; lines: { speaker: "ai" | "person"; content: string; translation?: string | null; second?: number | null }[]; reminders: { id: string; content: string; due_on: string | null; done: boolean }[];
 };
 export type SessionRow = { id: string; kind: Kind; started_at: string; contact: string | null; summary: string | null; urgency: IncomingReport["urgency"] | null; status: OutgoingReport["status"] | null; caller?: string | null; phone?: string | null; about?: string | null; seconds?: number | null; missed?: boolean };
 export type Reminder = { id: string; session_id: string; content: string; due_on: string | null; late: boolean | null };
 export type Counts = { incoming: number; outgoing: number; completed: number };
-export type Overview = { counts: Counts; settings: { language: Language; note: string; handling?: Handling | null; status?: Status | null }; sessions: SessionRow[]; tasks: { id: string; request: string; status: string; contact: string; when?: string | null }[]; reminders: Reminder[] };
+export type Overview = { counts: Counts; leads?: { open: number; hot: number }; settings: { language: Language; note: string; handling?: Handling | null; status?: Status | null }; sessions: SessionRow[]; tasks: { id: string; request: string; status: string; contact: string; when?: string | null }[]; reminders: Reminder[] };
 /** How the AI answers calls. `days` starts at 0 for Sunday, and the times look like 09:00. */
 export type Handling = {
   when: "always" | "unanswered" | "unavailable" | "schedule"; days: number[]; from: string; to: string;
@@ -76,3 +76,22 @@ export function recently(time: string) {
   const clock = then.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }).toUpperCase();
   return `${ago === 0 ? "Today" : ago === 1 ? "Yesterday" : ago === -1 ? "Tomorrow" : then.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}, ${clock}`;
 }
+
+/** The minutes of a call, written by the AI. "you" is the person with the app, "them" is the other side. */
+export type Minutes = { title: string; points: string[]; decisions: { text: string; words: string }[]; tasks: { text: string; who: "you" | "them"; due_on: string | null }[]; open: string[] };
+export type MinutesRow = { id: string; kind: Kind; started_at: string; lead_id: string | null; title: string; contact: string | null; points: number; decisions: number; tasks: number };
+export const STAGES = [["new", "New"], ["contacted", "Contacted"], ["won", "Won"], ["lost", "Lost"]] as const;
+export type Stage = (typeof STAGES)[number][0];
+/** Someone who may become a customer. Everything here was said in a call. */
+export type Lead = {
+  id: string; stage: Stage; created_at: string; updated_at: string; name: string | null; phone: string | null; company: string | null; wants: string; budget: string | null; timing: string | null;
+  interest: "hot" | "warm" | "cold"; next: string | null; words: string; calls: number;
+};
+export type LeadDetail = Lead & { sessions: { id: string; kind: Kind; started_at: string; summary: string | null }[] };
+export const getMinutes = async () => (await assistant<{ minutes: MinutesRow[] }>("GET", "minutes")).minutes;
+export const writeMinutes = (id: string) => assistant<SessionDetail>("POST", `sessions/${id}/minutes`, {});
+export const getLeads = async () => (await assistant<{ leads: Lead[] }>("GET", "leads")).leads;
+export const getLead = (id: string) => assistant<LeadDetail>("GET", `leads/${id}`);
+export const setStage = (id: string, stage: Stage) => assistant("POST", `leads/${id}`, { stage });
+export const deleteLead = (id: string) => assistant("DELETE", `leads/${id}`);
+export const leadName = (lead: Pick<Lead, "name" | "company" | "phone">) => lead.name ?? lead.company ?? lead.phone ?? "Unknown caller";

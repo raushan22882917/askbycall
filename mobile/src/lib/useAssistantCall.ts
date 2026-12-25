@@ -1,12 +1,11 @@
-import { requestRecordingPermissionsAsync } from "expo-audio";
 import { File, Paths } from "expo-file-system";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
 import Voice from "@modules/voice";
 import { explain, Problem } from "./api";
 import { finishTalk, startTalk, takeTurn, type Kind, type Turn } from "./assistant";
 import { makeEars } from "./ears";
 import type { Line } from "./lines";
+import { allowMicrophone, onLeave } from "./microphone";
 import { BARS } from "./useVoiceCall";
 
 export type Phase = "idle" | "connecting" | "listening" | "thinking" | "speaking" | "reporting";
@@ -15,7 +14,7 @@ const SILENCE = 9 / 0.04; // After 9 quiet seconds the AI asks if you are there.
 // The sound module always writes a file. For the assistants nobody agreed to a recording, so it is thrown away.
 const scratch = () => new File(Paths.cache, "assistant.wav");
 export async function openVoice() {
-  if (!(await requestRecordingPermissionsAsync()).granted) throw new Problem("AskByCall needs the microphone to hear you. Allow it in the phone’s settings, then try again.", { microphone: "blocked" });
+  if (!(await allowMicrophone())) throw new Problem("AskByCall needs the microphone to hear you. Allow it in the phone’s settings, then try again.", { microphone: "blocked" });
   try {
     await Voice.start(scratch().uri);
   } catch {
@@ -50,7 +49,7 @@ export function useAssistantCall(onDone: (id: string) => void) {
 
   // The microphone must not stay on when the app is not on screen, or the page is closed.
   useEffect(() => {
-    const watcher = AppState.addEventListener("change", (state) => state === "background" && end());
+    const watcher = onLeave(end);
     return () => {
       watcher.remove();
       end();

@@ -1,5 +1,5 @@
 import type { IconName } from "@/components/Icon";
-import { day, LANGUAGES, recently, type IncomingReport, type OutgoingReport, type SessionDetail } from "./assistant";
+import { day, LANGUAGES, recently, type IncomingReport, type Minutes, type OutgoingReport, type SessionDetail } from "./assistant";
 import { clock } from "./lines";
 
 type Report = IncomingReport | OutgoingReport;
@@ -26,6 +26,17 @@ export const takeaways = (r: Report): { text: string; about?: string; open?: boo
 
 export const spoken = (language: string) => LANGUAGES.find(([key]) => key === language)?.[1] ?? language;
 export const nameOf = (talk: SessionDetail) => (talk.report?.kind === "incoming" ? talk.report.caller_name ?? talk.report.organization : talk.contact) ?? "Unknown caller";
+
+/** The minutes as plain text, to send or save. */
+export function minutesText(talk: SessionDetail, m: Minutes) {
+  const part = (title: string, items: string[]) => items.length > 0 && `\n${title}\n${items.map((item) => `- ${item}`).join("\n")}`;
+  const tasks = (who: "you" | "them") => m.tasks.filter((task) => task.who === who).map((task) => task.text + (task.due_on ? ` (${day(task.due_on)})` : ""));
+  return [
+    `Meeting minutes: ${m.title || nameOf(talk)}`, `${nameOf(talk)}, ${recently(talk.started_at)}, ${clock(talk.seconds ?? 0)}`,
+    part("Discussed", m.points), part("Decided", m.decisions.map((item) => item.text)), part("My tasks", tasks("you")), part(`Tasks for ${nameOf(talk)}`, tasks("them")), part("Still open", m.open),
+    "\nWritten by AI from the words of the call.",
+  ].filter(Boolean).join("\n");
+}
 
 /** The report as plain text, to send or save. */
 export function asText(talk: SessionDetail, task: string) {

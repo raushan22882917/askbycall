@@ -13,6 +13,7 @@
     "db:migrate": "node --env-file=.env.local scripts/migrate.mjs",
     "test": "node --conditions=react-server --import tsx --test test/*.test.ts",
     "try:assistants": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-assistants.mts",
+    "try:minutes": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-minutes.mts",
     "try:rules": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-rules.mts"
   },
   "dependencies": {

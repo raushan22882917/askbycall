@@ -6,6 +6,7 @@ import { Pill, verdict } from "@/components/CallCard";
 import { box, Flow } from "@/components/Flow";
 import { Icon, type IconName } from "@/components/Icon";
 import { Forward } from "@/components/Intro";
+import { After } from "@/components/Leads";
 import { Facts, Getting, Head, Round } from "@/components/Summary";
 import { Button, colors, Notice, Quiet, T } from "@/components/ui";
 import { asLines, recently } from "@/lib/assistant";
@@ -80,6 +81,7 @@ export default function Details() {
         <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/assistant/analysis/[id]", params: { id } })} style={({ pressed }) => [look.next, pressed && { opacity: 0.6 }]}>
           <T size="strong" color={colors.primary}>See Call Analysis</T><Icon name="arrow" size={18} />
         </Pressable>
+        {!missed && lines.length > 0 && <After id={id} lead={talk.lead_id} />}
       </View>
     </Flow>
   );
