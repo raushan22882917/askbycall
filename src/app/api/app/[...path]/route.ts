@@ -1,6 +1,6 @@
 import { finishPractice, noteConversation, prepareCard, startPractice } from "@/app/practice-actions";
 import { changeSettings, checkLogin, createAccount, enterWithGoogle, removeAccount, saveTask } from "@/lib/accounts";
-import { getSettings, saveKnowledge } from "@/lib/agents/sessions";
+import { getSettings, saveKnowledge, saveStatus } from "@/lib/agents/sessions";
 import { query } from "@/lib/db";
 import { askForLine, leaveLine, myLine } from "@/lib/lines";
 import { appToken, currentUser, endSession, newToken, type User } from "@/lib/session";
@@ -61,10 +61,11 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
 
   switch (route) {
     case "GET receptionist": {
-      const [line, { knowledge, wishes }] = await Promise.all([myLine(user), getSettings(user)]);
-      return reply({ line, knowledge, wishes });
+      const [line, { knowledge, wishes, status }] = await Promise.all([myLine(user), getSettings(user)]);
+      return reply({ line, knowledge, wishes, status });
     }
     case "POST receptionist": return reply(await saveKnowledge(user, { knowledge: body.knowledge, wishes: body.wishes }));
+    case "POST status": return reply(await saveStatus(user, { text: body.text, minutes: body.minutes }));
     case "POST line": await askForLine(user); return reply({ line: await myLine(user) });
     case "DELETE line": await leaveLine(user); return reply({ line: await myLine(user) });
     case "GET calls":

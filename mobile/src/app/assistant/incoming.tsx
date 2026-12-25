@@ -1,8 +1,11 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
+import { LiveCall } from "@/components/LiveCall";
 import { NumberCard } from "@/components/NumberCard";
-import { Back, History, LiveTalk, Trouble } from "@/components/Assistant";
+import { StatusCard } from "@/components/StatusCard";
+import { Back, Trouble } from "@/components/Assistant";
+import { History } from "@/components/CallCard";
 import { Chosen, ReceptionistSetup } from "@/components/ReceptionistSetup";
 import { Button, colors, Notice, Page, Quiet, T, Waiting } from "@/components/ui";
 import { explain } from "@/lib/api";
@@ -21,7 +24,7 @@ export default function Incoming() {
     getReceptionist().then(setPhone).catch(() => {});
   }, []));
 
-  if (call.phase !== "idle") return <LiveTalk call={call} you="the caller" />;
+  if (call.phase !== "idle") return <LiveCall call={call} kind="incoming" who="Your AI Receptionist" about="It answers for you, asks who is calling and why, and writes down the message." />;
   const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
   if (all && (changing || !all.settings.handling))
     return <ReceptionistSetup settings={all.settings} onLeave={changing ? () => setChanging(false) : leave} onDone={(settings) => { setAll({ ...all, settings }); setChanging(false); }} />;
@@ -31,6 +34,7 @@ export default function Incoming() {
       <T size="title">AI Receptionist</T>
       {!all ? (trouble ? <Notice text={trouble} /> : <Waiting />) : (
         <>
+          {phone?.status !== undefined && <StatusCard status={phone.status} />}
           {phone && <NumberCard phone={phone} />}
           <View style={{ padding: 16, borderRadius: 18, backgroundColor: colors.card }}><Chosen settings={all.settings} /></View>
           <View style={{ gap: 8 }}>

@@ -5,7 +5,7 @@ import { Icon, type IconName } from "./Icon";
 import { colors, T } from "./ui";
 
 /** The pages of the two assistants: a round back button, the title in the middle, and the main button always in reach. */
-export function Flow({ title, onBack, side, foot, page, children }: { title: string; onBack: () => void; side?: ReactNode; foot: ReactNode; page?: Ref<ScrollViewInstance>; children: ReactNode }) {
+export function Flow({ title, onBack, side, foot, page, children }: { title: string; onBack?: () => void; side?: ReactNode; foot: ReactNode; page?: Ref<ScrollViewInstance>; children: ReactNode }) {
   const edge = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
@@ -13,7 +13,7 @@ export function Flow({ title, onBack, side, foot, page, children }: { title: str
       <ScrollView ref={page} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: edge.top + 8, paddingBottom: 24, paddingHorizontal: 16 }}>
         <View style={look.page}>
           <View style={look.head}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={({ pressed }) => [look.round, pressed && { opacity: 0.7 }]}><Icon name="arrow" size={20} color={colors.text} /></Pressable>
+            {!onBack ? <View style={{ width: 48 }} /> : <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={({ pressed }) => [look.round, pressed && { opacity: 0.7 }]}><Icon name="arrow" size={20} color={colors.text} /></Pressable>}
             <T size="heading" maxFontSizeMultiplier={1.2} style={{ flex: 1, textAlign: "center" }}>{title}</T>
             <View style={{ minWidth: 48, alignItems: "flex-end" }}>{side}</View>
           </View>

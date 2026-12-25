@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { changeSettings, checkLogin, connectGoogle, createAccount, enterWithGoogle, removeAccount, saveTask, type Errors } from "@/lib/accounts";
 import { query } from "@/lib/db";
-import { deleteSession, saveKnowledge, setReminder } from "@/lib/agents/sessions";
+import { deleteSession, saveKnowledge, saveStatus, setReminder } from "@/lib/agents/sessions";
 import { askForLine, leaveLine } from "@/lib/lines";
 import { endSession, requireUser, startSession } from "@/lib/session";
 import { isUuid } from "@/lib/validate";
@@ -93,6 +93,18 @@ export async function saveReceptionist(_: ReceptionistState, form: FormData): Pr
   const values = { knowledge: field(form, "knowledge").slice(0, 20_000), wishes: field(form, "wishes").slice(0, 20_000) };
   const { errors } = await saveKnowledge(user, values);
   if (errors) return { errors, values };
+  revalidatePath("/dashboard", "layout");
+  return { ok: true };
+}
+
+/** What callers hear right now. */
+export async function setRightNow(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const choice = field(form, "choice");
+  const text = choice === "own" ? field(form, "own") : choice;
+  if (choice === "own" && !text.trim()) return { message: "Write what the AI should tell callers." };
+  const saved = await saveStatus(user, { text, minutes: Number(field(form, "minutes")) || null });
+  if ("problem" in saved) return { message: saved.problem };
   revalidatePath("/dashboard", "layout");
   return { ok: true };
 }

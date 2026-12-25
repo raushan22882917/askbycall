@@ -20,6 +20,9 @@ declare class VoiceModule extends NativeModule<Events> {
   interrupt(): void;
   /** True while there is still AI voice waiting to be played. */
   isPlaying(): boolean;
+  /** Loudspeaker, or the earpiece and earphones. Returns what is really used now. */
+  setSpeaker(on: boolean): boolean;
+  isSpeaker(): boolean;
   stop(): Promise<void>;
 }
 

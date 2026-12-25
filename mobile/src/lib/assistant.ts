@@ -23,12 +23,12 @@ export type OutgoingReport = {
 export type Turn = { turn: number; say: string; heard?: string | null; language: Language; end: boolean; audio: string | null };
 export type SessionDetail = {
   id: string; kind: Kind; task_id: string | null; language: Language; started_at: string; ended: boolean; seconds: number | null; contact: string | null; phone: string | null; from?: string | null; real?: boolean;
-  report: IncomingReport | OutgoingReport | null; lines: { speaker: "ai" | "person"; content: string; translation?: string | null }[]; reminders: { id: string; content: string; due_on: string | null; done: boolean }[];
+  report: IncomingReport | OutgoingReport | null; lines: { speaker: "ai" | "person"; content: string; translation?: string | null; second?: number | null }[]; reminders: { id: string; content: string; due_on: string | null; done: boolean }[];
 };
-export type SessionRow = { id: string; kind: Kind; started_at: string; contact: string | null; summary: string | null; urgency: IncomingReport["urgency"] | null; status: OutgoingReport["status"] | null };
+export type SessionRow = { id: string; kind: Kind; started_at: string; contact: string | null; summary: string | null; urgency: IncomingReport["urgency"] | null; status: OutgoingReport["status"] | null; caller?: string | null; phone?: string | null; about?: string | null; seconds?: number | null; missed?: boolean };
 export type Reminder = { id: string; session_id: string; content: string; due_on: string | null; late: boolean | null };
 export type Counts = { incoming: number; outgoing: number; completed: number };
-export type Overview = { counts: Counts; settings: { language: Language; note: string; handling?: Handling | null }; sessions: SessionRow[]; tasks: { id: string; request: string; status: string; contact: string; when?: string | null }[]; reminders: Reminder[] };
+export type Overview = { counts: Counts; settings: { language: Language; note: string; handling?: Handling | null; status?: Status | null }; sessions: SessionRow[]; tasks: { id: string; request: string; status: string; contact: string; when?: string | null }[]; reminders: Reminder[] };
 /** How the AI answers calls. `days` starts at 0 for Sunday, and the times look like 09:00. */
 export type Handling = {
   when: "always" | "unanswered" | "unavailable" | "schedule"; days: number[]; from: string; to: string;
@@ -50,17 +50,22 @@ export const takeTurn = (id: string, turn: { turn: number; audio?: string; text?
 export const finishTalk = (id: string) => assistant<SessionDetail>("POST", `sessions/${id}/finish`, {});
 export const getTalk = (id: string) => assistant<SessionDetail>("GET", `sessions/${id}`);
 export const deleteTalk = (id: string) => assistant("DELETE", `sessions/${id}`);
+export const addReminder = (id: string, content: string, due_on: string | null) => assistant("POST", `sessions/${id}/reminders`, { content, due_on });
 export const setReminder = (id: string, done: boolean) => assistant("POST", `reminders/${id}`, { done });
 
 /** The number the AI answers, and what the person taught it. The same data as on the website. */
 export type MyLine = { state: "none" | "asked" } | { state: "ready"; number: string };
-export type Receptionist = { line: MyLine; knowledge: string; wishes: string };
+/** What callers hear right now. `until` is a moment, or null until it is changed. */
+export type Status = { text: string; until: string | null };
+export type Receptionist = { line: MyLine; knowledge: string; wishes: string; status?: Status | null };
 export const getReceptionist = () => request<Receptionist>("GET", "/api/app/receptionist");
 export const teachReceptionist = (knowledge: string, wishes: string) => request("POST", "/api/app/receptionist", { knowledge, wishes });
+export const saveStatus = async (text: string, minutes: number | null) => (await request<{ status: Status | null }>("POST", "/api/app/status", { text, minutes })).status;
+export const recentEnd = ({ until }: Status) => (until ? `until ${recently(until)}` : "until you change it");
 export const askForNumber = async () => (await request<{ line: MyLine }>("POST", "/api/app/line", {})).line;
 export const leaveNumber = async () => (await request<{ line: MyLine }>("DELETE", "/api/app/line")).line;
 
-export const asLines = (lines: SessionDetail["lines"]): Line[] => lines.map((line) => ({ role: line.speaker === "ai" ? "assistant" : "user", content: line.content, translation: line.translation }));
+export const asLines = (lines: SessionDetail["lines"]): Line[] => lines.map((line) => ({ role: line.speaker === "ai" ? "assistant" : "user", content: line.content, translation: line.translation, second: line.second }));
 /** "2026-12-26" as "Sat 26 Dec". */
 export const day = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 export const moment = (time: string) => new Date(time).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -69,5 +74,5 @@ export function recently(time: string) {
   const then = new Date(time);
   const ago = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(time).setHours(0, 0, 0, 0)) / 86_400_000);
   const clock = then.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }).toUpperCase();
-  return `${ago === 0 ? "Today" : ago === 1 ? "Yesterday" : then.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}, ${clock}`;
+  return `${ago === 0 ? "Today" : ago === 1 ? "Yesterday" : ago === -1 ? "Tomorrow" : then.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}, ${clock}`;
 }

@@ -54,6 +54,8 @@ class VoiceModule : Module() {
     Function("play") { audio: String -> call?.play(Base64.decode(audio, Base64.DEFAULT)) }
     Function("interrupt") { call?.interrupt() }
     Function("isPlaying") { call?.isPlaying ?: false }
+    Function("setSpeaker") { on: Boolean -> call?.setSpeaker(on) ?: true }
+    Function("isSpeaker") { call?.isSpeaker ?: true }
     AsyncFunction("stop") {
       call?.stop()
       call = null
@@ -160,6 +162,22 @@ private class VoiceSession(context: Context, private val recording: File, privat
       @Suppress("DEPRECATION")
       audio.isSpeakerphoneOn = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).none { it.type in EARPHONES }
     }
+  }
+
+  val isSpeaker get() = if (Build.VERSION.SDK_INT >= 31) audio.communicationDevice?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER else @Suppress("DEPRECATION") audio.isSpeakerphoneOn
+
+  fun setSpeaker(on: Boolean): Boolean {
+    if (!running) return isSpeaker
+    if (Build.VERSION.SDK_INT >= 31) {
+      val devices = audio.availableCommunicationDevices
+      val quiet = devices.firstOrNull { it.type in EARPHONES } ?: devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }
+      val wanted = if (on) devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER } else quiet
+      // The phone may take a moment to switch, so the answer is what it agreed to.
+      return if (wanted != null && audio.setCommunicationDevice(wanted)) on else isSpeaker
+    }
+    @Suppress("DEPRECATION")
+    audio.isSpeakerphoneOn = on
+    return on
   }
 
   private fun giveBackSound() {

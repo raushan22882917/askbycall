@@ -1,7 +1,8 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Image, Keyboard, Pressable, StyleSheet, View } from "react-native";
-import { History, Plans, Trouble } from "@/components/Assistant";
+import { Plans, Trouble } from "@/components/Assistant";
+import { History } from "@/components/CallCard";
 import { CallDetails, inWords, nextHour, TASK_STEPS, type Details } from "@/components/CallDetails";
 import { box, Flow, Steps } from "@/components/Flow";
 import { Icon, type IconName } from "@/components/Icon";

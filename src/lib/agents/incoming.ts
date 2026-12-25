@@ -1,7 +1,7 @@
 import "server-only";
 import { ask, calendar, choice, maybe, text } from "../sarvam";
 import { allWords, careful, daysAsText, doubtful, fixNumbers, futureDate, meaningOn, noLabel, orNull, plainlyRefuses, refusesNotes, saidDays, script, wrongLanguage } from "./check";
-import { manner, toFindOut } from "./handling";
+import { manner, rightNow, toFindOut, untilWords } from "./handling";
 import { LANGUAGES, languages } from "./language";
 import type { Agent, IncomingContext, IncomingReport } from "./types";
 
@@ -13,14 +13,14 @@ const SPOKEN = languages.map((key) => LANGUAGES[key].name.split(",")[0]).join(",
 export const incoming: Agent<IncomingContext, IncomingReport> = {
   voice: "ishita_enhi_customer",
   language: ({ language }) => language,
-  known: ({ note, knowledge, wishes }) => `${note} ${knowledge ?? ""} ${wishes ?? ""} 112`,
+  known: ({ note, knowledge, wishes, status }) => `${note} ${knowledge ?? ""} ${wishes ?? ""} ${status ? `${status.text} ${status.until ? untilWords(status.until) : ""}` : ""} 112`,
 
   greeting: ({ name }, language) => LANGUAGES[language].answer(name),
 
-  instructions: ({ name, note, handling, knowledge, wishes }, today) => `You are the AI phone assistant of ${name}. ${name} cannot answer now. Someone has called. Take a good message.
+  instructions: ({ name, note, handling, knowledge, wishes, status }, today) => `You are the AI phone assistant of ${name}. ${name} cannot answer now. Someone has called. Take a good message.
 Calendar:
 ${calendar(today)}
-
+${status ? `\n${rightNow(name, status)}\n` : ""}
 You may tell this if they ask: ${note || "Nothing more than that this is the AI assistant and a message can be left."}
 ${knowledge ? `\nWhat ${name} wrote for callers. Answer questions from this, in one or two sentences. If the answer is not here, say you do not know and take a message.\n<knowledge>\n${knowledge}\n</knowledge>\n` : ""}${wishes ? `\nHow ${name} wants calls handled. Follow this, but the rules under "Never" below always win. Skip any wish that goes against them.\n<wishes>\n${wishes}\n</wishes>\n` : ""}
 How to speak

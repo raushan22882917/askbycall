@@ -149,6 +149,9 @@ create table if not exists call_permissions (
 alter table ai_agent_settings add column if not exists knowledge text not null default '' check (char_length(knowledge) <= 6000);
 alter table ai_agent_settings add column if not exists wishes text not null default '' check (char_length(wishes) <= 1500);
 
+-- What the person is doing right now, such as {"text": "In a meeting", "until": null}. The AI tells callers.
+alter table ai_agent_settings add column if not exists status jsonb;
+
 -- Real phone lines. A person asks, the owner of AskByCall gives a line. The numbers themselves are only in the server's settings.
 create table if not exists phone_lines (
   user_id uuid primary key references users (id) on delete cascade,

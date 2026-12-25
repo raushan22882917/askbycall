@@ -8,6 +8,8 @@ const FILES = {
   out: require("../../assets/i-out.png"), check: require("../../assets/i-check.png"), home: require("../../assets/i-home.png"), call: require("../../assets/i-call.png"), person: require("../../assets/i-person.png"),
   ban: require("../../assets/i-ban.png"), minus: require("../../assets/i-minus.png"), chat: require("../../assets/i-chat.png"), bolt: require("../../assets/i-bolt.png"), note: require("../../assets/i-note.png"),
   info: require("../../assets/i-info.png"), clock: require("../../assets/i-clock.png"), clip: require("../../assets/i-clip.png"), tick: require("../../assets/i-tick.png"),
+  speaker: require("../../assets/i-speaker.png"), mute: require("../../assets/i-mute.png"), keyboard: require("../../assets/i-keyboard.png"), rupee: require("../../assets/i-rupee.png"), hangup: require("../../assets/i-hangup.png"),
+  search: require("../../assets/i-search.png"), filter: require("../../assets/i-filter.png"), share: require("../../assets/i-share.png"), more: require("../../assets/i-more.png"), target: require("../../assets/i-target.png"), tag: require("../../assets/i-tag.png"), download: require("../../assets/i-download.png"), follow: require("../../assets/i-follow.png"), missed: require("../../assets/i-missed.png"), building: require("../../assets/i-building.png"), wave: require("../../assets/i-wave.png"),
 };
 export type IconName = keyof typeof FILES;
 

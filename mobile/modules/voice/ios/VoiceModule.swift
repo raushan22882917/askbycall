@@ -26,6 +26,12 @@ public class VoiceModule: Module {
     }
     Function("interrupt") { self.call?.interrupt() }
     Function("isPlaying") { self.call?.isPlaying ?? false }
+    Function("setSpeaker") { (on: Bool) -> Bool in
+      guard self.call != nil else { return true }
+      try? AVAudioSession.sharedInstance().overrideOutputAudioPort(on ? .speaker : .none)
+      return AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .builtInSpeaker }
+    }
+    Function("isSpeaker") { AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .builtInSpeaker } }
     AsyncFunction("stop") {
       self.call?.stop()
       self.call = nil

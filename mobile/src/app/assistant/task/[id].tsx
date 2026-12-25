@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, BackHandler, View, type ScrollViewInstance } from "react-native";
-import { Back, LiveTalk, Trouble } from "@/components/Assistant";
+import { Back, Trouble } from "@/components/Assistant";
 import { CallDetails, SOON, TASK_STEPS } from "@/components/CallDetails";
 import { box, Flow, Part, Steps, Toggle } from "@/components/Flow";
 import { Icon, type IconName } from "@/components/Icon";
+import { LiveCall } from "@/components/LiveCall";
 import { Forward } from "@/components/Intro";
 import { colors, Field, Notice, Page, Quiet, Rule, T, Waiting } from "@/components/ui";
 import { explain, Problem } from "@/lib/api";
@@ -38,7 +39,7 @@ export default function Task() {
     return () => back.remove();
   }, [idle, step, task]);
 
-  if (!idle) return <LiveTalk call={call} you={plan?.contact ?? "the other person"} />;
+  if (!idle) return <LiveCall call={call} kind="outgoing" who={plan?.contact ?? "The other person"} phone={plan?.phone} about={plan?.purpose ?? ""} />;
   if (!task || !plan) return <Page><Back />{problem ? <Notice text={problem.message} /> : <Waiting />}</Page>;
 
   const set = (part: Partial<Plan>) => setPlan({ ...plan, ...part });

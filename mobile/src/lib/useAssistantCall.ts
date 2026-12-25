@@ -34,10 +34,19 @@ export function useAssistantCall(onDone: (id: string) => void) {
   const [lines, setLines] = useState<Line[]>([]);
   const [seconds, setSeconds] = useState(0);
   const [levels, setLevels] = useState<number[]>([]);
+  const [muted, setMuted] = useState(false);
+  const [speaker, setSpeaker] = useState(true);
+  const silent = useRef(false); // The same as `muted`, for the sound that arrives all the time.
   const call = useRef<{ end: () => void; type: (text: string) => void } | null>(null);
 
   const end = useCallback(() => call.current?.end(), []);
   const type = useCallback((text: string) => call.current?.type(text), []);
+
+  const mute = useCallback(() => {
+    silent.current = !silent.current;
+    setMuted(silent.current);
+  }, []);
+  const loud = useCallback(() => setSpeaker(Voice.setSpeaker(!Voice.isSpeaker())), []);
 
   // The microphone must not stay on when the app is not on screen, or the page is closed.
   useEffect(() => {
@@ -58,12 +67,15 @@ export function useAssistantCall(onDone: (id: string) => void) {
     setLines([]);
     setSeconds(0);
     setLevels([]);
+    silent.current = false;
+    setMuted(false);
     setPhase("connecting");
 
     let id = "";
     const stops: { remove: () => void }[] = [];
     try {
       await openVoice(); // Asked first, so a blocked microphone never uses up a call.
+      setSpeaker(Voice.isSpeaker());
       const first = await startTalk(kind, task);
       id = first.id;
       const ears = makeEars();
@@ -133,12 +145,16 @@ export function useAssistantCall(onDone: (id: string) => void) {
               return go("listening");
             }
             // The person talks over the AI, so it stops and listens.
-            if (!ending && ears.hear(atob(audio), true).type === "started") {
+            if (!ending && !silent.current && ears.hear(atob(audio), true).type === "started") {
               Voice.interrupt();
               interrupted = true;
               quiet = 0;
               go("listening");
             }
+          } else if (now === "listening" && silent.current) {
+            // Nothing is heard or sent, and the AI does not ask if you are there.
+            ears.reset();
+            quiet = 0;
           } else if (now === "listening") {
             const heard = ears.hear(atob(audio));
             if (heard.type === "said") send({ audio: btoa(heard.sound) });
@@ -166,5 +182,5 @@ export function useAssistantCall(onDone: (id: string) => void) {
     if (id) onDone(id);
   }
 
-  return { phase, live: phase !== "idle" && phase !== "reporting", problem, lines, seconds, levels, start, end, type };
+  return { phase, live: phase !== "idle" && phase !== "reporting", problem, lines, seconds, levels, muted, speaker, mute, loud, start, end, type };
 }

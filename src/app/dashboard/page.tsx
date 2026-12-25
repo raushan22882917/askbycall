@@ -5,6 +5,7 @@ import { CallsChart } from "@/components/CallsChart";
 import { KeepFresh } from "@/components/DashNav";
 import { ReminderList } from "@/components/ReminderList";
 import { getSettings } from "@/lib/agents/sessions";
+import { untilWords } from "@/lib/agents/handling";
 import { getOverview } from "@/lib/dashboard";
 import { change, RANGES, rangeName, readRange, toBars } from "@/lib/figures";
 import { myLine } from "@/lib/lines";
@@ -27,7 +28,7 @@ function Ranked({ rows }: { rows: { key: string; name: string; count: number }[]
 export default async function Overview({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
   const range = readRange((await searchParams).days);
-  const [all, line, { knowledge }] = await Promise.all([getOverview(user, range), myLine(user), getSettings(user)]);
+  const [all, line, { knowledge, status }] = await Promise.all([getOverview(user, range), myLine(user), getSettings(user)]);
   const { totals, longest, open } = all;
   const bars = toBars(all.daily, range);
   const anyCalls = bars.some(({ phone, app }) => phone || app);
@@ -49,6 +50,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           {RANGES.map((days) => <Link key={days} href={days === 30 ? "/dashboard" : `/dashboard?days=${days}`} aria-current={days === range ? "true" : undefined} scroll={false}>{rangeName(days)}</Link>)}
         </nav>
       </div>
+
+      {status && <p className="d-line"><span className="state good">Callers hear</span> <b dir="auto">{status.text}{status.until ? `, until ${untilWords(status.until)}` : ""}</b> <Link href="/dashboard/receptionist#now">Change</Link></p>}
 
       {ready && line.state === "ready" ? (
         <p className="d-line"><span className="state good">Your AI answers on</span> <b>{line.number}</b> <Link href="/dashboard/receptionist">Change what it says</Link></p>

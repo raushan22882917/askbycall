@@ -1,7 +1,7 @@
 import "server-only";
 import type { User } from "../session";
 import { isUuid } from "../validate";
-import { addTask, approveTask, cancelTask, deleteSession, finishSession, getSession, getTask, hearRequest, overview, saveSettings, setReminder, startSession, takeTurn } from "./sessions";
+import { addReminder, addTask, approveTask, cancelTask, deleteSession, finishSession, getSession, getTask, hearRequest, overview, saveSettings, setReminder, startSession, takeTurn } from "./sessions";
 
 // What the two assistants can be asked to do. The phone app and the demo page use the same list.
 
@@ -32,6 +32,7 @@ export async function answer(request: Request, user: User, path: string[]) {
     case "GET sessions/:id": return found(await getSession(user, id));
     case "POST sessions/:id/turn": return reply(await takeTurn(user, id, body));
     case "POST sessions/:id/finish": return reply(await finishSession(user, id, body.reason));
+    case "POST sessions/:id/reminders": return reply(await addReminder(user, id, body));
     case "DELETE sessions/:id": return reply(await deleteSession(user, id));
     case "POST reminders/:id": return reply(await setReminder(user, id, body.done !== false));
     default: return reply({ message: "Not found" }, 404);

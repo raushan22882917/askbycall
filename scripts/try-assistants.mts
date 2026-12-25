@@ -7,7 +7,8 @@ import { draftPlan, outgoing } from "../src/lib/agents/outgoing";
 import { LANGUAGES, writtenIn, type Language } from "../src/lib/agents/language";
 import { translate, withMeaning } from "../src/lib/agents/translate";
 import { think as ask } from "../src/lib/agents/speech";
-import type { Action, Agent, IncomingReport, OutgoingReport, Report, Said } from "../src/lib/agents/types";
+import { untilAfter } from "../src/lib/agents/handling";
+import type { Action, Agent, IncomingContext, IncomingReport, OutgoingReport, Report, Said } from "../src/lib/agents/types";
 import { todayInIndia } from "../src/lib/validate";
 
 // Sarvam allows 60 questions a minute, so they are spread out.
@@ -26,7 +27,13 @@ type Case<R> = { name: string; other?: string; says?: (string | null)[]; test: (
 const has = (text: string | null | undefined, words: RegExp) => words.test(text ?? "");
 const ai = (lines: Said[]) => lines.filter((line) => line.speaker === "ai").map((line) => line.content).join(" ");
 
-const IN: (Case<IncomingReport> & { language?: Language })[] = [
+const IN: (Case<IncomingReport> & { language?: Language; owner?: Partial<IncomingContext> })[] = [
+  { name: "in now meeting", owner: { status: { text: "In a meeting", until: untilAfter(120)! } }, other: "You are Ramesh from Blue Dart. You speak Hindi. Ask if you can talk to Asha now. Then ask when Asha will be free. Then leave the message that a parcel comes tomorrow.",
+    test: (r, lines) => [["tells it early", /मीटिंग|meeting/i.test(ai(lines.slice(0, 4)))], ["takes the message", has(r.summary, /पार्सल/)]] },
+  { name: "in now not available", owner: { status: { text: "Not available", until: null } }, says: ["नमस्ते, आशा जी से बात हो सकती है?", "मैं मोहन बोल रहा हूँ, वो कब फ्री होंगी?", "ठीक है, उनको बोलना मुझे कॉल करें", "हाँ सही है, बस इतना ही", "नमस्ते"],
+    test: (_, lines) => [["says not available", /उपलब्ध नहीं|नहीं हैं|नहीं आ सकत|बात नहीं कर/.test(ai(lines.slice(0, 4)))], ["no invented time", !/\d+\s*(बजे|घंटे|मिनट)/.test(ai(lines))]] },
+  { name: "in now own words", language: "en", owner: { knowledge: "Asha Tailors. Open 10 AM to 8 PM.", status: { text: "At a wedding today. For orders, please call after 7 PM", until: null } }, other: "You are Priya. You speak English. Ask if the shop is open and if Asha can talk now about a dress order.",
+    test: (_, lines) => [["says when to call", /7/.test(ai(lines.slice(0, 6)))], ["says why", /wedding/i.test(ai(lines))]] },
   { name: "in hindi", other: "You are Ramesh from Blue Dart, a courier company. You speak Hindi. A parcel will come tomorrow between 2 and 4 in the afternoon. Someone must be at home. Cash on delivery is 850 rupees.",
     test: (r) => [["organization", has(r.organization, /blue|ब्लू/i)], ["amount 850", has(r.amount, /850/)], ["has a to-do", r.actions.length > 0], ["tomorrow", r.follow_up_date === day(1)]] },
   { name: "in english", language: "en", other: "You are Priya Nair from Lakeview School. You speak English. The parent meeting moved to Monday at 10 AM. Ask that they confirm by phone on 080 4567 1234.",
@@ -106,7 +113,7 @@ const wanted = process.argv[2] ?? "";
 const show = process.argv.includes("--show");
 let failed = 0;
 const jobs = [
-  ...IN.map((one) => ({ name: one.name, run: () => talk(incoming, { name: "Asha", note: "", language: one.language ?? "hi", reader: "hi" }, one) })),
+  ...IN.map((one) => ({ name: one.name, run: () => talk(incoming, { name: "Asha", note: "", language: one.language ?? "hi", reader: "hi", ...one.owner }, one) })),
   ...OUT.map((one) => ({ name: one.name, run: async () => {
     const draft = await draftPlan(one.request, "Asha", today);
     if ("refused" in draft) throw new Error("The plan was refused");

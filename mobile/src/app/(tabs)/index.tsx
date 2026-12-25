@@ -4,6 +4,7 @@ import { AppState, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Vie
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { STATUS } from "@/components/Assistant";
 import { Icon, type IconName } from "@/components/Icon";
+import { StatusCard } from "@/components/StatusCard";
 import { BAR, colors, Notice, T, Waiting } from "@/components/ui";
 import { getCalls } from "@/lib/api";
 import { recently, type SessionRow } from "@/lib/assistant";
@@ -78,6 +79,8 @@ function Dashboard() {
             <Helper art={require("../../../assets/robot-out.png")} title="AI Caller" text="Makes calls on your behalf to get things done." tag="Outgoing" tagIcon="out" tagColor={PURPLE} color={PURPLE} action="Create a Task" icon="plus" to="/assistant/outgoing" back="linear-gradient(140deg, #e6defc 0%, #bfc3fb 100%)" />
           </View>
 
+          {all?.settings.status !== undefined && <StatusCard status={all.settings.status} />}
+
           <View style={{ flexDirection: "row", gap: 6 }}>
             {QUICK.map(([icon, label, to]) => (
               <Pressable key={label} accessibilityRole="button" accessibilityLabel={label.replace("\n", " ")} onPress={() => router.push(to)} style={({ pressed }) => [look.quick, pressed && look.pressed]}>
@@ -150,7 +153,7 @@ function Recent({ row }: { row: SessionRow }) {
   const title = incoming ? "Incoming Call" : "Outgoing Task";
   const about = row.summary ?? row.contact ?? "The report is not written yet";
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${about}. ${recently(row.started_at)}. ${text}`} onPress={() => router.push({ pathname: "/assistant/talk/[id]", params: { id: row.id } })} style={({ pressed }) => [look.recent, pressed && look.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${about}. ${recently(row.started_at)}. ${text}`} onPress={() => router.push({ pathname: "/assistant/details/[id]", params: { id: row.id } })} style={({ pressed }) => [look.recent, pressed && look.pressed]}>
       <View style={[look.badge, { backgroundColor: incoming ? "#dff6ec" : "#dceafe" }]}><Icon name={incoming ? "in" : "out"} size={24} color={incoming ? GREEN : colors.primary} /></View>
       <View style={{ flex: 1, gap: 2 }}>
         <View style={[look.row, { gap: 8, justifyContent: "space-between", flexWrap: "wrap", rowGap: 0 }]}>

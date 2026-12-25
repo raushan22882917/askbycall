@@ -1,6 +1,6 @@
 import "server-only";
 import { withoutSecrets } from "./agents/guard";
-import { manner, toFindOut } from "./agents/handling";
+import { manner, rightNow, toFindOut } from "./agents/handling";
 import { finishSession, getSettings } from "./agents/sessions";
 import { oneAtATime, query } from "./db";
 import { readLines, type Call } from "./phone";
@@ -35,12 +35,14 @@ export async function settingsForCall(line: string) {
   const [user] = await findUser(line);
   const settings = user && (await getSettings(user));
   const owner = user ? plain(user.first_name) : "the person you called";
+  // It is given twice, as a fact and as an order, so the AI on the phone also says it without being asked.
+  const now = plain(rightNow(owner, settings?.status));
   return {
     owner_name: owner,
     manner: manner(settings?.handling),
     find_out: toFindOut(owner, settings?.handling),
-    knowledge: plain([settings?.note, settings?.knowledge].filter(Boolean).join("\n")) || "Nothing is written here. Say that you do not know, and take a message.",
-    wishes: plain(settings?.wishes ?? "") || "None.",
+    knowledge: plain([now, settings?.note, settings?.knowledge].filter(Boolean).join("\n")) || "Nothing is written here. Say that you do not know, and take a message.",
+    wishes: plain([now, settings?.wishes].filter(Boolean).join("\n")) || "None.",
   };
 }
 

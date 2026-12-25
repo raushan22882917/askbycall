@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { disconnectLine, requestLine } from "@/app/actions";
 import { ReceptionistForm } from "@/components/Receptionist";
+import { RightNow } from "@/components/RightNow";
 import { getSettings } from "@/lib/agents/sessions";
 import { myLine } from "@/lib/lines";
 import { requireUser } from "@/lib/session";
@@ -10,13 +11,19 @@ export const metadata: Metadata = { title: "Receptionist" };
 
 export default async function Receptionist() {
   const user = await requireUser();
-  const [line, { knowledge, wishes }] = await Promise.all([myLine(user), getSettings(user)]);
+  const [line, { knowledge, wishes, status }] = await Promise.all([myLine(user), getSettings(user)]);
   return (
     <main className="d-page receptionist">
         <div>
           <h1>Your AI receptionist</h1>
           <p className="lead">It answers when you cannot, tells callers what you wrote here, and takes a message.</p>
         </div>
+
+        <section aria-labelledby="now">
+          <h2 id="now">Right now</h2>
+          <p>Busy or away? The AI tells every caller this first, then takes a message.</p>
+          <RightNow status={status} />
+        </section>
 
         <section aria-labelledby="line">
           <h2 id="line">Your number</h2>

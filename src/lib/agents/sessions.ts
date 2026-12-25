@@ -4,7 +4,7 @@ import type { User } from "../session";
 import { cleanRequest, isUuid, todayInIndia } from "../validate";
 import { nextReply, type Heard } from "./engine";
 import { secretIn } from "./guard";
-import { cleanHandling, type Handling } from "./handling";
+import { activeStatus, cleanHandling, MOST_STATUS, untilAfter, type Handling, type Status } from "./handling";
 import { incoming } from "./incoming";
 import { isLanguage, type Language } from "./language";
 import { cleanPlan, draftPlan, outgoing } from "./outgoing";
@@ -39,9 +39,9 @@ const TOMORROW = { problem: "You have reached today’s limit. Please come back 
 
 // ---- Settings of the incoming assistant ----
 
-export async function getSettings(user: User): Promise<{ language: Language; note: string; handling: Handling | null; knowledge: string; wishes: string }> {
-  const [row] = await query<{ language: string; note: string; handling: unknown; knowledge: string; wishes: string }>("select language, caller_note as note, handling, knowledge, wishes from ai_agent_settings where user_id = $1", [user.id]);
-  return { language: isLanguage(row?.language) ? row.language : user.language, note: row?.note ?? "", handling: cleanHandling(row?.handling), knowledge: row?.knowledge ?? "", wishes: row?.wishes ?? "" };
+export async function getSettings(user: User): Promise<{ language: Language; note: string; handling: Handling | null; knowledge: string; wishes: string; status: Status | null }> {
+  const [row] = await query<{ language: string; note: string; handling: unknown; knowledge: string; wishes: string; status: unknown }>("select language, caller_note as note, handling, knowledge, wishes, status from ai_agent_settings where user_id = $1", [user.id]);
+  return { language: isLanguage(row?.language) ? row.language : user.language, note: row?.note ?? "", handling: cleanHandling(row?.handling), knowledge: row?.knowledge ?? "", wishes: row?.wishes ?? "", status: activeStatus(row?.status) };
 }
 
 export const MOST_KNOWLEDGE = 6000;
@@ -78,6 +78,33 @@ export async function saveKnowledge(user: User, input: { knowledge: unknown; wis
     [user.id, user.language, knowledge, wishes],
   );
   return {};
+}
+
+/** Ready-made words need no check. */
+const READY = ["Not available", "In a meeting", "Driving", "Sleeping"];
+/** What callers hear right now. An empty text switches it off. */
+export async function saveStatus(user: User, input: { text: unknown; minutes: unknown }): Promise<{ status: Status | null } | { problem: string }> {
+  const text = typeof input.text === "string" ? input.text.replace(/[<>{}"\s]+/g, " ").trim() : "";
+  const until = untilAfter(input.minutes ?? null);
+  if (text.length > MOST_STATUS) return { problem: `Please use ${MOST_STATUS} letters or fewer. This is ${text.length}.` };
+  if (until === undefined) return { problem: "Please choose how long." };
+  if (text && !READY.includes(text)) {
+    if (secretIn(text)) return { problem: "Please take the code or password out. The AI must never know it." };
+    if (await overLimit(user, "receptionist-save", SAVES_PER_DAY)) return { problem: "You have changed this many times today. Please choose one of the ready answers." };
+    try {
+      const wrong = await againstTheRules("", text);
+      if (wrong) return { problem: Object.values(wrong)[0] };
+    } catch (error) {
+      log("Rules check", error);
+      return { problem: "We could not check this yet, so it is not saved. Please try again." };
+    }
+  }
+  const status = text ? { text, until } : null;
+  await query(
+    `insert into ai_agent_settings (user_id, language, status) values ($1, $2, $3) on conflict (user_id) do update set status = $3, updated_at = now()`,
+    [user.id, user.language, status && JSON.stringify(status)],
+  );
+  return { status };
 }
 
 export async function saveSettings(user: User, input: Record<string, unknown>) {
@@ -295,13 +322,43 @@ export async function getSession(user: User, id: string): Promise<object | null>
   );
   if (!session) return null;
   const reminders = await query("select id, content, due_on::text, done_at is not null as done from follow_up_reminders where session_id = $1 and user_id = $2 order by created_at", [id, user.id]);
-  return { ...session, lines: await linesOf(id), reminders };
+  // The words of a real call arrive together at the end, so only calls made in the app know when each line was said.
+  const lines = await query(
+    `select t.speaker, t.content, t.translation, t.language, t.cut, case when s.interaction_id is null then greatest(0, extract(epoch from t.at - s.started_at))::int end as second
+       from call_transcripts t join call_sessions s on s.id = t.session_id where t.session_id = $1 order by t.no`,
+    [id],
+  );
+  return { ...session, lines, reminders };
 }
 
 export async function deleteSession(user: User, id: string) {
   const [gone] = await query<{ task_id: string | null }>("delete from call_sessions where id = $1 and user_id = $2 returning task_id", [id, user.id]);
   if (gone?.task_id) await forgetTask(user, gone.task_id);
   return {};
+}
+
+const MOST_REMINDERS = 20; // for one call
+/** A follow-up the person writes themself. */
+export async function addReminder(user: User, id: string, input: { content?: unknown; due_on?: unknown }) {
+  const content = typeof input.content === "string" ? input.content.replace(/[<>\s]+/g, " ").trim() : "";
+  if (content.length < 3 || content.length > 200) return { problem: "Please write the follow-up in 3 to 200 letters." };
+  if (secretIn(content)) return { problem: "Please take the code or password out." };
+  const due = input.due_on ?? null;
+  if (due !== null && !isDay(due)) return { problem: "Please choose a day from today on." };
+  const [reminder] = await query(
+    `insert into follow_up_reminders (user_id, session_id, content, due_on)
+     select $1, s.id, $3, $4::date from call_sessions s where s.id = $2 and s.user_id = $1 and (select count(*) from follow_up_reminders where session_id = s.id) < ${MOST_REMINDERS}
+     returning id, content, due_on::text, false as done`,
+    [user.id, id, content, due],
+  );
+  return reminder ?? { problem: "This follow-up could not be added. The call is gone, or it already has many." };
+}
+
+/** A real date from today to a year ahead, such as 2026-12-26. */
+function isDay(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = Date.parse(value);
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value) && value >= todayInIndia() && time < Date.now() + 366 * 86_400_000;
 }
 
 export async function setReminder(user: User, id: string, done: boolean) {
@@ -313,7 +370,12 @@ export async function setReminder(user: User, id: string, done: boolean) {
 export async function overview(user: User) {
   const [settings, sessions, tasks, reminders, [counts]] = await Promise.all([
     getSettings(user),
-    query("select s.id, s.kind, s.started_at, s.context->'plan'->>'contact' as contact, e.summary, e.data->>'urgency' as urgency, e.data->>'status' as status from call_sessions s left join extracted_information e on e.session_id = s.id where s.user_id = $1 order by s.started_at desc limit 40", [user.id]),
+    // Missed means that the AI spoke and nobody answered it.
+    query(`select s.id, s.kind, s.started_at, s.context->'plan'->>'contact' as contact, e.summary, e.data->>'urgency' as urgency, e.data->>'status' as status,
+        coalesce(e.data->>'caller_name', e.data->>'organization') as caller, coalesce(s.context->'plan'->>'phone', s.context->>'from', e.data->>'caller_phone') as phone,
+        coalesce(s.context->'plan'->>'purpose', e.data->>'reason') as about, extract(epoch from s.ended_at - s.started_at)::int as seconds,
+        e.session_id is not null and exists (select 1 from call_transcripts where session_id = s.id) and not exists (select 1 from call_transcripts where session_id = s.id and speaker = 'person') as missed
+      from call_sessions s left join extracted_information e on e.session_id = s.id where s.user_id = $1 order by s.started_at desc limit 100`, [user.id]),
     query("select t.id, t.request, t.status, t.plan->>'contact' as contact, t.plan->>'when' as \"when\" from outgoing_tasks t where t.user_id = $1 and t.status <> 'cancelled' and not exists (select 1 from call_sessions s where s.task_id = t.id) order by t.created_at desc limit 20", [user.id]),
     query("select id, session_id, content, due_on::text, due_on < $2::date as late from follow_up_reminders where user_id = $1 and done_at is null order by due_on nulls last, created_at desc limit 30", [user.id, todayInIndia()]),
     // Completed means there is a report with something in it.

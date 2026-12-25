@@ -50,3 +50,37 @@ export function toFindOut(name: string, handling?: Handling | null) {
     off.length && `Never ask for ${off.join(", or ")}. If the caller says it anyway, note it.`,
   ].filter(Boolean).join("\n");
 }
+
+/** What the person set for right now. `until` is a moment, or null until they change it. */
+export type Status = { text: string; until: string | null };
+export const MOST_STATUS = 200;
+const LONGEST = 7 * 24 * 60; // minutes
+const FIVE = 5 * 60_000; // Rounded up, so the AI never says "11:02".
+
+/** Null when nothing is set, or when its time is over. */
+export function activeStatus(input: unknown, now = new Date()): Status | null {
+  const { text, until } = (input ?? {}) as Partial<Status>;
+  if (typeof text !== "string" || !text.trim()) return null;
+  if (until == null) return { text, until: null };
+  return Date.parse(until) > now.getTime() ? { text, until } : null;
+}
+
+/** `minutes` is null for "until I change it". Undefined when it makes no sense. */
+export function untilAfter(minutes: unknown, now = new Date()): string | null | undefined {
+  if (minutes === null) return null;
+  return typeof minutes === "number" && Number.isInteger(minutes) && minutes >= 5 && minutes <= LONGEST ? new Date(Math.ceil((now.getTime() + minutes * 60_000) / FIVE) * FIVE).toISOString() : undefined;
+}
+
+const inIndia = (time: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", ...options }).format(time);
+/** "6:30 PM", or "6:30 PM on 27 December" when it is not today. */
+export function untilWords(until: string, now = new Date()) {
+  const then = new Date(until);
+  const date = (time: Date) => inIndia(time, { day: "numeric", month: "long" });
+  return `${inIndia(then, { hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase()}${date(then) === date(now) ? "" : ` on ${date(then)}`}`;
+}
+
+/** The order for the AI. It comes before everything else the person wrote. */
+export function rightNow(name: string, status?: Status | null, now = new Date()) {
+  if (!status) return "";
+  return `Right now, ${name} set this for callers: "${status.text}".${status.until ? ` It holds until ${untilWords(status.until, now)}.` : ""} In your first reply after the caller speaks, tell them all of this in one natural sentence, in their language${status.until ? ", with the time" : ""}. Leave no part out: if it says when to call or what to do, say that too. Then offer to take a message. Do not add a reason, a place or a time that is not written here. If something else written for you says ${name} is free now, this is the one that counts.`;
+}
