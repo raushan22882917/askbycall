@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { careful, fixNumbers, futureDate, madeUpNumber, orNull, refusesNotes, saidDays } from "../src/lib/agents/check";
+import { careful, fixNumbers, futureDate, madeUpNumber, orNull, plainlyRefuses, refusesNotes, saidDays } from "../src/lib/agents/check";
 import { nextReply, type Heard } from "../src/lib/agents/engine";
-import { followLanguage, LANGUAGES, writtenIn } from "../src/lib/agents/language";
+import { followLanguage, LANGUAGES, languages, writtenIn } from "../src/lib/agents/language";
 import { cleanPlan, finishReport } from "../src/lib/agents/outgoing";
+import { translateLines, withMeaning } from "../src/lib/agents/translate";
 import type { OutgoingContext, Plan, Said } from "../src/lib/agents/types";
 
 const hello: Said = { speaker: "ai", content: "Hello! I'm the AI assistant for Asha.", language: "en" };
@@ -27,9 +28,46 @@ test("follows the language of the other person, but not for one short word", asy
   assert.equal(reply.state.language, "hi");
   assert.match(reply.asked[0], /reply in Hindi/);
   assert.equal(followLanguage("en", "हाँ", "hi-IN", 1), "en");
-  assert.equal(followLanguage("en", "one two three four", "ta-IN", 1), "en");
+  assert.equal(followLanguage("en", "one two three four", "as-IN", 1), "en");
   assert.equal(followLanguage("hi", "I would like English please", "en-IN", 0.3), "hi");
   assert.equal(writtenIn("Blue Dart से parcel आएगा"), "hi");
+});
+
+test("every language has its own words, voice code and letters", () => {
+  assert.equal(languages.length, 11);
+  assert.equal(new Set(languages.map((key) => LANGUAGES[key].speech)).size, 11);
+  for (const key of languages) {
+    const { answer, call, still, silent, unclear, unsure, over } = LANGUAGES[key];
+    for (const sentence of [answer("Asha"), call("Asha"), still, silent, unclear, unsure, over]) assert.equal(writtenIn(sentence, key), key, sentence);
+    for (const greeting of [answer("Asha"), call("Asha")]) assert.match(greeting, /AI/);
+  }
+});
+
+test("tells Marathi from Hindi, and follows into a new language", () => {
+  assert.equal(writtenIn("मला उद्या यायचे आहे"), "mr");
+  assert.equal(writtenIn("मुझे कल आना है", "mr"), "hi");
+  assert.equal(writtenIn("ठीक", "mr"), "mr");
+  assert.equal(writtenIn("AC விலை 500 ரூபாய்"), "ta");
+  assert.equal(followLanguage("hi", "நான் நாளை மாலை வருகிறேன்", "ta-IN", 1), "ta");
+});
+
+test("numbers said as words in other languages are read through their English", async () => {
+  const tamil: Said = { speaker: "ai", content: "வணக்கம்!", language: "ta" };
+  const reply = (english: string) => nextReply({ instructions: "", known: "", said: [tamil], heard: { text: "மாலை ஐந்தரை மணிக்கு வாருங்கள்", heard: "ta-IN" }, state: { language: "ta", quiet: 0 } }, async () => "மாலை 5:30 மணி, சரியா?", async () => english);
+  assert.equal((await reply("Come at five thirty in the evening")).ai.content, "மாலை 5:30 மணி, சரியா?");
+  assert.equal((await reply("Come in the evening")).ai.content, LANGUAGES.ta.unsure);
+  assert.equal(madeUpNumber("5 and 30", "৫টা ৩০"), false);
+});
+
+test("lines are translated together, and one by one when the rows do not match", async () => {
+  const asked: string[] = [];
+  const send = async (text: string, _: string, to: string) => (asked.push(text), text.includes("join") && text.includes("\n") ? "all in one row" : text.split("\n").map((row) => `${to}:${row}`).join("\n"));
+  assert.deepEqual(await translateLines(["a", "b\nc"], "ta", "en", send), ["en:a", "en:b c"]);
+  assert.equal(asked.length, 1);
+  assert.deepEqual(await translateLines(["join", "b"], "ta", "en", send), ["en:join", "en:b"]);
+  const [tamil, english, hindi] = await withMeaning([{ speaker: "person", content: "சரி, நன்றி", language: "ta" }, { speaker: "ai", content: "Thank you", language: "en" }, { speaker: "ai", content: "धन्यवाद है", language: "hi" }], "hi", send);
+  assert.deepEqual([tamil.english, tamil.translation], ["en:சரி, நன்றி", "hi:சரி, நன்றி"]);
+  assert.deepEqual([english.english, english.translation, hindi.translation], [undefined, "hi:Thank you", undefined]);
 });
 
 test("never says a number that nobody said", async () => {
@@ -59,6 +97,10 @@ test("numbers count when said as words, in 12 or 24 hours, or with commas", () =
   assert.equal(madeUpNumber("500 रुपये", "पाँच सौ रुपये"), false);
   assert.equal(madeUpNumber("26 December 2026", "Saturday, 26 December 2026"), false);
   assert.equal(madeUpNumber("Pay 900", "Pay 850"), true);
+  assert.equal(madeUpNumber("850 rupees", "eight hundred and fifty rupees"), false);
+  assert.equal(madeUpNumber("36,500", "thirty six thousand five hundred"), false);
+  assert.equal(madeUpNumber("5:30", "come at five thirty"), false);
+  assert.equal(madeUpNumber("5:45", "come at five thirty"), true);
 });
 
 test("puts back one changed digit, only when it is clear which number was meant", () => {
@@ -85,6 +127,9 @@ test("a message is dropped only when the caller really refuses notes", () => {
   assert.equal(refusesNotes("Please do not record this"), true);
   assert.equal(refusesNotes("Please confirm by phone"), false);
   assert.equal(refusesNotes(null), false);
+  const says = (content: string, english?: string) => plainlyRefuses([{ speaker: "person", content, language: "ta", english }]);
+  for (const text of ["Do not write down what I say anywhere, do not record it", "Please don't record this", "I do not want this to be saved"]) assert.equal(says("வேண்டாம்", text), true, text);
+  for (const text of ["Don't forget to write down my number", "Please note that I will not come", "Please write it down, do not call before 5"]) assert.equal(says(text), false, text);
 });
 
 test("empty words from the model become nothing", () => {

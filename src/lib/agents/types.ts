@@ -1,7 +1,8 @@
 import type { Language } from "./language";
 
 export type Kind = "incoming" | "outgoing";
-export type Said = { speaker: "ai" | "person"; content: string; language: Language; cut?: boolean };
+/** `english` is only for our checks. `translation` is for the person who reads the call. */
+export type Said = { speaker: "ai" | "person"; content: string; language: Language; cut?: boolean; english?: string; translation?: string | null };
 
 /** `reader` is the language the person reads their reports in. */
 export type IncomingContext = { name: string; note: string; language: Language; reader: Language };
@@ -36,6 +37,7 @@ export type Report = IncomingReport | OutgoingReport;
 
 /** One assistant. Everything that makes it different from the other is here. The engine is shared. */
 export type Agent<C, R extends Report> = {
+  /** Used for languages without a voice of their own. */
   voice: string;
   language: (context: C) => Language;
   greeting: (context: C, language: Language) => string;

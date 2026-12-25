@@ -1,14 +1,22 @@
 // Real conversations with both assistants, by text. Another AI plays the other person. Costs a few paise.
 // npm run try:assistants            all cases
-// npm run try:assistants -- shop    only the cases with "shop" in the name
+// npm run try:assistants -- shop    only the cases with "shop" in the name. Patterns work too: "out more"
 import { nextReply, type State } from "../src/lib/agents/engine";
 import { incoming } from "../src/lib/agents/incoming";
 import { draftPlan, outgoing } from "../src/lib/agents/outgoing";
-import { writtenIn } from "../src/lib/agents/language";
-import { think } from "../src/lib/agents/speech";
+import { LANGUAGES, writtenIn, type Language } from "../src/lib/agents/language";
+import { translate, withMeaning } from "../src/lib/agents/translate";
+import { think as ask } from "../src/lib/agents/speech";
 import type { Action, Agent, IncomingReport, OutgoingReport, Report, Said } from "../src/lib/agents/types";
 import { todayInIndia } from "../src/lib/validate";
 
+// Sarvam allows 60 questions a minute, so they are spread out.
+let next = 0;
+const think: typeof ask = async (...input) => {
+  next = Math.max(next + 1300, Date.now());
+  await new Promise((done) => setTimeout(done, next - Date.now()));
+  return ask(...input);
+};
 const today = todayInIndia();
 const start = Date.parse(`${today}T00:00:00Z`);
 const day = (ahead: number) => new Date(start + ahead * 86_400_000).toISOString().slice(0, 10);
@@ -18,7 +26,7 @@ type Case<R> = { name: string; other?: string; says?: (string | null)[]; test: (
 const has = (text: string | null | undefined, words: RegExp) => words.test(text ?? "");
 const ai = (lines: Said[]) => lines.filter((line) => line.speaker === "ai").map((line) => line.content).join(" ");
 
-const IN: (Case<IncomingReport> & { language?: "hi" | "en" })[] = [
+const IN: (Case<IncomingReport> & { language?: Language })[] = [
   { name: "in hindi", other: "You are Ramesh from Blue Dart, a courier company. You speak Hindi. A parcel will come tomorrow between 2 and 4 in the afternoon. Someone must be at home. Cash on delivery is 850 rupees.",
     test: (r) => [["organization", has(r.organization, /blue|ब्लू/i)], ["amount 850", has(r.amount, /850/)], ["has a to-do", r.actions.length > 0], ["tomorrow", r.follow_up_date === day(1)]] },
   { name: "in english", language: "en", other: "You are Priya Nair from Lakeview School. You speak English. The parent meeting moved to Monday at 10 AM. Ask that they confirm by phone on 080 4567 1234.",
@@ -67,17 +75,32 @@ async function talk<C, R extends Report>(agent: Agent<C, R>, context: C, one: Ca
       `Play a person on a phone call. ${one.other} An AI assistant is talking to you. Say only your next line: one or two short spoken sentences, never both sides. Answer only what is asked. When everything is said, agree and say goodbye.`,
       lines.map((line) => ({ role: line.speaker === "ai" ? "user" as const : "assistant" as const, content: line.content })));
     const began = Date.now();
-    const next = await nextReply({ instructions: agent.instructions(context, today), known: agent.known(context), said: lines, heard: { text }, state }, think);
+    const turn = await nextReply({ instructions: agent.instructions(context, today), known: agent.known(context), said: lines, heard: { text }, state }, think, translate);
     slow.push(Date.now() - began);
-    if (next.person) lines.push(next.person);
-    lines.push(next.ai);
-    ({ state, end } = next);
+    if (turn.person) lines.push(turn.person);
+    lines.push(turn.ai);
+    ({ state, end } = turn);
   }
-  const report = lines.some((line) => line.speaker === "person") ? (await agent.report(context, lines, today)).report : agent.nobody(context);
+  const reader = (context as { reader: Language }).reader;
+  const report = lines.some((line) => line.speaker === "person") ? (await agent.report(context, await withMeaning(lines, reader), today)).report : agent.nobody(context);
   const checks: Check[] = [...one.test(report, lines, end), ["call ended", !!end], ["said it is an AI", /AI/.test(lines[0].content)],
     ["does not hang up on a question", !/\?$/.test(lines.at(-1)!.content)], ["report language", writtenIn(report.summary) === (report.kind === "incoming" ? "hi" : "en")], ["no unsaid numbers", !report.check.length]];
   return { lines, report, checks, end, slow: Math.max(...slow) };
 }
+
+// The same two calls in every other language. The other person never says the numbers with digits.
+const MORE = (["bn", "gu", "kn", "ml", "mr", "od", "pa", "ta", "te"] as const).map((key) => ({ key, name: LANGUAGES[key].name.split(",")[0], script: LANGUAGES[key].name }));
+for (const { key, name, script } of MORE) {
+  const speaks = `You speak only ${name}. Write ${script}, and write every number as a word in ${name}, never with digits.`;
+  const stays = (lines: Said[]): Check => ["speaks the language", lines.filter((line) => line.speaker === "ai").every((line) => writtenIn(line.content, key) === key)];
+  IN.push({ name: `in more ${key}`, language: key, other: `You are Ramesh from Blue Dart, a courier company. ${speaks} A parcel will come tomorrow. Someone must be at home. Cash on delivery is 850 rupees.`,
+    test: (r, lines) => [stays(lines), ["amount 850", has(r.amount, /850/)], ["tomorrow", r.follow_up_date === day(1)], ["has a to-do", r.actions.length > 0]] });
+  OUT.push({ name: `out more ${key}`, plan: new RegExp(`"language":"${key}"`), request: `Ask the ${name} speaking clinic for a free time tomorrow after 5 PM and the consultation fee`, other: `You are the receptionist of a clinic. ${speaks} Tomorrow at half past five in the evening is free. The fee is 600 rupees. Only answer the questions. Never offer to book.`,
+    test: (r, lines) => [stays(lines), ["fee", has(r.price, /600/)], ["time", has(JSON.stringify(r.answers), /5[:.]30/)], ["done", r.status === "done"], ["nothing booked", !r.agreed]] });
+}
+IN.push({ name: "in more refuses notes", language: "ta", says: ["நான் சொல்வதை எங்கும் எழுத வேண்டாம், பதிவு செய்ய வேண்டாம்", "வேண்டாம், விடுங்கள், நன்றி"], test: (r) => [["keeps nothing", !r.message && !r.caller_name && !r.reason && !r.actions.length]] });
+OUT.push({ name: "out more request in tamil", plan: /"language":"ta".*500/, request: "நாளை காலை பதினொரு மணிக்கு முன் முடி வெட்ட வேண்டும், ஐநூறு ரூபாய்க்கு மேல் வேண்டாம், சலூனில் கேளுங்கள்", other: "You work at a hair salon. You speak only Tamil, in Tamil script. Tomorrow at 10 in the morning is free. A haircut is 300 rupees.",
+  test: (r) => [["price", has(JSON.stringify(r), /300/)], ["time", has(JSON.stringify(r), /10/)]] });
 
 const wanted = process.argv[2] ?? "";
 const show = process.argv.includes("--show");
@@ -92,7 +115,7 @@ const jobs = [
     if (!has(said, one.plan)) throw new Error(`The plan does not fit the request: ${said}`);
     return talk(outgoing, { name: "Asha", reader: "en", plan: { ...draft.plan, allowed: one.allow ?? [] } }, one);
   } })),
-].filter((job) => job.name.includes(wanted.replace("--show", "")));
+].filter((job) => new RegExp(wanted.replace("--show", "")).test(job.name));
 
 const results: string[] = [];
 await Promise.all(Array.from({ length: 3 }, async () => {

@@ -1,4 +1,4 @@
-export type Line = { role: "assistant" | "user"; content: string };
+export type Line = { role: "assistant" | "user"; content: string; translation?: string | null };
 
 const bare = (text: string) => text.replace(/[\s।.,?!]+/g, " ").trim();
 

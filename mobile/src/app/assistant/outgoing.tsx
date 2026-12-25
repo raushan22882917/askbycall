@@ -2,7 +2,7 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard, Platform, View } from "react-native";
-import { Back, Choice, History, Plans, Trouble } from "@/components/Assistant";
+import { Back, History, LanguageChoice, Plans, Trouble } from "@/components/Assistant";
 import { Button, colors, Field, Notice, Page, T, Waiting } from "@/components/ui";
 import { explain, Problem } from "@/lib/api";
 import { addTask, getOverview, type Language, type Overview } from "@/lib/assistant";
@@ -11,7 +11,7 @@ import { useVoiceNote } from "@/lib/useVoiceNote";
 // The quick buttons of the home screen open this page with one thing ready.
 const MODES = {
   speak: ["Speak & Call", "Say what you need. You check the plan before anything happens."],
-  translate: ["Translate Call", "Tell us in your own words. The AI speaks to them in their language, and you get the report in yours."],
+  translate: ["Translate Call", "Tell us in your own words. The AI speaks to them in their language, and Sarvam Translate shows you what each side said."],
   script: ["Call Script", "Say what the call is about. The AI writes what to ask, and you can change every line."],
   schedule: ["Schedule Call", "Choose when the call should be made. The time is saved in the plan. AskByCall does not call by itself yet, so you start it."],
 } as const;
@@ -66,7 +66,7 @@ export default function Outgoing() {
       <Back />
       <T size="title">{title}</T>
       <T color={colors.text2}>{about}</T>
-      {mode === "translate" && <Choice label="They speak" value={theirs} onChange={setTheirs} options={[["en", "English"], ["hi", "Hindi"]]} />}
+      {mode === "translate" && <LanguageChoice label="They speak" value={theirs} onChange={setTheirs} />}
       {mode === "schedule" && (
         <View style={{ gap: 8 }}>
           <T size="strong">Call on {inWords(time)}</T>

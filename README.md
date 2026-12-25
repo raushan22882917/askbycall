@@ -7,9 +7,11 @@ Tell it the phone call you keep putting off. You check the plan, the AI has the 
 
 ## What works today
 
-- **AI Caller:** say or type what you need in Hindi or English. The AI writes a plan. You change it, choose what the AI may do, and approve it.
+- **AI Caller:** say or type what you need. The AI writes a plan. You change it, choose what the AI may do, and approve it.
 - **AI Receptionist:** the AI answers for you, asks who is calling and why, and takes a message.
-- **Practice call:** the AI makes the call you avoid, and you play the other side. This one also works on the website.
+- **11 languages:** both assistants speak Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu. They follow the other person when they change language.
+- **Translate Call:** the AI talks to the other person in their language. After the call you read every line in your own language too.
+- **Practice call:** the AI makes the call you avoid, and you play the other side. This one is in Hindi or English, and also works on the website.
 - **Report:** a short summary, the answers in the other person's own words, and things to do. Details that do not match the words of the call are marked for you to check.
 
 **No real phone rings yet.** You test both assistants by playing the other person.
@@ -23,6 +25,7 @@ The two assistants are in the Android app (`mobile/`). The website has accounts,
 | Saaras (`saaras:v4`) | Turns speech into text and finds the language | `src/lib/agents/speech.ts` |
 | Sarvam 105B | Holds the talk (`sarvam-105b-conversations`), writes plans and reports (`sarvam-105b`) | `src/lib/agents`, `src/lib/sarvam.ts` |
 | Bulbul (`bulbul:v4-flash`) | The voice of the assistants | `src/lib/agents/speech.ts` |
+| Sarvam Translate (`sarvam-translate:v1`) | Shows each line in your language, and gives our safety checks the English of nine languages | `src/lib/agents/translate.ts` |
 | Voice Agents | The practice call | `src/components/usePracticeCall.ts` |
 
 ## Safety

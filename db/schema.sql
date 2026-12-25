@@ -108,6 +108,8 @@ create table if not exists call_transcripts (
   at timestamptz not null default now(),
   primary key (session_id, no)
 );
+-- The line in the language of the person who reads the call, when it was said in another one.
+alter table call_transcripts add column if not exists translation text;
 
 create table if not exists extracted_information (
   session_id uuid primary key references call_sessions (id) on delete cascade,

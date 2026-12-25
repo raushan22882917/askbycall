@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
-import { Back, Choice, History, LiveTalk, Trouble } from "@/components/Assistant";
+import { Back, LanguageChoice, History, LiveTalk, Trouble } from "@/components/Assistant";
 import { Button, colors, Field, Notice, Page, T, Waiting } from "@/components/ui";
 import { explain } from "@/lib/api";
 import { getOverview, saveAssistant, type Language, type Overview } from "@/lib/assistant";
@@ -41,7 +41,7 @@ export default function Incoming() {
       <T color={colors.text2}>When you cannot talk, the AI says it is your assistant, asks who is calling and why, and writes it down for you.</T>
       {!all ? (trouble ? <Notice text={trouble} /> : <Waiting />) : (
         <>
-          <Choice label="First language" value={language} onChange={setLanguage} options={[["hi", "Hindi"], ["en", "English"]]} />
+          <LanguageChoice label="First language" value={language} onChange={setLanguage} />
           <T size="small" color={colors.text2} style={{ marginTop: -12 }}>It changes to the caller’s language by itself.</T>
           <Field label="What it may tell callers" hint="Leave this empty to keep everything private" placeholder="I am free after 6 PM" value={note} onChangeText={setNote} maxLength={400} multiline />
           <View style={{ gap: 8 }}>

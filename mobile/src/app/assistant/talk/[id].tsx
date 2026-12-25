@@ -5,10 +5,10 @@ import { Back, IncomingCard, OutgoingCard, Reminders } from "@/components/Assist
 import { Talk } from "@/components/Result";
 import { Button, colors, Notice, Page, Quiet, T, Waiting } from "@/components/ui";
 import { explain } from "@/lib/api";
-import { asLines, deleteTalk, finishTalk, getTalk, moment, type SessionDetail } from "@/lib/assistant";
+import { asLines, deleteTalk, finishTalk, getTalk, LANGUAGES, moment, type SessionDetail } from "@/lib/assistant";
 import { clock } from "@/lib/lines";
 
-const LANGUAGE = { hi: "Hindi", en: "English" };
+const LANGUAGE = Object.fromEntries(LANGUAGES);
 
 /** The saved report of one call, with every word that was said. */
 export default function Report() {
@@ -42,7 +42,7 @@ export default function Report() {
         <T size="small" color={colors.muted}>Test call. No real phone rang.</T>
       </View>
       <Notice text={trouble} />
-      {incoming ? <IncomingCard report={report} /> : <OutgoingCard report={report} />}
+      {incoming ? <IncomingCard report={report} /> : <OutgoingCard report={report} lines={talk.lines} />}
       {reminders.length > 0 && <View><T size="heading">Things to do</T><Reminders list={reminders} /></View>}
       {!incoming && talk.task_id && <Button text="Call again" color={colors.bg2} on={colors.primary} onPress={() => router.push({ pathname: "/assistant/task/[id]", params: { id: talk.task_id! } })} />}
       {lines.length > 0 && <><T size="heading">Everything that was said</T><Talk lines={lines} place={incoming ? report.caller_name ?? "Caller" : talk.contact ?? "They"} /></>}

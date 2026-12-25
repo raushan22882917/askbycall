@@ -7,6 +7,7 @@ import { incoming } from "./incoming";
 import { isLanguage, type Language } from "./language";
 import { cleanPlan, draftPlan, outgoing } from "./outgoing";
 import { listen, speak, think } from "./speech";
+import { translate, withMeaning } from "./translate";
 import { ACTIONS, type Agent, type Kind, type Plan, type Report, type Said } from "./types";
 
 // Connects the two assistants to the database. Everything is found by the person's own id.
@@ -72,7 +73,7 @@ export async function addTask(user: User, input: unknown, chosen: { when?: unkno
     const draft = await draftPlan(request, user.first_name, todayInIndia());
     if ("refused" in draft) return { problem: "AskByCall does not make this kind of call. It can ask about appointments, shops, suppliers and repairs." };
     if (typeof chosen.when === "string" && chosen.when.trim()) draft.plan.when = chosen.when.replace(/\s+/g, " ").trim().slice(0, 100);
-    if (chosen.language === "hi" || chosen.language === "en") draft.plan.language = chosen.language;
+    if (isLanguage(chosen.language)) draft.plan.language = chosen.language;
     const [task] = await query<{ id: string }>("insert into outgoing_tasks (user_id, request, plan) values ($1, $2, $3) returning id", [user.id, request, draft.plan]);
     return task;
   } catch (error) {
@@ -141,13 +142,13 @@ export async function startSession(user: User, kind: Kind, taskId?: unknown) {
     return session;
   });
   if ("problem" in started) return started;
-  return { id: started.id, turn: 0, say: greeting, language, end: false, audio: await voiced(greeting, agent.voice) };
+  return { id: started.id, turn: 0, say: greeting, language, end: false, audio: await voiced(greeting, agent.voice, language) };
 }
 
 /** If the voice fails, the words still reach the screen. */
-async function voiced(text: string, voice: string) {
+async function voiced(text: string, voice: string, language: Language) {
   try {
-    return (await speak(text, voice)).toString("base64");
+    return (await speak(text, voice, language)).toString("base64");
   } catch (error) {
     log("Voice", error);
     return null;
@@ -166,7 +167,7 @@ async function ownSession(user: User, id: string) {
   const [session] = await query<Session>("select id, kind, task_id, context, language, turn, quiet, started_at, ended_at, end_reason, extract(epoch from now() - started_at)::int as age from call_sessions where id = $1 and user_id = $2", [id, user.id]);
   return session;
 }
-const linesOf = (id: string) => query<Said>("select speaker, content, language, cut from call_transcripts where session_id = $1 order by no", [id]);
+const linesOf = (id: string) => query<Said>("select speaker, content, translation, language, cut from call_transcripts where session_id = $1 order by no", [id]);
 
 /** One turn: ears, language, thoughts, voice. `input` has audio, text, or neither when it was silent. */
 export async function takeTurn(user: User, id: string, input: Record<string, unknown>) {
@@ -186,8 +187,9 @@ export async function takeTurn(user: User, id: string, input: Record<string, unk
     const next = await nextReply(
       { instructions: agent.instructions(session.context, today), known: agent.known(session.context), said, heard, state: { language: session.language, quiet: session.quiet }, lateIn: session.age > LONGEST },
       think,
+      translate,
     );
-    const audio = await voiced(next.ai.content, agent.voice);
+    const audio = await voiced(next.ai.content, agent.voice, next.state.language);
     const saved = await oneAtATime(LOCK, async (run) => {
       const [mine] = await run("update call_sessions set turn = turn + 1, language = $3, quiet = $4, end_reason = $5, ended_at = case when $5::text is null then null else now() end where id = $1 and turn = $2 and ended_at is null returning id", [id, session.turn, next.state.language, next.state.quiet, next.end]);
       if (!mine) return false;
@@ -211,15 +213,17 @@ export async function finishSession(user: User, id: string, reason?: unknown) {
   if (!session) return GONE;
   if (!session.ended_at) await query("update call_sessions set ended_at = now(), end_reason = $2 where id = $1 and ended_at is null", [id, reason === "cancelled" ? "cancelled" : "person_ended"]);
   if (!(await query("select 1 from extracted_information where session_id = $1", [id])).length) {
-    const lines = await linesOf(id);
+    const said = await linesOf(id);
     const agent = AGENTS[session.kind];
     try {
+      const lines = said.some((line) => line.speaker === "person") ? await withMeaning(said, user.language) : said;
       const { report, reminders, keepWords } = lines.some((line) => line.speaker === "person")
         ? await agent.report(session.context, lines, todayInIndia())
         : { report: agent.nobody(session.context), reminders: [], keepWords: true };
       await oneAtATime(LOCK, async (run) => {
         const [first] = await run("insert into extracted_information (session_id, user_id, summary, data) select $1, $2, $3, $4 where exists (select 1 from call_sessions where id = $1) on conflict do nothing returning session_id", [id, user.id, report.summary, report]);
         if (!first) return;
+        for (const [i, line] of lines.entries()) if (line.translation) await run("update call_transcripts set translation = $3 where session_id = $1 and no = $2", [id, i + 1, line.translation]);
         for (const { content, due_on } of reminders) await run("insert into follow_up_reminders (user_id, session_id, content, due_on) values ($1, $2, $3, $4)", [user.id, id, content.slice(0, 500), due_on]);
         if (!keepWords) await run("delete from call_transcripts where session_id = $1", [id]);
       });

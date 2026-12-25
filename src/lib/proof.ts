@@ -46,7 +46,8 @@ export function findProof(lines: Line[], number: number) {
   return { line: line.content, asked: asked?.content ?? null };
 }
 
-export const numbers = (text: string) => (text.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966)).match(/\d+/g) ?? []).map(Number);
+/** Digits of every Indian script count. Their blocks are 128 letters apart. */
+export const numbers = (text: string) => (text.replace(/[\u0966-\u0d6f]/g, (letter) => (/\p{Nd}/u.test(letter) ? String((letter.charCodeAt(0) - 0x966) % 0x80) : letter)).match(/\d+/g) ?? []).map(Number);
 
 /** True if the summary has a number that is not in the call, the plan or the agreed time, such as a wrong date. */
 export function inventsNumber(reading: Reading, lines: Line[], card: Card) {

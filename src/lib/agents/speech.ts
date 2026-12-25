@@ -1,6 +1,6 @@
 import "server-only";
 import { setting } from "../sarvam";
-import { LANGUAGES, writtenIn } from "./language";
+import { words, writtenIn, type Language } from "./language";
 
 // Sarvam's three separate services: ears, thoughts and voice.
 const RATE = 16_000;
@@ -38,11 +38,12 @@ export async function listen(sound: Buffer) {
 }
 
 /** Text to speech. Returns raw 16 kHz sound, which is what the app plays. */
-export async function speak(text: string, voice: string) {
+export async function speak(text: string, voice: string, now: Language) {
+  const { speech, voice: own } = words(writtenIn(text, now));
   const response = await fetch("https://api.sarvam.ai/text-to-speech", {
     method: "POST",
     headers: { ...key(), "content-type": "application/json" },
-    body: JSON.stringify({ text, language_code: LANGUAGES[writtenIn(text)].speech, model: "bulbul:v4-flash", speaker: voice, speech_sample_rate: RATE }),
+    body: JSON.stringify({ text, language_code: speech, model: "bulbul:v4-flash", speaker: own ?? voice, speech_sample_rate: RATE }),
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new Error(`Sarvam text to speech answered ${response.status}`);

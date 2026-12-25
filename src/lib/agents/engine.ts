@@ -1,5 +1,5 @@
 import { allWords, madeUpNumber } from "./check";
-import { followLanguage, LANGUAGES, type Language } from "./language";
+import { checkedAsIs, followLanguage, LANGUAGES, writtenIn, type Language } from "./language";
 import type { Said } from "./types";
 
 // The conversation itself, without the network or the database, so every rule here can be tested.
@@ -8,6 +8,7 @@ import type { Said } from "./types";
 export type Heard = { text: string | null; heard?: string | null; sure?: number };
 export type State = { language: Language; quiet: number };
 export type Reply = { person: Said | null; ai: Said; state: State; end: string | null };
+type Translate = (text: string, from: Language, to: Language) => Promise<string>;
 type Think = (system: string, talk: { role: "assistant" | "user"; content: string }[]) => Promise<string>;
 
 const MOST_LINES = 44;
@@ -19,7 +20,7 @@ export const clean = (raw: string) =>
 /** Over only if the assistant says so, and is not waiting for an answer. */
 const saysBye = (raw: string, content: string) => /\[\s*END\s*\]/i.test(raw) && !/\?\s*$/.test(content);
 
-export async function nextReply(input: { instructions: string; known: string; said: Said[]; heard: Heard; state: State; lateIn?: boolean }, think: Think): Promise<Reply> {
+export async function nextReply(input: { instructions: string; known: string; said: Said[]; heard: Heard; state: State; lateIn?: boolean }, think: Think, translate?: Translate): Promise<Reply> {
   const { said, heard } = input;
   let { language } = input.state;
 
@@ -36,14 +37,25 @@ export async function nextReply(input: { instructions: string; known: string; sa
   const last = all.length >= MOST_LINES || !!input.lateIn;
   const talk = all.map((line) => ({ role: line.speaker === "ai" ? ("assistant" as const) : ("user" as const), content: line.cut ? `${line.content} (they spoke before I finished)` : line.content }));
   const now = `${input.instructions}\n\nNow: reply in ${LANGUAGES[language].name}.${last ? " Time is up. Thank them, say goodbye and add [END]." : ""}`;
-  const known = `${input.known} ${allWords(all)}`;
+  let known = `${input.known} ${allWords(all)}`;
+  // Numbers said as words, such as "ఐదున్నర", are only understood in English. It is asked for only when a number looks new, so most replies stay fast.
+  let asked = !translate;
+  const invented = async (content: string) => {
+    if (!madeUpNumber(content, known)) return false;
+    if (asked) return true;
+    asked = true;
+    const theirs = all.filter((line) => line.speaker === "person").map((line) => ({ content: line.content, from: writtenIn(line.content, line.language) })).filter((line) => !checkedAsIs(line.from));
+    for (const from of new Set(theirs.map((line) => line.from)))
+      known += ` ${await translate!(theirs.filter((line) => line.from === from).map((line) => line.content).join("\n").slice(-2000), from, "en").catch(() => "")}`;
+    return madeUpNumber(content, known);
+  };
 
   let raw = await think(now, talk);
-  if (!clean(raw) || madeUpNumber(clean(raw), known)) raw = await think(`${now}\nUse only numbers, prices, dates and times that were said in this call or are written above. One short reply.`, talk);
+  if (!clean(raw) || (await invented(clean(raw)))) raw = await think(`${now}\nUse only numbers, prices, dates and times that were said in this call or are written above. One short reply.`, talk);
   // Some goodbyes are only the end marker.
   const content = clean(raw) || (/\[\s*END\s*\]/i.test(raw) ? LANGUAGES[language].over : "");
   // Wrong twice: ask again in fixed words instead of saying something untrue.
-  const good = !!content && !madeUpNumber(content, known);
+  const good = !!content && !(await invented(content));
   return {
     person,
     ai: { speaker: "ai", content: good ? content : last ? LANGUAGES[language].over : LANGUAGES[language].unsure, language },

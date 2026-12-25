@@ -11,6 +11,7 @@ export function Talk({ lines, place }: { lines: Line[]; place: string }) {
           <View style={{ paddingVertical: 10 }}>
             <T size="small" color={line.role === "assistant" ? colors.primary : colors.text2}>{line.role === "assistant" ? "AskByCall" : place || "You"}</T>
             <T>{line.content}</T>
+            {line.translation && <T color={colors.text2}>{line.translation}</T>}
           </View>
           <Rule />
         </View>

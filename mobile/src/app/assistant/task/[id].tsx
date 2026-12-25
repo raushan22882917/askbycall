@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Switch, View } from "react-native";
-import { Back, Choice, LiveTalk, Trouble } from "@/components/Assistant";
+import { Back, LanguageChoice, LiveTalk, Trouble } from "@/components/Assistant";
 import { Button, colors, Field, Notice, Page, Quiet, Rule, T, Waiting } from "@/components/ui";
 import { explain, type Problem } from "@/lib/api";
 import { approveTask, cancelTask, getTask, type Action, type Plan, type TaskDetail } from "@/lib/assistant";
@@ -64,7 +64,7 @@ export default function Task() {
       <T color={colors.text2}>{task.request}</T>
       {FIELDS.slice(0, 3).map(field)}
       <Field label="Questions, one on each line" error={wrong.questions} value={plan.questions.join("\n")} maxLength={1000} multiline onChangeText={(text) => setPlan((now) => now && { ...now, questions: text.split("\n") })} />
-      <Choice label="First language" value={plan.language} onChange={(language) => set({ language })} options={[["hi", "Hindi"], ["en", "English"]]} />
+      <LanguageChoice label="First language" value={plan.language} onChange={(language) => set({ language })} />
       {FIELDS.slice(3).map(field)}
       <View>
         <T size="heading">What the AI may do for you</T>

@@ -4,7 +4,9 @@ import type { Line } from "./lines";
 // The two AI assistants: one answers calls for the person, the other makes calls for them.
 
 export type Kind = "incoming" | "outgoing";
-export type Language = "hi" | "en";
+/** The languages the assistants speak. The server has the same list in src/lib/agents/language.ts. */
+export const LANGUAGES = [["hi", "Hindi"], ["en", "English"], ["bn", "Bengali"], ["gu", "Gujarati"], ["kn", "Kannada"], ["ml", "Malayalam"], ["mr", "Marathi"], ["od", "Odia"], ["pa", "Punjabi"], ["ta", "Tamil"], ["te", "Telugu"]] as const;
+export type Language = (typeof LANGUAGES)[number][0];
 export type Action = "book" | "change" | "cancel";
 export type Plan = { contact: string; phone: string; purpose: string; questions: string[]; language: Language; when: string; limits: string; share: string; allowed: Action[] };
 
@@ -21,7 +23,7 @@ export type OutgoingReport = {
 export type Turn = { turn: number; say: string; heard?: string | null; language: Language; end: boolean; audio: string | null };
 export type SessionDetail = {
   id: string; kind: Kind; task_id: string | null; language: Language; started_at: string; ended: boolean; seconds: number | null; contact: string | null; phone: string | null;
-  report: IncomingReport | OutgoingReport | null; lines: { speaker: "ai" | "person"; content: string }[]; reminders: { id: string; content: string; due_on: string | null; done: boolean }[];
+  report: IncomingReport | OutgoingReport | null; lines: { speaker: "ai" | "person"; content: string; translation?: string | null }[]; reminders: { id: string; content: string; due_on: string | null; done: boolean }[];
 };
 export type SessionRow = { id: string; kind: Kind; started_at: string; contact: string | null; summary: string | null; urgency: IncomingReport["urgency"] | null; status: OutgoingReport["status"] | null };
 export type Reminder = { id: string; session_id: string; content: string; due_on: string | null; late: boolean | null };
@@ -45,7 +47,7 @@ export const getTalk = (id: string) => assistant<SessionDetail>("GET", `sessions
 export const deleteTalk = (id: string) => assistant("DELETE", `sessions/${id}`);
 export const setReminder = (id: string, done: boolean) => assistant("POST", `reminders/${id}`, { done });
 
-export const asLines = (lines: SessionDetail["lines"]): Line[] => lines.map((line) => ({ role: line.speaker === "ai" ? "assistant" : "user", content: line.content }));
+export const asLines = (lines: SessionDetail["lines"]): Line[] => lines.map((line) => ({ role: line.speaker === "ai" ? "assistant" : "user", content: line.content, translation: line.translation }));
 /** "2026-12-26" as "Sat 26 Dec". */
 export const day = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 export const moment = (time: string) => new Date(time).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });

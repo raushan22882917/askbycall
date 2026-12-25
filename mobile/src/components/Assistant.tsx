@@ -1,7 +1,7 @@
 import { router, Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { BackHandler, Linking, Pressable, View } from "react-native";
-import { moment, setReminder, day, type IncomingReport, type OutgoingReport, type Overview, type Reminder, type SessionRow } from "@/lib/assistant";
+import { LANGUAGES, moment, setReminder, day, type IncomingReport, type Language, type OutgoingReport, type Overview, type Reminder, type SessionDetail, type SessionRow } from "@/lib/assistant";
 import type { useAssistantCall } from "@/lib/useAssistantCall";
 import type { Problem } from "@/lib/api";
 import { LiveCard } from "./LiveCard";
@@ -88,7 +88,8 @@ export function IncomingCard({ report: r }: { report: IncomingReport }) {
 
 const DID = { book: "Booked, in their words", change: "Changed, in their words", cancel: "Cancelled, in their words" };
 
-export function OutgoingCard({ report: r }: { report: OutgoingReport }) {
+export function OutgoingCard({ report: r, lines }: { report: OutgoingReport; lines: SessionDetail["lines"] }) {
+  const meaning = (words: string) => lines.find((line) => line.content === words)?.translation;
   return (
     <Card>
       <Mark color={STATUS[r.status][1]} text={STATUS[r.status][0]} />
@@ -97,6 +98,7 @@ export function OutgoingCard({ report: r }: { report: OutgoingReport }) {
       <View style={{ gap: 4, padding: 16, borderRadius: 8, backgroundColor: colors.bg2 }}>
         <T size="strong">{r.agreed ? DID[r.agreed.action] : "Nothing was booked or changed"}</T>
         <T color={colors.text2}>{r.agreed ? r.agreed.words : r.status === "no_answer" ? "Nobody spoke." : "The AI only asked questions."}</T>
+        {r.agreed && meaning(r.agreed.words) && <T>{meaning(r.agreed.words)}</T>}
       </View>
       {r.answers.map(({ question, answer, words }, i) => (
         <View key={i} style={{ gap: 4 }}>
@@ -104,6 +106,7 @@ export function OutgoingCard({ report: r }: { report: OutgoingReport }) {
           <T color={colors.text2} style={{ marginTop: 8 }}>{question}</T>
           <T size="strong" color={answer ? colors.text : colors.errorText}>{answer ?? "Not answered"}</T>
           {words && <T size="small" color={colors.muted}>They said: {words}</T>}
+          {words && meaning(words) && <T size="small" color={colors.muted}>It means: {meaning(words)}</T>}
         </View>
       ))}
       <Row name="Available" value={r.availability} />
@@ -172,14 +175,14 @@ export function History({ rows, empty }: { rows: SessionRow[]; empty: string }) 
   );
 }
 
-export function Choice<V extends string>({ label, value, options, onChange }: { label: string; value: V; options: [V, string][]; onChange: (value: V) => void }) {
+export function Choice<V extends string>({ label, value, options, onChange }: { label: string; value: V; options: readonly (readonly [V, string])[]; onChange: (value: V) => void }) {
   return (
     <View style={{ gap: 6 }}>
       <T size="strong">{label}</T>
-      <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: 8 }}>
+      <View accessibilityRole="radiogroup" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {options.map(([key, text]) => (
           <Pressable key={key} accessibilityRole="radio" accessibilityLabel={`${label}: ${text}`} accessibilityState={{ checked: key === value }} onPress={() => onChange(key)}
-            style={{ flex: 1, minHeight: 48, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, borderWidth: 1, alignItems: "center", justifyContent: "center", borderColor: key === value ? colors.primary : colors.border, backgroundColor: key === value ? colors.primary : colors.input }}>
+            style={{ ...(options.length > 3 ? { width: "31%" } : { flex: 1 }), minHeight: 48, paddingHorizontal: options.length > 3 ? 4 : 12, paddingVertical: 10, borderRadius: 10, borderWidth: 1, alignItems: "center", justifyContent: "center", borderColor: key === value ? colors.primary : colors.border, backgroundColor: key === value ? colors.primary : colors.input }}>
             <T size="strong" color={key === value ? colors.white : colors.text}>{text}</T>
           </Pressable>
         ))}
@@ -187,6 +190,8 @@ export function Choice<V extends string>({ label, value, options, onChange }: { 
     </View>
   );
 }
+
+export const LanguageChoice = (props: { label: string; value: Language; onChange: (value: Language) => void }) => <Choice {...props} options={LANGUAGES} />;
 
 export function Plans({ tasks }: { tasks: Overview["tasks"] }) {
   return (

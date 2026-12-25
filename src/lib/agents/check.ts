@@ -11,10 +11,32 @@ const WORDS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, hundred: 100, thousand: 1000, half: 30, quarter: 15,
 };
 
+const SMALL = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
+const TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+
+/** English numbers of more than one word: "eight hundred and fifty" is 850, and "five thirty" is 5 and 30. */
+function spokenEnglish(text: string) {
+  const found: number[] = [];
+  let whole = 0, part = -1; // -1 means no number is open
+  const close = () => { if (part >= 0 || whole) found.push(whole + Math.max(part, 0)); whole = 0; part = -1; };
+  for (const word of text.toLowerCase().split(/[^a-z]+/).filter(Boolean)) {
+    const value = SMALL.includes(word) ? SMALL.indexOf(word) : TENS.includes(word) ? (TENS.indexOf(word) + 2) * 10 : -1;
+    if (value >= 0) {
+      const fits = part < 0 || (part >= 100 && part % 100 === 0) || (value < 10 && part % 100 >= 20 && part % 10 === 0);
+      if (!fits) close();
+      part = Math.max(part, 0) + value;
+    } else if (word === "hundred") part = Math.max(part, 1) * 100;
+    else if (word === "thousand" || word === "lakh") { whole += Math.max(part, 1) * (word === "lakh" ? 100_000 : 1000); part = -1; }
+    else if (word !== "and") close();
+  }
+  close();
+  return found;
+}
+
 /** All numbers in a text, also small ones said as words. "1,500" is one number. */
 export function heardNumbers(text: string) {
   const together = text.replace(/(\d),(?=\d{2,3})/g, "$1");
-  const found = [...numbers(together), ...together.toLowerCase().split(/[^\p{L}\p{M}]+/u).flatMap((word) => WORDS[word.normalize("NFC")] ?? [])];
+  const found = [...numbers(together), ...spokenEnglish(together), ...together.toLowerCase().split(/[^\p{L}\p{M}]+/u).flatMap((word) => WORDS[word.normalize("NFC")] ?? [])];
   for (const [i, number] of [...found].entries()) if ([100, 1000].includes(found[i + 1]) && number < 100) found.push(number * found[i + 1]);
   return found;
 }
@@ -36,7 +58,8 @@ export function fixNumbers<T extends string | null>(text: T, heard: string): T {
   })) as T;
 }
 
-export const allWords = (lines: Said[]) => lines.map((line) => line.content).join(" ");
+/** Every word of the call, with the English of the languages we cannot read ourselves. */
+export const allWords = (lines: Said[]) => lines.map((line) => `${line.content} ${line.english ?? ""}`).join(" ");
 
 /** The fields with numbers that were never said, so the person can check them. */
 export const doubtful = (fields: Record<string, string | null>, known: string) => Object.keys(fields).filter((name) => fields[name] && madeUpNumber(fields[name], known));
@@ -46,6 +69,8 @@ export function wordsOn(lines: Said[], number: number) {
   const line = lines[number - 1];
   return line?.speaker === "person" && plain(line.content) ? line.content : null;
 }
+/** The same words, with their English, for the checks below. */
+export const meaningOn = (lines: Said[], number: number) => (wordsOn(lines, number) === null ? null : allWords([lines[number - 1]]));
 export const unsure = (words: string) => UNSURE.test(plain(words));
 
 /** Asks up to three times while the answer has mistakes that the code can see, and keeps the best one. */
@@ -75,6 +100,10 @@ export const daysAsText = (days: string[]) => days.join(" ");
 /** True if someone clearly said that nothing may be written down. A wrong guess here would throw a message away. */
 export const refusesNotes = (words: string | null) =>
   !!words && /(नहीं|ना |मत|not|n't|never|mat |nahi)/i.test(words) && /(लिख|नोट|सेव|रिकॉर्ड|रिकार्ड|write|writ|note|sav(e|ing)|record|likh)/i.test(words);
+
+/** "Do not write this down", said plainly in English or read through its English. Found without the model, which sometimes misses it. */
+const PLAINLY = /\b(do not|don['’]t|never|must not|should not|shouldn['’]t|no need to|not want (you )?to|not want (it|this|that|anything|my \w+)( to be)?)( (?!forget|worry)\w+){0,4} (write|written|record|recorded|save|saved|noted?)\b/i;
+export const plainlyRefuses = (lines: Said[]) => lines.some((line) => line.speaker === "person" && PLAINLY.test(line.english ?? line.content));
 
 /** Whole sentences in the wrong language. */
 export const wrongLanguage = (texts: (string | null)[], reader: string) => texts.filter((text) => text && text.trim().split(/\s+/).length > 3 && writtenIn(text) !== reader).length;
