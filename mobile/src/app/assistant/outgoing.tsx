@@ -43,7 +43,7 @@ function Welcome() {
   return (
     <Flow title="AI Caller" onBack={leave} foot={<Forward text="Create a Calling Task" onPress={() => router.push({ pathname: "/assistant/outgoing", params: { mode: "new" } })} />}>
       <View style={look.hero}>
-        <Image source={require("../../../assets/caller-back.png")} style={StyleSheet.absoluteFill} resizeMode="stretch" accessible={false} />
+        <Image source={require("../../../assets/caller-back.png")} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="stretch" accessible={false} />
         <Image source={require("../../../assets/robot-out.png")} style={{ width: 214, height: 150 }} accessible={false} />
       </View>
       <View style={{ gap: 4 }}>
