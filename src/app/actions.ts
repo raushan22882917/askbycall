@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { changeSettings, checkLogin, createAccount, removeAccount, saveTask, type Errors } from "@/lib/accounts";
 import { query } from "@/lib/db";
+import { deleteSession, saveKnowledge } from "@/lib/agents/sessions";
+import { askForLine, leaveLine } from "@/lib/lines";
 import { endSession, requireUser, startSession } from "@/lib/session";
 import { isUuid } from "@/lib/validate";
 
@@ -64,6 +66,34 @@ export async function saveSettings(_: FormState, form: FormData): Promise<FormSt
   if (refused.errors) return refused;
   revalidatePath("/dashboard", "layout");
   return { ok: true, message: "Saved." };
+}
+
+export type ReceptionistState = { ok?: boolean; errors?: { knowledge?: string; wishes?: string }; values?: { knowledge: string; wishes: string } };
+
+export async function saveReceptionist(_: ReceptionistState, form: FormData): Promise<ReceptionistState> {
+  const user = await requireUser();
+  const values = { knowledge: field(form, "knowledge").slice(0, 20_000), wishes: field(form, "wishes").slice(0, 20_000) };
+  const { errors } = await saveKnowledge(user, values);
+  if (errors) return { errors, values };
+  revalidatePath("/dashboard/receptionist");
+  return { ok: true };
+}
+
+export async function deleteAnswered(form: FormData) {
+  const user = await requireUser();
+  const id = form.get("id");
+  if (isUuid(id)) await deleteSession(user, id);
+  redirect("/dashboard/receptionist");
+}
+
+export async function requestLine() {
+  await askForLine(await requireUser());
+  revalidatePath("/dashboard/receptionist");
+}
+
+export async function disconnectLine() {
+  await leaveLine(await requireUser());
+  revalidatePath("/dashboard/receptionist");
 }
 
 export async function deleteAccount(_: FormState, form: FormData): Promise<FormState> {

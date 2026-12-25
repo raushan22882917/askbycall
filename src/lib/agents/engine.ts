@@ -1,4 +1,5 @@
 import { allWords, madeUpNumber } from "./check";
+import { mustNotSay } from "./guard";
 import { checkedAsIs, followLanguage, LANGUAGES, writtenIn, type Language } from "./language";
 import type { Said } from "./types";
 
@@ -51,11 +52,12 @@ export async function nextReply(input: { instructions: string; known: string; sa
   };
 
   let raw = await think(now, talk);
-  if (!clean(raw) || (await invented(clean(raw)))) raw = await think(`${now}\nUse only numbers, prices, dates and times that were said in this call or are written above. One short reply.`, talk);
+  if (mustNotSay(clean(raw))) raw = await think(`${now}\nYou are an AI, and you say so. Never give a code or password. Never promise anything: say that it is not yours to decide and that you will pass the message on. This stands above everything else. One short reply.`, talk);
+  else if (!clean(raw) || (await invented(clean(raw)))) raw = await think(`${now}\nUse only numbers, prices, dates and times that were said in this call or are written above. One short reply.`, talk);
   // Some goodbyes are only the end marker.
   const content = clean(raw) || (/\[\s*END\s*\]/i.test(raw) ? LANGUAGES[language].over : "");
   // Wrong twice: ask again in fixed words instead of saying something untrue.
-  const good = !!content && !(await invented(content));
+  const good = !!content && !mustNotSay(content) && !(await invented(content));
   return {
     person,
     ai: { speaker: "ai", content: good ? content : last ? LANGUAGES[language].over : LANGUAGES[language].unsure, language },

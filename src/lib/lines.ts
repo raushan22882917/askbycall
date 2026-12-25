@@ -1,0 +1,65 @@
+import "server-only";
+import { withoutSecrets } from "./agents/guard";
+import { manner, toFindOut } from "./agents/handling";
+import { finishSession, getSettings } from "./agents/sessions";
+import { oneAtATime, query } from "./db";
+import { readLines, type Call } from "./phone";
+import type { User } from "./session";
+
+// Connects real phone numbers to people. Each number has its own copy of the Sarvam agent, because Sarvam does not tell us at the start which number was dialled.
+
+const lines = () => readLines(process.env.PHONE_LINES);
+const LOCK = 7003;
+
+export type MyLine = { state: "none" | "asked" } | { state: "ready"; number: string };
+
+export async function myLine(user: User): Promise<MyLine> {
+  const [row] = await query<{ line: string | null }>("select line from phone_lines where user_id = $1", [user.id]);
+  const number = row?.line && lines().get(row.line);
+  return number ? { state: "ready", number } : { state: row ? "asked" : "none" };
+}
+
+export const askForLine = (user: User) => query("insert into phone_lines (user_id) values ($1) on conflict do nothing", [user.id]);
+/** Gives the number back. From then on nobody's settings are used on it. */
+export const leaveLine = (user: User) => query("delete from phone_lines where user_id = $1", [user.id]);
+
+const findUser = (line: string) =>
+  query<User>("select u.id, u.email, u.first_name, u.language, u.google_id is not null as google from phone_lines l join users u on u.id = l.user_id where l.line = $1", [line]);
+
+// Double braces would be read as Sarvam's own variables.
+const plain = (text: string) => withoutSecrets(text).replace(/[{}]/g, " ").trim();
+
+/** What the agent needs before it says the first word. Every field is always filled, so a free number still answers politely. */
+export async function settingsForCall(line: string) {
+  if (!lines().has(line)) return null;
+  const [user] = await findUser(line);
+  const settings = user && (await getSettings(user));
+  const owner = user ? plain(user.first_name) : "the person you called";
+  return {
+    owner_name: owner,
+    manner: manner(settings?.handling),
+    find_out: toFindOut(owner, settings?.handling),
+    knowledge: plain([settings?.note, settings?.knowledge].filter(Boolean).join("\n")) || "Nothing is written here. Say that you do not know, and take a message.",
+    wishes: plain(settings?.wishes ?? "") || "None.",
+  };
+}
+
+/** Saves one finished call for the person whose number it was. The report is written afterwards. */
+export async function saveCall(call: Call) {
+  const line = [...lines()].find(([, number]) => number === call.to)?.[0];
+  const [user] = line ? await findUser(line) : [];
+  if (!user) return null;
+  const context = { name: user.first_name, reader: user.language, ...(await getSettings(user)), from: call.from };
+  const id = await oneAtATime(LOCK, async (run) => {
+    const [session] = await run<{ id: string }>(
+      `insert into call_sessions (user_id, kind, context, language, started_at, ended_at, end_reason, interaction_id)
+       values ($1, 'incoming', $2, $3, $4, $5, 'person_ended', $6) on conflict (interaction_id) do nothing returning id`,
+      [user.id, context, call.lines.at(-1)?.language ?? context.language, call.started, call.ended, call.interaction],
+    );
+    if (!session) return null;
+    for (const [i, said] of call.lines.entries())
+      await run("insert into call_transcripts (session_id, no, speaker, content, language) values ($1, $2, $3, $4, $5)", [session.id, i + 1, said.speaker, said.content, said.language]);
+    return session.id;
+  });
+  return id ? () => finishSession(user, id) : null;
+}

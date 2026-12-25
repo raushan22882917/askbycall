@@ -29,7 +29,7 @@ export default async function Dashboard() {
       <main className="wrap dash">
         <div className="dash-head">
           <h1>Calls</h1>
-          <p>{tasks.length === 0 ? "Nothing waiting" : `${tasks.length} waiting`}. Practise a call with the AI now. Real phone calls are not open yet.</p>
+          <p>{tasks.length === 0 ? "Nothing waiting" : `${tasks.length} waiting`}. Practise a call with the AI now. The AI does not call real numbers for you yet.</p>
         </div>
         <AddTask today={today} oldest={oldest} />
         {!longest ? (

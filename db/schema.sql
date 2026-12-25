@@ -144,3 +144,17 @@ create table if not exists call_permissions (
   decided_at timestamptz not null default now(),
   unique (task_id, action)
 );
+
+-- What each person's AI receptionist may tell callers, and how it should handle them.
+alter table ai_agent_settings add column if not exists knowledge text not null default '' check (char_length(knowledge) <= 6000);
+alter table ai_agent_settings add column if not exists wishes text not null default '' check (char_length(wishes) <= 1500);
+
+-- Real phone lines. A person asks, the owner of AskByCall gives a line. The numbers themselves are only in the server's settings.
+create table if not exists phone_lines (
+  user_id uuid primary key references users (id) on delete cascade,
+  line text unique,
+  asked_at timestamptz not null default now(),
+  given_at timestamptz
+);
+-- Sarvam's id of a real call, so a report that is sent twice is saved once.
+alter table call_sessions add column if not exists interaction_id text unique;

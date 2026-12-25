@@ -319,3 +319,22 @@ textarea.one-line { min-height: 48px; }
 }
 .hero .ask + .hint { margin-top: 12px; }
 .get-app { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 20px; }
+
+.receptionist { display: grid; gap: 56px; padding-block: 32px 96px; }
+.receptionist > * { display: grid; gap: 16px; justify-items: start; min-width: 0; max-width: 68ch; }
+.receptionist h2 { font-size: 1.5rem; }
+.receptionist .stack, .receptionist .field { width: 100%; }
+.line-number { font-size: 1.75rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.steps { display: grid; gap: 8px; padding-left: 24px; }
+ol.steps { list-style: decimal; }
+ul.steps { list-style: disc; }
+.count-left { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.answered { width: 100%; }
+.answered a { display: grid; gap: 4px; padding: 16px 0 12px; border-top: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.answered a:hover span:last-child { text-decoration: underline; text-underline-offset: 4px; }
+.urgent { color: var(--error-text); font-weight: 600; }
+@media (max-width: 600px) {
+  .header { flex-wrap: wrap; gap: 0 4px; }
+  .header nav { gap: 0; margin-inline: -8px; }
+  .header .navlink { padding-inline: 8px; }
+}

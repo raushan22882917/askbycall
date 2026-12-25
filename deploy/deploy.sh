@@ -9,7 +9,7 @@ mkdir -p "$box/app/scripts"
 cp -R .next/standalone/. "$box/app/"
 cp -R .next/static "$box/app/.next/static"
 cp -R db "$box/app/"
-cp scripts/migrate.mjs "$box/app/scripts/"
+cp scripts/migrate.mjs scripts/give-line.mjs "$box/app/scripts/"
 cp deploy/Dockerfile "$box/app/"
 cp deploy/compose.yml "$box/"
 rm -f "$box"/app/.env*

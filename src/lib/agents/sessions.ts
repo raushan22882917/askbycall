@@ -3,10 +3,12 @@ import { oneAtATime, query } from "../db";
 import type { User } from "../session";
 import { cleanRequest, isUuid, todayInIndia } from "../validate";
 import { nextReply, type Heard } from "./engine";
+import { secretIn } from "./guard";
 import { cleanHandling, type Handling } from "./handling";
 import { incoming } from "./incoming";
 import { isLanguage, type Language } from "./language";
 import { cleanPlan, draftPlan, outgoing } from "./outgoing";
+import { againstTheRules } from "./rules";
 import { listen, speak, think } from "./speech";
 import { translate, withMeaning } from "./translate";
 import { ACTIONS, type Agent, type Kind, type Plan, type Report, type Said } from "./types";
@@ -37,14 +39,51 @@ const TOMORROW = { problem: "You have reached today’s limit. Please come back 
 
 // ---- Settings of the incoming assistant ----
 
-export async function getSettings(user: User): Promise<{ language: Language; note: string; handling: Handling | null }> {
-  const [row] = await query<{ language: string; note: string; handling: unknown }>("select language, caller_note as note, handling from ai_agent_settings where user_id = $1", [user.id]);
-  return { language: isLanguage(row?.language) ? row.language : user.language, note: row?.note ?? "", handling: cleanHandling(row?.handling) };
+export async function getSettings(user: User): Promise<{ language: Language; note: string; handling: Handling | null; knowledge: string; wishes: string }> {
+  const [row] = await query<{ language: string; note: string; handling: unknown; knowledge: string; wishes: string }>("select language, caller_note as note, handling, knowledge, wishes from ai_agent_settings where user_id = $1", [user.id]);
+  return { language: isLanguage(row?.language) ? row.language : user.language, note: row?.note ?? "", handling: cleanHandling(row?.handling), knowledge: row?.knowledge ?? "", wishes: row?.wishes ?? "" };
+}
+
+export const MOST_KNOWLEDGE = 6000;
+export const MOST_WISHES = 1500;
+
+const SAVES_PER_DAY = 40;
+/** What the person writes on the website for their receptionist. Line breaks stay. */
+export async function saveKnowledge(user: User, input: { knowledge: unknown; wishes: unknown }) {
+  const typed = (value: unknown) => (typeof value === "string" ? value.replace(/\r\n?/g, "\n").replace(/[^\S\n]+|[<>]/g, " ").replace(/\n{3,}/g, "\n\n").trim() : "");
+  const [knowledge, wishes] = [typed(input.knowledge), typed(input.wishes)];
+  const errors = {
+    ...(knowledge.length > MOST_KNOWLEDGE && { knowledge: `Please use ${MOST_KNOWLEDGE} letters or fewer. This is ${knowledge.length}.` }),
+    ...(wishes.length > MOST_WISHES && { wishes: `Please use ${MOST_WISHES} letters or fewer. This is ${wishes.length}.` }),
+  };
+  if (Object.keys(errors).length) return { errors };
+  for (const [name, value] of Object.entries({ knowledge, wishes })) {
+    const secret = secretIn(value);
+    if (secret) return { errors: { [name]: `Please take this out, because the AI must never know a code or password: “${secret.slice(0, 80)}”` } };
+  }
+  const before = await getSettings(user);
+  if ((knowledge || wishes) && (knowledge !== before.knowledge || wishes !== before.wishes)) {
+    if (await overLimit(user, "receptionist-save", SAVES_PER_DAY)) return { errors: { wishes: "You have saved many times today. Please come back tomorrow." } };
+    try {
+      const problem = await againstTheRules(knowledge, wishes);
+      if (problem) return { errors: problem };
+    } catch (error) {
+      log("Rules check", error);
+      return { errors: { wishes: "We could not check this yet, so it is not saved. Please press Save again." } };
+    }
+  }
+  await query(
+    `insert into ai_agent_settings (user_id, language, knowledge, wishes) values ($1, $2, $3, $4)
+     on conflict (user_id) do update set knowledge = $3, wishes = $4, updated_at = now()`,
+    [user.id, user.language, knowledge, wishes],
+  );
+  return {};
 }
 
 export async function saveSettings(user: User, input: Record<string, unknown>) {
   const note = typeof input.note === "string" ? input.note.replace(/\s+/g, " ").trim() : "";
   if (!isLanguage(input.language) || note.length > 400) return { problem: "Please check the language and the note." };
+  if (secretIn(note)) return { problem: "Please take the code or password out of the note." };
   const handling = input.handling === undefined ? null : cleanHandling(input.handling);
   if (input.handling !== undefined && !handling) return { problem: "Please check when the AI should answer." };
   // Without new choices, the earlier ones stay.
@@ -250,7 +289,7 @@ export async function finishSession(user: User, id: string, reason?: unknown) {
 export async function getSession(user: User, id: string): Promise<object | null> {
   const [session] = await query(
     `select s.id, s.kind, s.task_id, s.language, s.started_at, s.end_reason, s.ended_at is not null as ended, extract(epoch from s.ended_at - s.started_at)::int as seconds,
-            s.context->'plan'->>'contact' as contact, s.context->'plan'->>'phone' as phone, e.data as report
+            s.context->'plan'->>'contact' as contact, s.context->'plan'->>'phone' as phone, s.context->>'from' as "from", e.data as report
        from call_sessions s left join extracted_information e on e.session_id = s.id where s.id = $1 and s.user_id = $2`,
     [id, user.id],
   );
