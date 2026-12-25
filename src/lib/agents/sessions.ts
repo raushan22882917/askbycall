@@ -259,7 +259,7 @@ export async function takeTurn(user: User, id: string, input: Record<string, unk
   try {
     const sound = readSound(input.audio);
     const typed = typeof input.text === "string" ? input.text.trim().slice(0, 1000) : "";
-    const heard: Heard = typed ? { text: typed } : sound ? await listen(sound) : { text: input.audio ? "" : null };
+    const heard: Heard = typed ? { text: typed } : sound ? await listen(sound, session.language) : { text: input.audio ? "" : null };
     const said = await linesOf(id);
     const interrupted = input.interrupted === true;
     if (interrupted && said.length) said[said.length - 1].cut = true;

@@ -48,6 +48,8 @@ test("tells Marathi from Hindi, and follows into a new language", () => {
   assert.equal(writtenIn("मुझे कल आना है", "mr"), "hi");
   assert.equal(writtenIn("ठीक", "mr"), "mr");
   assert.equal(writtenIn("AC விலை 500 ரூபாய்"), "ta");
+  assert.equal(followLanguage("hi", "12 ਵਜੇ ਦਾ", "pa-IN", 1), "hi");
+  assert.equal(followLanguage("hi", "ਕੱਲ੍ਹ ਸ਼ਾਮ ਨੂੰ ਛੇ ਵਜੇ ਆ ਜਾਓ ਜੀ", "pa-IN", 1), "pa");
   assert.equal(followLanguage("hi", "நான் நாளை மாலை வருகிறேன்", "ta-IN", 1), "ta");
 });
 
@@ -162,10 +164,12 @@ test("a booking counts only with permission and with their own clear words", () 
 });
 
 test("answers need a line from the other person, and strange numbers are marked", () => {
-  const report = finish([], { agreed: "nothing", line_1: 3, price: "900 rupees", summary: "The fee is known." });
+  const report = finish([], { agreed: "nothing", line_1: 1, price: "900 rupees", summary: "The fee is known." });
   assert.equal(report.answers[0].answer, null);
   assert.equal(report.status, "partly");
   assert.deepEqual(report.check, ["price"]);
+  // The line of the question is read as the answer after it.
+  assert.equal(finish([], { agreed: "nothing", line_1: 3 }).answers[0].words, clinic[3].content);
   assert.deepEqual(finish([], { agreed: "nothing", answer_1: "Cannot tell yet, it depends on the work" }).answers[0], { question: "What is the fee?", answer: null, words: clinic[3].content });
   assert.equal(finish([], { agreed: "nothing", answer_1: null, answer_2: "unknown" }).status, "not_done");
 });

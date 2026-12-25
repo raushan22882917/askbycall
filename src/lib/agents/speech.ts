@@ -1,6 +1,6 @@
 import "server-only";
 import { setting } from "../sarvam";
-import { words, writtenIn, type Language } from "./language";
+import { maybeMisheard, words, writtenIn, type Language } from "./language";
 
 // Sarvam's three separate services: ears, thoughts and voice.
 const RATE = 16_000;
@@ -24,13 +24,18 @@ function wav(sound: Buffer) {
   return Buffer.concat([head, sound]);
 }
 
-/** Speech to text. It also finds the language. The sound is not kept. */
-export async function listen(sound: Buffer) {
+/** Speech to text. It also finds the language. The sound is not kept. A short answer in a surprising language is heard again in the language of the call. */
+export async function listen(sound: Buffer, now?: Language) {
+  const first = await hear(sound, "unknown");
+  return now && maybeMisheard(now, first.text, first.heard) ? hear(sound, words(now).speech).then((again) => (again.text ? again : first), () => first) : first;
+}
+
+async function hear(sound: Buffer, language: string) {
   const form = new FormData();
   form.append("file", new Blob([new Uint8Array(wav(sound))], { type: "audio/wav" }), "speech.wav");
   form.append("model", "saaras:v4");
   form.append("mode", "transcribe");
-  form.append("language_code", "unknown");
+  form.append("language_code", language);
   const response = await fetch("https://api.sarvam.ai/speech-to-text", { method: "POST", headers: key(), body: form, signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new Error(`Sarvam speech to text answered ${response.status}`);
   const { transcript, language_code, language_probability } = await response.json();

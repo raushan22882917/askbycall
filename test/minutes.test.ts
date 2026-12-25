@@ -21,6 +21,9 @@ test("only what the call proves gets into the minutes", () => {
   assert.deepEqual(minutes.points, ["They want 50 gift boxes"]);
   assert.deepEqual(minutes.decisions, []);
   assert.deepEqual(minutes.tasks.map((task) => task.due_on), ["2026-12-28", null, "2026-12-28"]);
+  const open = (line: number) => proveMinutes({ title: "Gifts", items: [{ part: "open", text: "The advance", line, due: null }] }, lines, today).minutes.open.length;
+  assert.equal(open(3), 1); // "Maybe, let me check" is no answer.
+  assert.equal(open(1), 0);
   assert.equal(dropped, 5); // The four above, and the budget that is missing.
 });
 

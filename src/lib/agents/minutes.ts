@@ -1,6 +1,6 @@
 import "server-only";
 import { ask, calendar, choice, maybe, text } from "../sarvam";
-import { allWords, careful, daysAsText, fixNumbers, futureDate, madeUpNumber, meaningOn, orNull, saidDays, script, unsure, wordsOn, wrongLanguage } from "./check";
+import { allWords, careful, daysAsText, noAnswer, fixNumbers, futureDate, madeUpNumber, meaningOn, orNull, saidDays, script, unsure, wordsOn, wrongLanguage } from "./check";
 import { numbers } from "../proof";
 import type { Language } from "./language";
 import type { Kind, Said } from "./types";
@@ -46,7 +46,11 @@ export function proveMinutes(raw: RawMinutes, lines: Said[], today: string): { m
     const named = value ? saidDays(value, today) : [];
     if (!value) dropped++;
     else if (part === "point") minutes.points.push(value);
-    else if (part === "open") minutes.open.push(value);
+    else if (part === "open") {
+      // The assistant's question is only open when the reply after it was no answer.
+      const reply = lines[item.line - 1].speaker === "ai" ? meaningOn(lines, item.line + 1) : null;
+      if (!reply || unsure(reply) || noAnswer(reply)) minutes.open.push(value);
+    }
     else if (part !== "decision") minutes.tasks.push({ text: value, who: part === "your_task" ? "you" : "them", due_on: futureDate(orNull(item.due), today, heard) ?? (named.length === 1 ? named[0] : null) });
     // A decision needs a clear yes from the other person. "Maybe" is still open.
     else if (words && !unsure(meaningOn(lines, item.line)!)) {

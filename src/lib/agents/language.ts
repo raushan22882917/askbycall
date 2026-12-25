@@ -151,8 +151,17 @@ export function writtenIn(text: string, now?: Language): Language {
   return marathi === hindi ? (now === "mr" ? "mr" : "hi") : marathi ? "mr" : "hi";
 }
 
+const SENTENCE = 6;
+const NEAR_HINDI: Language[] = ["hi", "pa", "gu", "mr", "bn", "od"];
+const count = (text: string) => text.trim().split(/\s+/).length;
+/** Short Hindi answers are often heard as Punjabi or another language close to it. Only a whole sentence is sure enough. */
+export function maybeMisheard(now: Language, said: string, heard?: string | null) {
+  const next = languages.find((key) => LANGUAGES[key].speech === heard);
+  return !!next && next !== now && next !== "hi" && [now, next].every((language) => NEAR_HINDI.includes(language)) && count(said) < SENTENCE;
+}
+
 /** Follows the other person's language. One short word, like "ok" or "haan", is not enough to change it. */
 export function followLanguage(now: Language, said: string, heard?: string | null, sure = 1): Language {
   const next = heard ? languages.find((key) => LANGUAGES[key].speech === heard) : writtenIn(said, now);
-  return next && next !== now && sure >= 0.6 && said.trim().split(/\s+/).length >= 3 ? next : now;
+  return next && next !== now && sure >= 0.6 && count(said) >= 3 && !maybeMisheard(now, said, heard) ? next : now;
 }
