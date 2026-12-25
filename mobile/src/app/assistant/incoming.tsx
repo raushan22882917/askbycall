@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { LiveCall } from "@/components/LiveCall";
@@ -18,7 +18,8 @@ import { useAssistantCall } from "@/lib/useAssistantCall";
 export default function Incoming() {
   const [all, setAll] = useState<Overview | null>(null);
   const [phone, setPhone] = useState<Receptionist | null>(null);
-  const [changing, setChanging] = useState(false);
+  const { change } = useLocalSearchParams<{ change?: string }>();
+  const [changing, setChanging] = useState(change === "yes");
   const [trouble, setTrouble] = useState("");
   const call = useAssistantCall(useCallback((id: string) => router.push({ pathname: "/assistant/talk/[id]", params: { id } }), []));
 

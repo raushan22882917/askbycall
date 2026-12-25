@@ -25,7 +25,7 @@ export type SessionDetail = {
   id: string; kind: Kind; task_id: string | null; language: Language; started_at: string; ended: boolean; seconds: number | null; contact: string | null; phone: string | null; from?: string | null; real?: boolean; minutes?: Minutes | null; lead_id?: string | null;
   report: IncomingReport | OutgoingReport | null; lines: { speaker: "ai" | "person"; content: string; translation?: string | null; second?: number | null }[]; reminders: { id: string; content: string; due_on: string | null; done: boolean }[];
 };
-export type SessionRow = { id: string; kind: Kind; started_at: string; contact: string | null; summary: string | null; urgency: IncomingReport["urgency"] | null; status: OutgoingReport["status"] | null; caller?: string | null; phone?: string | null; about?: string | null; seconds?: number | null; missed?: boolean };
+export type SessionRow = { id: string; kind: Kind; task_id?: string | null; started_at: string; contact: string | null; summary: string | null; urgency: IncomingReport["urgency"] | null; status: OutgoingReport["status"] | null; caller?: string | null; phone?: string | null; about?: string | null; seconds?: number | null; missed?: boolean };
 export type Reminder = { id: string; session_id: string; content: string; due_on: string | null; late: boolean | null };
 export type Counts = { incoming: number; outgoing: number; completed: number };
 export type Overview = { counts: Counts; leads?: { open: number; hot: number }; settings: { language: Language; note: string; handling?: Handling | null; status?: Status | null }; sessions: SessionRow[]; tasks: { id: string; request: string; status: string; contact: string; when?: string | null }[]; reminders: Reminder[] };

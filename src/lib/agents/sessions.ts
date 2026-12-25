@@ -414,7 +414,7 @@ export async function overview(user: User) {
   const [settings, sessions, tasks, reminders, [counts], [leads]] = await Promise.all([
     getSettings(user),
     // Missed means that the AI spoke and nobody answered it.
-    query(`select s.id, s.kind, s.started_at, s.context->'plan'->>'contact' as contact, e.summary, e.data->>'urgency' as urgency, e.data->>'status' as status,
+    query(`select s.id, s.kind, s.task_id, s.started_at, s.context->'plan'->>'contact' as contact, e.summary, e.data->>'urgency' as urgency, e.data->>'status' as status,
         coalesce(e.data->>'caller_name', e.data->>'organization') as caller, coalesce(s.context->'plan'->>'phone', s.context->>'from', e.data->>'caller_phone') as phone,
         coalesce(s.context->'plan'->>'purpose', e.data->>'reason') as about, extract(epoch from s.ended_at - s.started_at)::int as seconds,
         e.session_id is not null and exists (select 1 from call_transcripts where session_id = s.id) and not exists (select 1 from call_transcripts where session_id = s.id and speaker = 'person') as missed

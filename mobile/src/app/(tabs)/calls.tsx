@@ -68,7 +68,7 @@ export default function Calls() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52 }}>
           <Image source={require("../../../assets/emblem.png")} style={{ width: 44, height: 44, marginLeft: -4 }} accessible={false} />
           <T size="heading" maxFontSizeMultiplier={1.2} style={{ flex: 1 }}><T size="heading" maxFontSizeMultiplier={1.2} color={colors.primary}>Ask</T>ByCall</T>
-          <Pressable accessibilityRole="button" accessibilityLabel={waiting ? `Things to do, ${waiting}` : "Things to do"} onPress={() => router.navigate("/tasks")} style={look.round}>
+          <Pressable accessibilityRole="button" accessibilityLabel={waiting ? `Things to do, ${waiting}` : "Things to do"} onPress={() => router.navigate({ pathname: "/tasks", params: { show: "follow" } })} style={look.round}>
             <Icon name="bell" color={colors.text} size={22} />{waiting > 0 && <View style={[look.dot, { top: 11, right: 12 }]} />}
           </Pressable>
         </View>

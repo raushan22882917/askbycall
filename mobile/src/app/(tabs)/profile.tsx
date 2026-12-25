@@ -1,73 +1,102 @@
+import { router, type Href } from "expo-router";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
-import { Button, colors, Field, Notice, Page, Quiet, Rule, T, Waiting } from "@/components/ui";
-import { deleteAccount, explain, logOut, saveSettings, type Problem } from "@/lib/api";
-import { askGoogle } from "@/lib/google";
-import { deleteRecordings } from "@/lib/recordings";
+import { Alert, Image, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { box } from "@/components/Flow";
+import { Icon, type IconName } from "@/components/Icon";
+import { Bell, Round } from "@/components/Top";
+import { colors, Notice, Page, Rule, T, Waiting } from "@/components/ui";
+import { explain, logOut } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { useOverview } from "@/lib/useOverview";
+import SimCalls from "../../../modules/simcalls";
 
-const LANGUAGES = [["hi", "हिन्दी"], ["en", "English"]] as const;
+const PER_DAY = 25; // The same number as on the server, in src/lib/agents/sessions.ts.
+const edit = () => router.push("/account/edit");
 
 export default function Profile() {
-  const { me, setMe, leave } = useSession();
-  const [name, setName] = useState(me?.first_name ?? "");
-  const [language, setLanguage] = useState(me?.language ?? "hi");
-  const [password, setPassword] = useState("");
-  const [deleting, setDeleting] = useState(false);
+  const { me, leave } = useSession();
+  const { all, pulling, pull } = useOverview();
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
-  const [problem, setProblem] = useState<Problem | null>(null);
+  const [trouble, setTrouble] = useState("");
+  // The time of the last reading, so the count does not change while the page is open.
+  const [dayAgo] = useState(() => Date.now() - 86_400_000);
+  const used = all?.sessions.filter((row) => Date.parse(row.started_at) > dayAgo).length;
 
-  async function run(work: () => Promise<void>) {
-    setBusy(true);
-    setNote("");
-    setProblem(null);
-    try {
-      await work();
-    } catch (error) {
-      setProblem(explain(error));
-    }
-    setBusy(false);
-  }
+  const askOut = () =>
+    Alert.alert("Log out?", "Your calls stay in your account. The list of calls on your SIM is removed from this phone.", [
+      { text: "Stay", style: "cancel" },
+      { text: "Log out", style: "destructive", onPress: () => { setBusy(true); logOut().then(() => leave()).catch((error) => { setTrouble(explain(error).message); setBusy(false); }); } },
+    ]);
 
-  async function remove() {
-    const google = me?.google ? await askGoogle() : null;
-    if (me?.google && !google) return;
-    await deleteAccount(google ? { google } : { password });
-    deleteRecordings();
-    leave("Your account and everything in it is deleted.");
-  }
-
-  if (!me) return <Page bar><T size="title" style={{ marginTop: 12 }}>Profile</T><Waiting /></Page>;
+  const rows: [IconName, string, Href, string?][] = [
+    ["call", "My Number", "/assistant/number"],
+    ["robot", "AI Receptionist Settings", { pathname: "/assistant/incoming", params: { change: "yes" } }],
+    ["chat", "What Callers Hear Now", "/assistant/status", all?.settings.status?.text],
+    ...(SimCalls?.isPossible() ? [["in", "Calls on Your SIM", "/assistant/simcalls", SimCalls.isOn() ? "On" : "Off"] as [IconName, string, Href, string]] : []),
+    ["translate", "Name & Language", "/account/edit"],
+    ["shield", "Privacy & Security", "/account/privacy"],
+    ["help", "Help & Support", "/account/help"],
+  ];
   return (
-    <Page bar>
-      <T size="title" style={{ marginTop: 12 }}>Profile</T>
-      <Field label="First name" hint="The AI says it is calling for you" value={name} onChangeText={setName} maxLength={40} error={problem?.fields.name} />
-      <View accessibilityRole="radiogroup">
-        <T size="strong">Language of your results</T>
-        {LANGUAGES.map(([code, label]) => (
-          <Pressable key={code} accessibilityRole="radio" accessibilityState={{ checked: language === code }} onPress={() => setLanguage(code)} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 }}>
-            <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: language === code ? 7 : 2, borderColor: language === code ? colors.primary : colors.muted }} />
-            <T>{label}</T>
-          </Pressable>
+    <Page bar refresh={<RefreshControl refreshing={pulling} tintColor={colors.primary} onRefresh={pull} />}>
+      <View>
+        <Image source={require("../../../assets/home-wave.png")} style={look.wave} resizeMode="stretch" accessible={false} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52 }}>
+          <T size="title" style={{ flex: 1 }}>Profile</T>
+          <Bell waiting={all?.reminders.length ?? 0} /><Round icon="gear" label="Change your name and language" onPress={edit} />
+        </View>
+        {!me ? <Waiting /> : (
+          <View style={{ alignItems: "center", gap: 2, paddingTop: 4 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Change your name" onPress={edit} style={({ pressed }) => [look.face, pressed && { opacity: 0.85 }]}>
+              <T maxFontSizeMultiplier={1} color={colors.primary} style={{ fontFamily: "Anek-SemiBold", fontSize: 48, lineHeight: 64 }}>{[...me.first_name][0]?.toUpperCase()}</T>
+              <View style={look.pen}><Icon name="edit" size={18} color={colors.white} /></View>
+            </Pressable>
+            <T size="heading" style={{ marginTop: 8, textAlign: "center" }}>{me.first_name}</T>
+            <T size="small" color={colors.text2} style={{ textAlign: "center" }}>{me.email}</T>
+          </View>
+        )}
+      </View>
+
+      <View accessible style={[box.card, look.plan]}>
+        <View style={[look.icon, { width: 48, height: 48, borderRadius: 24 }]}><Icon name="sparkle" /></View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T size="strong">Free test version</T>
+          <T size="small" color={colors.text2}>{used == null ? `Up to ${PER_DAY} AI calls a day` : `${Math.min(used, PER_DAY)} of ${PER_DAY} AI calls used in the last 24 hours`}</T>
+          <View style={look.track}><View style={[look.fill, { width: `${Math.min(100, ((used ?? 0) / PER_DAY) * 100)}%` }]} /></View>
+        </View>
+      </View>
+
+      <View style={[box.card, { paddingVertical: 4 }]}>
+        {rows.map(([icon, text, to, tag], i) => (
+          <View key={text}>
+            {i > 0 && <View style={{ marginLeft: 56 }}><Rule color={colors.bg2} /></View>}
+            <Pressable accessibilityRole="button" accessibilityLabel={tag ? `${text}, ${tag}` : text} onPress={() => router.push(to)} style={({ pressed }) => [look.row, pressed && { opacity: 0.6 }]}>
+              <View style={look.icon}><Icon name={icon} size={22} /></View>
+              <T maxFontSizeMultiplier={1.4} style={{ flex: 1 }}>{text}</T>
+              {!!tag && <View style={[look.tag, tag === "Off" && { backgroundColor: colors.bg2 }]}><T size="strong" maxFontSizeMultiplier={1.2} numberOfLines={1} color={tag === "Off" ? colors.text2 : "#0f7a4c"} style={{ fontSize: 13, lineHeight: 18 }}>{tag}</T></View>}
+              <Icon name="chevron" size={18} color={colors.text2} />
+            </Pressable>
+          </View>
         ))}
       </View>
-      <Notice text={note || (!deleting && problem?.message)} />
-      <Button text="Save" disabled={busy} onPress={() => run(async () => { await saveSettings(name, language); setMe({ ...me, first_name: name.trim(), language }); setNote("Saved."); })} />
-      <Rule />
-      <T color={colors.text2}>Logged in as {me.email}</T>
-      <Button text="Log out" color={colors.bg2} on={colors.primary} disabled={busy} onPress={() => run(async () => { await logOut(); leave(); })} />
-      {!deleting ? <Quiet text="Delete my account" color={colors.errorText} onPress={() => { setDeleting(true); setProblem(null); setNote(""); }} /> : (
-        <View style={{ gap: 16, padding: 20, borderWidth: 1, borderColor: colors.border, borderRadius: 16, backgroundColor: colors.card }}>
-          <T size="heading">Delete your account?</T>
-          <T>This deletes your calls, results, and the recordings on this phone. It cannot be undone.</T>
-          {me.google
-            ? <><T>Choose your Google account again to show it is you.</T><Notice text={problem?.message} /></>
-            : <Field label="Your password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" textContentType="password" error={problem?.fields.password ?? problem?.message} />}
-          <Button text="Delete account" color={colors.errorText} disabled={busy} onPress={() => run(remove)} />
-          <Quiet text="Keep my account" onPress={() => { setDeleting(false); setPassword(""); setProblem(null); }} />
-        </View>
-      )}
+
+      <Notice text={trouble} />
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={askOut} style={({ pressed }) => [look.out, (pressed || busy) && { opacity: 0.6 }]}>
+        <Icon name="logout" size={22} color={colors.errorText} /><T size="strong" color={colors.errorText}>{busy ? "Please wait" : "Log Out"}</T>
+      </Pressable>
     </Page>
   );
 }
+
+const look = StyleSheet.create({
+  wave: { position: "absolute", left: "33%", right: -20, top: 70, height: 110 },
+  face: { width: 112, height: 112, borderRadius: 56, borderWidth: 4, borderColor: colors.white, alignItems: "center", justifyContent: "center", backgroundColor: "#d5e4fc", boxShadow: "0 6px 18px rgba(41, 68, 136, 0.16)" },
+  pen: { position: "absolute", right: -6, bottom: -2, width: 36, height: 36, borderRadius: 18, borderWidth: 3, borderColor: colors.white, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary },
+  plan: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 2, borderColor: colors.white },
+  track: { height: 6, marginTop: 6, borderRadius: 3, overflow: "hidden", backgroundColor: colors.bg2 },
+  fill: { height: 6, borderRadius: 3, backgroundColor: colors.primary },
+  row: { minHeight: 56, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 12 },
+  icon: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#dceafe" },
+  tag: { maxWidth: 120, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 12, backgroundColor: "#d3f2e5" },
+  out: { minHeight: 56, borderRadius: 28, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, backgroundColor: "#fde4e7" },
+});

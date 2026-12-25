@@ -20,7 +20,7 @@ export class Problem extends Error {
 }
 
 // Our own server. Sarvam's keys never reach the phone.
-const SERVER = process.env.EXPO_PUBLIC_SERVER ?? (__DEV__ ? "http://localhost:3210" : "https://askbycall.autobot360.com");
+export const SERVER = process.env.EXPO_PUBLIC_SERVER ?? (__DEV__ ? "http://localhost:3210" : "https://askbycall.autobot360.com");
 const KEY = "login";
 let token: string | null = null;
 let whenLoggedOut = () => {};

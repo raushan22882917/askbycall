@@ -59,7 +59,7 @@ function Dashboard() {
               <T size="heading" maxFontSizeMultiplier={1.2} style={{ lineHeight: 27 }}>AskByCall</T>
               <T size="small" maxFontSizeMultiplier={1.2} numberOfLines={1} color={colors.text2} style={{ fontSize: 13, lineHeight: 17 }}>Your Personal AI Calling Assistant</T>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel={waiting ? `Things to do, ${waiting}` : "Things to do"} onPress={() => router.navigate("/tasks")} hitSlop={4} style={look.round}>
+            <Pressable accessibilityRole="button" accessibilityLabel={waiting ? `Things to do, ${waiting}` : "Things to do"} onPress={() => router.navigate({ pathname: "/tasks", params: { show: "follow" } })} hitSlop={4} style={look.round}>
               <Icon name="bell" color={colors.text} size={22} />
               {waiting > 0 && <View style={look.unread} />}
             </Pressable>

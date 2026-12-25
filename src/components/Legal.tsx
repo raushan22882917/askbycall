@@ -19,7 +19,7 @@ export async function Legal({ title, parts }: { title: string; parts: readonly (
           </section>
         ))}
         {email && (
-          <section>
+          <section id="contact">
             <h2>Contact us</h2>
             <p>For any question, or to ask us to delete your data, write to <a href={`mailto:${email}`}>{email}</a></p>
           </section>
