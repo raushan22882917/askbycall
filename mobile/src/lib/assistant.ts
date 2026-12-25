@@ -22,7 +22,7 @@ export type OutgoingReport = {
 
 export type Turn = { turn: number; say: string; heard?: string | null; language: Language; end: boolean; audio: string | null };
 export type SessionDetail = {
-  id: string; kind: Kind; task_id: string | null; language: Language; started_at: string; ended: boolean; seconds: number | null; contact: string | null; phone: string | null;
+  id: string; kind: Kind; task_id: string | null; language: Language; started_at: string; ended: boolean; seconds: number | null; contact: string | null; phone: string | null; from?: string | null; real?: boolean;
   report: IncomingReport | OutgoingReport | null; lines: { speaker: "ai" | "person"; content: string; translation?: string | null }[]; reminders: { id: string; content: string; due_on: string | null; done: boolean }[];
 };
 export type SessionRow = { id: string; kind: Kind; started_at: string; contact: string | null; summary: string | null; urgency: IncomingReport["urgency"] | null; status: OutgoingReport["status"] | null };
@@ -51,6 +51,14 @@ export const finishTalk = (id: string) => assistant<SessionDetail>("POST", `sess
 export const getTalk = (id: string) => assistant<SessionDetail>("GET", `sessions/${id}`);
 export const deleteTalk = (id: string) => assistant("DELETE", `sessions/${id}`);
 export const setReminder = (id: string, done: boolean) => assistant("POST", `reminders/${id}`, { done });
+
+/** The number the AI answers, and what the person taught it. The same data as on the website. */
+export type MyLine = { state: "none" | "asked" } | { state: "ready"; number: string };
+export type Receptionist = { line: MyLine; knowledge: string; wishes: string };
+export const getReceptionist = () => request<Receptionist>("GET", "/api/app/receptionist");
+export const teachReceptionist = (knowledge: string, wishes: string) => request("POST", "/api/app/receptionist", { knowledge, wishes });
+export const askForNumber = async () => (await request<{ line: MyLine }>("POST", "/api/app/line", {})).line;
+export const leaveNumber = async () => (await request<{ line: MyLine }>("DELETE", "/api/app/line")).line;
 
 export const asLines = (lines: SessionDetail["lines"]): Line[] => lines.map((line) => ({ role: line.speaker === "ai" ? "assistant" : "user", content: line.content, translation: line.translation }));
 /** "2026-12-26" as "Sat 26 Dec". */

@@ -1,6 +1,8 @@
 import { finishPractice, noteConversation, prepareCard, startPractice } from "@/app/practice-actions";
 import { changeSettings, checkLogin, createAccount, enterWithGoogle, removeAccount, saveTask } from "@/lib/accounts";
+import { getSettings, saveKnowledge } from "@/lib/agents/sessions";
 import { query } from "@/lib/db";
+import { askForLine, leaveLine, myLine } from "@/lib/lines";
 import { appToken, currentUser, endSession, newToken, type User } from "@/lib/session";
 import { isUuid, todayInIndia } from "@/lib/validate";
 
@@ -43,7 +45,7 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
   const route = `${request.method} ${[area, id && isUuid(id) ? ":id" : id, action, ...path.slice(3)].filter(Boolean).join("/")}`;
   let body: Body = {};
   if (request.method === "POST") {
-    if (Number(request.headers.get("content-length") ?? 0) > 20_000) return reply({ message: "This is too long." }, 413);
+    if (Number(request.headers.get("content-length") ?? 0) > 40_000) return reply({ message: "This is too long." }, 413);
     const sent = await request.json().catch(() => null);
     if (!sent || typeof sent !== "object" || Array.isArray(sent)) return reply({ message: "The app sent something unreadable." }, 400);
     body = sent;
@@ -58,6 +60,13 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
   if (!user) return reply({ message: "Please log in again." }, 401);
 
   switch (route) {
+    case "GET receptionist": {
+      const [line, { knowledge, wishes }] = await Promise.all([myLine(user), getSettings(user)]);
+      return reply({ line, knowledge, wishes });
+    }
+    case "POST receptionist": return reply(await saveKnowledge(user, { knowledge: body.knowledge, wishes: body.wishes }));
+    case "POST line": await askForLine(user); return reply({ line: await myLine(user) });
+    case "DELETE line": await leaveLine(user); return reply({ line: await myLine(user) });
     case "GET calls":
       return reply({ user, calls: await calls(user) });
     case "POST calls":

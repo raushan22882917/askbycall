@@ -1,7 +1,7 @@
 "use client";
 
-import { startTransition, useActionState } from "react";
-import { deleteAccount, saveSettings, type FormState } from "@/app/actions";
+import { startTransition, useActionState, useState } from "react";
+import { addGoogle, deleteAccount, saveSettings, type FormState } from "@/app/actions";
 import { Field } from "./Field";
 import { GoogleButton } from "./GoogleButton";
 
@@ -24,7 +24,45 @@ export function ProfileForm({ name, language }: { name: string; language: "hi" |
   );
 }
 
-/** `google` is set for people who log in with Google. They have no password, so Google confirms it is them. */
+/** How the person can log in, and a way to add Google to a password account. */
+export function Logins({ email, google, password, clientId }: { email: string; google: boolean; password: boolean; clientId: string }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(addGoogle, {});
+  const [typed, setTyped] = useState("");
+  const [missing, setMissing] = useState(false);
+  const wrong = missing && !typed ? "Type your password first, then press the Google button." : state.errors?.password;
+  function withGoogle(proof: string) {
+    if (!typed) return setMissing(true);
+    const form = new FormData();
+    form.set("proof", proof);
+    form.set("password", typed);
+    startTransition(() => {
+      action(form);
+      setTyped("");
+      setMissing(false);
+    });
+  }
+
+  return (
+    <section className="logins" aria-labelledby="logins">
+      <h2 id="logins">How you log in</h2>
+      <p className="state good">{google && password ? "Google, or your email and password" : google ? "Google" : "Your email and password"}</p>
+      <p className="hint">This works on the website and in the app.</p>
+      <p role="status">{state.ok ? "Google is connected." : ""}</p>
+      {!google && clientId && (
+        <div className="stack">
+          <h3>Connect Google</h3>
+          <p>Type your password, then choose the Google account {email}. Your password keeps working.</p>
+          {state.message && !pending && <p className="notice" role="alert">{state.message}</p>}
+          <Field label="Your password" name="google-password" type="password" autoComplete="current-password" maxLength={200} value={typed} onChange={(event) => setTyped(event.target.value)} error={pending ? undefined : wrong} />
+          <GoogleButton clientId={clientId} onProof={withGoogle} />
+          {pending && <p role="status">Connecting</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** `google` is set for people who only log in with Google. They have no password, so Google confirms it is them. */
 export function DeleteAccount({ google }: { google?: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(deleteAccount, {});
   function withGoogle(proof: string) {

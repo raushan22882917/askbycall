@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { changeSettings, checkLogin, createAccount, enterWithGoogle, removeAccount, saveTask, type Errors } from "@/lib/accounts";
+import { changeSettings, checkLogin, connectGoogle, createAccount, enterWithGoogle, removeAccount, saveTask, type Errors } from "@/lib/accounts";
 import { query } from "@/lib/db";
 import { deleteSession, saveKnowledge, setReminder } from "@/lib/agents/sessions";
 import { askForLine, leaveLine } from "@/lib/lines";
@@ -48,6 +48,14 @@ export async function continueWithGoogle(_: FormState, form: FormData): Promise<
   await endSession();
   await startSession(account.id);
   redirect("/dashboard");
+}
+
+/** For someone who joined with a password and wants to use Google too. */
+export async function addGoogle(_: FormState, form: FormData): Promise<FormState> {
+  const refused = await connectGoogle(await requireUser(), form.get("proof"), form.get("password"));
+  if (refused.errors || refused.message) return refused;
+  revalidatePath("/dashboard/settings");
+  return { ok: true };
 }
 
 export async function logOut() {

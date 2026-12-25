@@ -179,3 +179,8 @@
   .d-one .talk dd { padding-top: 0; }
 }
 .d-title a { display: grid; align-items: center; min-height: 48px; margin-block: -12px; white-space: nowrap; }
+.logins { display: grid; gap: 4px; max-width: 440px; margin-bottom: 32px; padding-top: 24px; border-top: 1px solid var(--border); }
+.logins h2 { font-size: 1.25rem; letter-spacing: 0; }
+.logins h3 { font-size: 1.0625rem; }
+.logins [role="status"]:empty { display: none; }
+.logins .stack { gap: 12px; margin-top: 20px; }

@@ -289,7 +289,7 @@ export async function finishSession(user: User, id: string, reason?: unknown) {
 export async function getSession(user: User, id: string): Promise<object | null> {
   const [session] = await query(
     `select s.id, s.kind, s.task_id, s.language, s.started_at, s.end_reason, s.ended_at is not null as ended, extract(epoch from s.ended_at - s.started_at)::int as seconds,
-            s.context->'plan'->>'contact' as contact, s.context->'plan'->>'phone' as phone, s.context->>'from' as "from", e.data as report
+            s.context->'plan'->>'contact' as contact, s.context->'plan'->>'phone' as phone, s.context->>'from' as "from", s.interaction_id is not null as real, e.data as report
        from call_sessions s left join extracted_information e on e.session_id = s.id where s.id = $1 and s.user_id = $2`,
     [id, user.id],
   );

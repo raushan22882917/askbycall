@@ -1,21 +1,24 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
+import { NumberCard } from "@/components/NumberCard";
 import { Back, History, LiveTalk, Trouble } from "@/components/Assistant";
 import { Chosen, ReceptionistSetup } from "@/components/ReceptionistSetup";
 import { Button, colors, Notice, Page, Quiet, T, Waiting } from "@/components/ui";
 import { explain } from "@/lib/api";
-import { getOverview, type Overview } from "@/lib/assistant";
+import { getOverview, getReceptionist, type Overview, type Receptionist } from "@/lib/assistant";
 import { useAssistantCall } from "@/lib/useAssistantCall";
 
 export default function Incoming() {
   const [all, setAll] = useState<Overview | null>(null);
+  const [phone, setPhone] = useState<Receptionist | null>(null);
   const [changing, setChanging] = useState(false);
   const [trouble, setTrouble] = useState("");
   const call = useAssistantCall(useCallback((id: string) => router.push({ pathname: "/assistant/talk/[id]", params: { id } }), []));
 
   useFocusEffect(useCallback(() => {
     getOverview().then((found) => { setAll(found); setTrouble(""); }).catch((error) => setTrouble(explain(error).message));
+    getReceptionist().then(setPhone).catch(() => {});
   }, []));
 
   if (call.phase !== "idle") return <LiveTalk call={call} you="the caller" />;
@@ -28,10 +31,11 @@ export default function Incoming() {
       <T size="title">AI Receptionist</T>
       {!all ? (trouble ? <Notice text={trouble} /> : <Waiting />) : (
         <>
+          {phone && <NumberCard phone={phone} />}
           <View style={{ padding: 16, borderRadius: 18, backgroundColor: colors.card }}><Chosen settings={all.settings} /></View>
           <View style={{ gap: 8 }}>
             <T size="heading">Try it now</T>
-            <T>You play the caller, such as a delivery person. No real phone rings yet. Only the words are saved, not the sound.</T>
+            <T>You play the caller, such as a delivery person. This test does not use your number. Only the words are saved, not the sound.</T>
           </View>
           <Notice text={trouble} />
           <Trouble problem={call.problem} />

@@ -38,8 +38,8 @@ export default function Report() {
       <Back><Quiet text="Delete" color={colors.errorText} onPress={askDelete} style={{ paddingHorizontal: 0 }} /></Back>
       <View style={{ gap: 4 }}>
         <T size="title">{incoming ? "Message for you" : `Call to ${talk.contact}`}</T>
-        <T color={colors.text2}>{[talk.phone, moment(talk.started_at), `${clock(talk.seconds ?? 0)} long`, LANGUAGE[talk.language]].filter(Boolean).join(", ")}</T>
-        <T size="small" color={colors.muted}>Test call. No real phone rang.</T>
+        <T color={colors.text2}>{[talk.phone ?? talk.from, moment(talk.started_at), `${clock(talk.seconds ?? 0)} long`, LANGUAGE[talk.language]].filter(Boolean).join(", ")}</T>
+        <T size="small" color={colors.muted}>{talk.real ? "Real phone call to your AI’s number." : "Test call. No real phone rang."}</T>
       </View>
       <Notice text={trouble} />
       {incoming ? <IncomingCard report={report} /> : <OutgoingCard report={report} lines={talk.lines} />}

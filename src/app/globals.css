@@ -128,7 +128,7 @@ td + td, th + th { padding-left: 24px; width: 44%; }
 .password .textbutton { position: absolute; right: 0; top: 29px; }
 .password input { padding-right: 72px; }
 .ways { display: grid; gap: 16px; margin-bottom: 20px; }
-.google { min-height: 48px; display: grid; align-content: center; }
+.google { min-width: 0; overflow: hidden; min-height: 48px; display: grid; align-content: center; }
 .or { display: flex; align-items: center; gap: 16px; color: var(--text-2); }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .agree { margin-top: 20px; color: var(--text-2); font-size: 0.875rem; }

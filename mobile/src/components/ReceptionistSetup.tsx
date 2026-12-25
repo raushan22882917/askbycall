@@ -143,7 +143,7 @@ export function ReceptionistSetup({ settings, onDone, onLeave }: { settings: Set
               )}
             </View>
           )}
-          <T size="small" color={colors.text2}>No real phone rings yet. Your choice is saved for real calls. Until then, you can start a test call at any time.</T>
+          <T size="small" color={colors.text2}>Your phone decides which calls reach the AI. After this setup, open Your number to connect one, or start a test call at any time.</T>
         </>
       )}
 

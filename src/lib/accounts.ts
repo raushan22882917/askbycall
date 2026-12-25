@@ -61,7 +61,26 @@ export async function googleAccount({ googleId, email, name }: GooglePerson): Pr
     [name, email, googleId],
   );
   // Never joined to a password account: we do not check emails at sign-up, so someone else may have made that account.
-  return user ?? (await find()) ?? { message: "This email already has an account with a password. Log in with your email and password." };
+  return user ?? (await find()) ?? { message: "This email already has an account with a password. Log in with your password. Then you can connect Google in Settings on the website." };
+}
+
+/** Lets a person with a password also log in with Google. They prove both: the password of this account, and the Google account with the same email. */
+export async function connectGoogle(user: { id: string; email: string }, proof: unknown, password: unknown): Promise<Refused> {
+  const person = await readGoogleProof(proof);
+  return person ? linkGoogle(user, person, password) : { message: "Google did not answer. Please try again." };
+}
+
+export async function linkGoogle(user: { id: string; email: string }, person: GooglePerson, password: unknown): Promise<Refused> {
+  if (person.email !== user.email) return { message: `Choose the Google account ${user.email}. You chose ${person.email}.` };
+  if (await loginBlocked(user.email)) return { message: WAIT };
+  const [row] = await query<{ password_hash: string | null }>("select password_hash from users where id = $1", [user.id]);
+  if (!(await checkPassword(text(password).slice(0, 200), row?.password_hash))) return { errors: { password: "The password is not right. Google was not connected." } };
+  await loginSucceeded(user.email);
+  const [linked] = await query(
+    "update users set google_id = $2 where id = $1 and (google_id is null or google_id = $2) and not exists (select 1 from users where google_id = $2 and id <> $1) returning id",
+    [user.id, person.googleId],
+  );
+  return linked ? {} : { message: "This Google account already belongs to another AskByCall account." };
 }
 
 export async function saveTask(userId: string, input: { request: unknown; since?: unknown }): Promise<{ id: string } | Refused> {
@@ -88,10 +107,13 @@ export async function changeSettings(userId: string, input: { name: unknown; lan
 export async function removeAccount(user: { id: string; email: string }, password: unknown, google?: unknown): Promise<Refused> {
   if (await loginBlocked(user.email)) return { message: WAIT };
   const [row] = await query<{ password_hash: string | null; google_id: string | null }>("select password_hash, google_id from users where id = $1", [user.id]);
-  if (row?.google_id) {
+  // Someone who has both may use either.
+  if (row?.google_id && google) {
     if ((await readGoogleProof(google))?.googleId !== row.google_id)
       return { message: "Choose the same Google account you log in with. Nothing was deleted." };
-  } else if (!(await checkPassword(text(password).slice(0, 200), row?.password_hash)))
+  } else if (!row?.password_hash) {
+    return { message: "Choose the same Google account you log in with. Nothing was deleted." };
+  } else if (!(await checkPassword(text(password).slice(0, 200), row.password_hash)))
     return { errors: { password: "The password is not right. Nothing was deleted." } };
   await query("delete from users where id = $1", [user.id]);
   return {};
