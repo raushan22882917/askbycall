@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- Asked for only when the person also wants calls from their contacts in the list. The names are never read. -->
+  <uses-permission android:name="android.permission.READ_CONTACTS" />
+  <application>
+    <service android:name=".CallWatcher" android:exported="true" android:permission="android.permission.BIND_SCREENING_SERVICE">
+      <intent-filter><action android:name="android.telecom.CallScreeningService" /></intent-filter>
+    </service>
+  </application>
+</manifest>

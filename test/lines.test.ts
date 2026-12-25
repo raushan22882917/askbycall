@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
+import { joining } from "../src/lib/agents/handling";
 import { incoming } from "../src/lib/agents/incoming";
 import { readCall, readLines } from "../src/lib/phone";
 import { signedBySarvam } from "../src/lib/signature";
@@ -36,4 +37,12 @@ test("knowledge and instructions reach the assistant, and the safety rules come 
   assert.ok(text.indexOf("Blouse 450") > 0 && text.indexOf("bill number") < text.lastIndexOf("\nNever\n"));
   assert.match(incoming.known(context), /450/);
   assert.doesNotMatch(incoming.instructions({ ...context, knowledge: "", wishes: "" }, "2026-12-25"), /<knowledge>|<wishes>/);
+});
+
+test("when the person adds the AI to their own call, it only takes notes and says so", () => {
+  const { manner, find_out, wishes } = joining("Asha");
+  assert.match(wishes, /AI assistant/);
+  assert.match(wishes, /does not want notes/);
+  assert.match(`${manner} ${find_out}`, /Ask no questions/);
+  assert.doesNotMatch(JSON.stringify(joining("Asha")), /[{}]{2}/);
 });

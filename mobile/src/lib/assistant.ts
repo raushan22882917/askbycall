@@ -63,6 +63,8 @@ export const teachReceptionist = (knowledge: string, wishes: string) => request(
 export const saveStatus = async (text: string, minutes: number | null) => (await request<{ status: Status | null }>("POST", "/api/app/status", { text, minutes })).status;
 export const recentEnd = ({ until }: Status) => (until ? `until ${recently(until)}` : "until you change it");
 export const askForNumber = async () => (await request<{ line: MyLine }>("POST", "/api/app/line", {})).line;
+/** Tells the server that the next call to the AI's number is the person adding it to their own call. */
+export const joinCall = async () => (await request<{ number: string }>("POST", "/api/app/join", {})).number;
 export const leaveNumber = async () => (await request<{ line: MyLine }>("DELETE", "/api/app/line")).line;
 
 export const asLines = (lines: SessionDetail["lines"]): Line[] => lines.map((line) => ({ role: line.speaker === "ai" ? "assistant" : "user", content: line.content, translation: line.translation, second: line.second }));

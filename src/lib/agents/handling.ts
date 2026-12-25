@@ -51,6 +51,14 @@ export function toFindOut(name: string, handling?: Handling | null) {
   ].filter(Boolean).join("\n");
 }
 
+/** The person added the AI to a call they are already in, so it listens instead of taking a message. */
+export const joining = (name: string) => ({
+  manner: "Speak as little as possible. After your first sentence, answer only when someone speaks to the assistant directly, in under 12 words.",
+  find_out: `Nothing. Ask no questions. ${name} and another person are talking to each other, and ${name} added you to take notes.`,
+  knowledge: "Nothing is written here. If someone asks you something, say that you only take notes.",
+  wishes: `${name} IS on this call, so never say that they cannot answer, and do not take a message. In your first sentence say that you are ${name}'s AI assistant, that you take notes of this call, and that anyone can say no. Then stay quiet and let them talk. If anyone does not want notes, say that is fine, say goodbye and end the call.`,
+});
+
 /** What the person set for right now. `until` is a moment, or null until they change it. */
 export type Status = { text: string; until: string | null };
 export const MOST_STATUS = 200;

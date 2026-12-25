@@ -159,6 +159,9 @@ create table if not exists phone_lines (
   asked_at timestamptz not null default now(),
   given_at timestamptz
 );
+-- The person is adding the AI to a call they are in. The next call to their number then only takes notes.
+alter table phone_lines add column if not exists join_until timestamptz;
+alter table phone_lines add column if not exists joined_at timestamptz;
 -- Sarvam's id of a real call, so a report that is sent twice is saved once.
 alter table call_sessions add column if not exists interaction_id text unique;
 

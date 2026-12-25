@@ -2,7 +2,7 @@ import { finishPractice, noteConversation, prepareCard, startPractice } from "@/
 import { changeSettings, checkLogin, createAccount, enterWithGoogle, removeAccount, saveTask } from "@/lib/accounts";
 import { getSettings, saveKnowledge, saveStatus } from "@/lib/agents/sessions";
 import { query } from "@/lib/db";
-import { askForLine, leaveLine, myLine } from "@/lib/lines";
+import { askForLine, expectJoin, leaveLine, myLine } from "@/lib/lines";
 import { appToken, currentUser, endSession, newToken, type User } from "@/lib/session";
 import { isUuid, todayInIndia } from "@/lib/validate";
 
@@ -68,6 +68,7 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
     case "POST status": return reply(await saveStatus(user, { text: body.text, minutes: body.minutes }));
     case "POST line": await askForLine(user); return reply({ line: await myLine(user) });
     case "DELETE line": await leaveLine(user); return reply({ line: await myLine(user) });
+    case "POST join": return reply(await expectJoin(user));
     case "GET calls":
       return reply({ user, calls: await calls(user) });
     case "POST calls":

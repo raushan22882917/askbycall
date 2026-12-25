@@ -7,6 +7,9 @@ import type { Agent, IncomingContext, IncomingReport } from "./types";
 
 type Read = Omit<IncomingReport, "kind" | "check"> & { notes: string; refuses_line: number };
 
+/** In a joined call the phone line mixes both voices. */
+export const bothTalk = (name: string) => `${name} was on the phone with someone and added the AI assistant to take notes. The lines of OTHER hold the words of BOTH people, ${name} and the other person, without saying who speaks. Work it out from the meaning. When it is not clear who said or promised something, do not say who.`;
+
 const SPOKEN = languages.map((key) => LANGUAGES[key].name.split(",")[0]).join(", ");
 
 /** Answers when the person cannot, and takes a message. */
@@ -52,7 +55,7 @@ Never
   }),
 
   async report(context, lines, today) {
-    const { name, reader } = context;
+    const { name, reader, joined } = context;
     const heard = allWords(lines);
     const unsaid = (r: Read | IncomingReport) => [
       ...doubtful({ caller_phone: r.caller_phone, amount: r.amount }, heard),
@@ -68,7 +71,7 @@ Never
         commitment: maybe, urgency: choice("normal", "soon", "urgent"), actions: { type: "array", items: text, maxItems: 5 }, follow_up_date: maybe,
       },
       [summaryKey],
-      `OTHER called ${name}. The AI assistant answered. Write down what ${name} needs to know.
+      `${joined ? bothTalk(name) : `OTHER called ${name}. The AI assistant answered.`} Write down what ${name} needs to know.
 Calendar:
 ${calendar(today)}
 

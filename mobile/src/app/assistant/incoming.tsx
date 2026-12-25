@@ -2,13 +2,16 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { LiveCall } from "@/components/LiveCall";
+import { box } from "@/components/Flow";
+import { Go } from "@/components/Leads";
 import { NumberCard } from "@/components/NumberCard";
 import { StatusCard } from "@/components/StatusCard";
 import { Back, Trouble } from "@/components/Assistant";
 import { History } from "@/components/CallCard";
 import { Chosen, ReceptionistSetup } from "@/components/ReceptionistSetup";
-import { Button, colors, Notice, Page, Quiet, T, Waiting } from "@/components/ui";
+import { Button, colors, Notice, Page, Quiet, Rule, T, Waiting } from "@/components/ui";
 import { explain } from "@/lib/api";
+import SimCalls from "../../../modules/simcalls";
 import { getOverview, getReceptionist, type Overview, type Receptionist } from "@/lib/assistant";
 import { useAssistantCall } from "@/lib/useAssistantCall";
 
@@ -36,6 +39,10 @@ export default function Incoming() {
         <>
           {phone?.status !== undefined && <StatusCard status={phone.status} />}
           {phone && <NumberCard phone={phone} />}
+          <View style={box.card}>
+            {!!SimCalls?.isPossible() && <><Go icon="in" text="Calls on your SIM" detail="See who called your own number" onPress={() => router.push("/assistant/simcalls")} /><Rule /></>}
+            <Go icon="plus" text="Add AI to a call" detail="It joins while you talk and takes notes" onPress={() => router.push("/assistant/join")} />
+          </View>
           <View style={{ padding: 16, borderRadius: 18, backgroundColor: colors.card }}><Chosen settings={all.settings} /></View>
           <View style={{ gap: 8 }}>
             <T size="heading">Try it now</T>

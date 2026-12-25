@@ -1,6 +1,6 @@
 import "server-only";
 import { withoutSecrets } from "./agents/guard";
-import { manner, rightNow, toFindOut } from "./agents/handling";
+import { joining, manner, rightNow, toFindOut } from "./agents/handling";
 import { finishSession, getSettings } from "./agents/sessions";
 import { oneAtATime, query } from "./db";
 import { readLines, type Call } from "./phone";
@@ -23,6 +23,16 @@ export const askForLine = (user: User) => query("insert into phone_lines (user_i
 /** Gives the number back. From then on nobody's settings are used on it. */
 export const leaveLine = (user: User) => query("delete from phone_lines where user_id = $1", [user.id]);
 
+/** The person is about to add the AI to a call they are in. Only the next call within five minutes counts. */
+export async function expectJoin(user: User) {
+  const line = await myLine(user);
+  if (line.state !== "ready") return { problem: "Connect a number first." };
+  await query("update phone_lines set join_until = now() + interval '5 minutes' where user_id = $1", [user.id]);
+  return { number: line.number };
+}
+const takeJoin = async (line: string) =>
+  (await query("update phone_lines set joined_at = now(), join_until = null where line = $1 and join_until > now() returning 1", [line])).length > 0;
+
 const findUser = (line: string) =>
   query<User>("select u.id, u.email, u.first_name, u.language, u.google_id is not null as google from phone_lines l join users u on u.id = l.user_id where l.line = $1", [line]);
 
@@ -35,6 +45,7 @@ export async function settingsForCall(line: string) {
   const [user] = await findUser(line);
   const settings = user && (await getSettings(user));
   const owner = user ? plain(user.first_name) : "the person you called";
+  if (user && (await takeJoin(line))) return { owner_name: owner, ...joining(owner) };
   // It is given twice, as a fact and as an order, so the AI on the phone also says it without being asked.
   const now = plain(rightNow(owner, settings?.status));
   return {
@@ -52,6 +63,9 @@ export async function saveCall(call: Call) {
   const [user] = line ? await findUser(line) : [];
   if (!user) return null;
   const context = { name: user.first_name, reader: user.language, ...(await getSettings(user)), from: call.from };
+  // In a joined call the number is the person's own, so it must not become a caller or a lead.
+  const [joined] = await query("select 1 from phone_lines where user_id = $1 and joined_at between $2::timestamptz - interval '2 minutes' and $2::timestamptz + interval '2 minutes'", [user.id, call.started]);
+  if (joined) Object.assign(context, { from: null, joined: true });
   const id = await oneAtATime(LOCK, async (run) => {
     const [session] = await run<{ id: string }>(
       `insert into call_sessions (user_id, kind, context, language, started_at, ended_at, end_reason, interaction_id)

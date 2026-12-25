@@ -320,8 +320,8 @@ export async function finishSession(user: User, id: string, reason?: unknown) {
 }
 
 const readMinutes = (session: Session, lines: Said[], patience?: number) => {
-  const { name, reader, plan } = session.context as { name: string; reader: Language; plan?: Plan };
-  return analyse(lines, { name, reader, kind: session.kind, contact: plan?.contact, purpose: plan?.purpose }, todayInIndia(), patience).catch((error) => { log("Minutes", error); return null; });
+  const { name, reader, plan, joined } = session.context as { name: string; reader: Language; plan?: Plan; joined?: boolean };
+  return analyse(lines, { name, reader, kind: session.kind, contact: plan?.contact, purpose: plan?.purpose, joined }, todayInIndia(), patience).catch((error) => { log("Minutes", error); return null; });
 };
 
 async function saveMinutes(run: typeof query, user: User, session: Session, { minutes, lead }: Analysis) {
