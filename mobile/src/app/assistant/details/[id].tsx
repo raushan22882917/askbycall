@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, Share, StyleSheet, View } from "react-native";
+import { Alert, Share, StyleSheet, View } from "react-native";
 import { Bubbles } from "@/components/Bubbles";
 import { Pill, verdict } from "@/components/CallCard";
 import { box, Flow } from "@/components/Flow";
@@ -8,6 +8,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { Forward } from "@/components/Intro";
 import { After } from "@/components/Leads";
 import { Facts, Getting, Head, Round } from "@/components/Summary";
+import { Press } from "@/components/Motion";
 import { Button, colors, Notice, Quiet, T } from "@/components/ui";
 import { asLines, recently } from "@/lib/assistant";
 import { asText, booking, facts, nameOf, type Fact } from "@/lib/facts";
@@ -78,9 +79,9 @@ export default function Details() {
         <Head icon="sparkle" text="Key Information (AI)" />
         {report.check.length > 0 && <View style={{ paddingBottom: 12 }}><Notice text="Some details could not be matched to the words of the call. Please check them." /></View>}
         {found.length ? <Facts list={found} green /> : <T color={colors.text2}>{report.summary}</T>}
-        <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/assistant/analysis/[id]", params: { id } })} style={({ pressed }) => [look.next, pressed && { opacity: 0.6 }]}>
+        <Press accessibilityRole="button" onPress={() => router.push({ pathname: "/assistant/analysis/[id]", params: { id } })} style={look.next}>
           <T size="strong" color={colors.primary}>See Call Analysis</T><Icon name="arrow" size={18} />
-        </Pressable>
+        </Press>
         {!missed && lines.length > 0 && <After id={id} lead={talk.lead_id} />}
       </View>
     </Flow>

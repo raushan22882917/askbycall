@@ -4,13 +4,14 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { AllowFirst } from "@/components/Allow";
+import { ChooseVoice } from "@/components/ChooseVoice";
 import { colors } from "@/components/ui";
 import { SessionProvider, useSession } from "@/lib/session";
 
 SplashScreen.preventAutoHideAsync();
 
 function Screens() {
-  const { state } = useSession();
+  const { state, me } = useSession();
   const [fonts, failed] = useFonts({
     Anek: require("../../assets/AnekDevanagari-Regular.ttf"),
     "Anek-SemiBold": require("../../assets/AnekDevanagari-SemiBold.ttf"),
@@ -34,7 +35,7 @@ function Screens() {
     <>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
-      {state === "in" && !outside && <AllowFirst />}
+      {state === "in" && !outside && (me?.ai_voice === null ? <ChooseVoice /> : <AllowFirst />)}
     </>
   );
 }

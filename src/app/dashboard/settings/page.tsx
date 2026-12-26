@@ -13,7 +13,7 @@ export default async function Settings() {
     <main className="d-page settings">
         <h1>Settings</h1>
         <p className="hint">Signed in as {user.email}</p>
-        <ProfileForm name={user.first_name} language={user.language} />
+        <ProfileForm name={user.first_name} language={user.language} voice={user.ai_voice ?? "female"} />
         <Logins email={user.email} google={user.google} password={password} clientId={webClientId()} />
       <DeleteAccount google={password ? undefined : webClientId()} />
     </main>

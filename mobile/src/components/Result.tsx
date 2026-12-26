@@ -46,7 +46,7 @@ export function ResultCard({ result }: { result: Result }) {
         </View>
       ))}
       {result.proof && (
-        <View style={{ gap: 6, padding: 16, borderRadius: 8, backgroundColor: colors.bg2 }}>
+        <View style={{ gap: 6, padding: 16, borderRadius: 16, backgroundColor: colors.bg2 }}>
           <T size="small" color={colors.text2}>{done ? "The proof" : "The closest answer, not enough to be sure"}</T>
           {result.proof.asked && <T>{result.proof.asked}</T>}
           <View style={{ alignSelf: "flex-start", borderBottomWidth: done ? 2 : 0, borderColor: colors.primary }}><T size="strong">{result.proof.line}</T></View>

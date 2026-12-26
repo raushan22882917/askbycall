@@ -1,9 +1,10 @@
 import { router } from "expo-router";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { recently, type SessionRow } from "@/lib/assistant";
 import { clock } from "@/lib/lines";
-import { box } from "./Flow";
+import { Group } from "./Flow";
 import { Icon, type IconName } from "./Icon";
+import { Press } from "./Motion";
 import { colors, T } from "./ui";
 
 const GREEN = "#0f7a4c";
@@ -36,8 +37,8 @@ export function CallCard({ row, day }: { row: SessionRow; day?: boolean }) {
   const about = lost && incoming ? "The caller did not speak" : row.about ?? row.summary ?? "The report is not written yet";
   const [icon, color, back]: [IconName, string, string] = lost ? ["missed", "#c9303c", "#fde4e7"] : incoming ? ["in", GREEN, "#d3f2e5"] : ["out", colors.primary, "#d5e6fd"];
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${name}. ${about}. ${incoming ? "Incoming" : "Outgoing"}, ${time(row.started_at)}. ${result.text}`}
-      onPress={() => router.push({ pathname: "/assistant/details/[id]", params: { id: row.id } })} style={({ pressed }) => [box.card, look.card, pressed && { opacity: 0.8 }]}>
+    <Press accessibilityRole="button" accessibilityLabel={`${name}. ${about}. ${incoming ? "Incoming" : "Outgoing"}, ${time(row.started_at)}. ${result.text}`}
+      onPress={() => router.push({ pathname: "/assistant/details/[id]", params: { id: row.id } })} style={look.card}>
       <View style={[look.badge, { backgroundColor: back }]}><Icon name={icon} color={color} /></View>
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: "row", gap: 8 }}>
@@ -51,15 +52,15 @@ export function CallCard({ row, day }: { row: SessionRow; day?: boolean }) {
         </View>
       </View>
       <Icon name="chevron" size={18} color={colors.text2} />
-    </Pressable>
+    </Press>
   );
 }
 
 export const History = ({ rows, empty }: { rows: SessionRow[]; empty: string }) =>
-  rows.length ? <View style={{ gap: 10 }}>{rows.map((row) => <CallCard key={row.id} row={row} day />)}</View> : <T color={colors.text2}>{empty}</T>;
+  rows.length ? <Group>{rows.map((row) => <CallCard key={row.id} row={row} day />)}</Group> : <T color={colors.text2}>{empty}</T>;
 
 const look = StyleSheet.create({
-  card: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
+  card: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 80, paddingVertical: 12 },
   badge: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   pill: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 12 },
 });

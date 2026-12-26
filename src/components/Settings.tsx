@@ -5,7 +5,7 @@ import { addGoogle, deleteAccount, saveSettings, type FormState } from "@/app/ac
 import { Field } from "./Field";
 import { GoogleButton } from "./GoogleButton";
 
-export function ProfileForm({ name, language }: { name: string; language: "hi" | "en" }) {
+export function ProfileForm({ name, language, voice }: { name: string; language: "hi" | "en"; voice: "female" | "male" }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveSettings, {});
   return (
     <form action={action} className="stack" noValidate>
@@ -17,6 +17,14 @@ export function ProfileForm({ name, language }: { name: string; language: "hi" |
           <option value="en">English</option>
         </select>
         <p className="hint">Answers from your calls will come back in this language.</p>
+      </div>
+      <div className="field">
+        <label htmlFor="voice">Voice of your AI</label>
+        <select id="voice" name="voice" defaultValue={voice} key={voice}>
+          <option value="female">Female</option>
+          <option value="male">Male</option>
+        </select>
+        <p className="hint">For calls in the app. A connected phone number keeps its own voice.</p>
       </div>
       <button className="button" disabled={pending}>{pending ? "Saving" : "Save"}</button>
       <p role="status">{state.ok && !pending ? state.message : ""}</p>

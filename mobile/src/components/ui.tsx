@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextProps, type ViewStyle } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps, type TextProps, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Press } from "./Motion";
 import Svg from "./Phone";
 
 // The owner's colours, the same as on the website.
@@ -49,18 +50,17 @@ type ButtonProps = { text: string; onPress: () => void; disabled?: boolean; labe
 
 export function Button({ text, onPress, disabled, label, style, color = colors.primary, on = colors.white }: ButtonProps & { color?: string; on?: string }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [look.button, { backgroundColor: disabled ? colors.border : color, opacity: pressed ? 0.85 : 1 }, style]}>
+    <Press accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[look.button, { backgroundColor: disabled ? colors.border : color }, style]}>
       <T size="strong" color={disabled ? colors.text2 : on}>{text}</T>
-    </Pressable>
+    </Press>
   );
 }
 
 export function Quiet({ text, onPress, disabled, label, style, color = colors.primary }: ButtonProps & { color?: string }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => [look.quiet, { opacity: pressed || disabled ? 0.5 : 1 }, style]}>
-      <T size="strong" color={color}>{text}</T>
-    </Pressable>
+    <Press accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[look.quiet, style]}>
+      <T size="strong" color={color} style={disabled && { opacity: 0.5 }}>{text}</T>
+    </Press>
   );
 }
 
@@ -92,9 +92,9 @@ export const Waiting = () => <ActivityIndicator color={colors.primary} size="lar
 export const Dot = ({ color, size = 8 }: { color: string; size?: number }) => <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />;
 
 const look = StyleSheet.create({
-  button: { minHeight: 52, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  button: { minHeight: 52, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 26, alignItems: "center", justifyContent: "center" },
   quiet: { minHeight: 48, paddingHorizontal: 8, alignItems: "center", justifyContent: "center" },
-  field: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderRadius: 10 },
+  field: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderRadius: 16 },
   input: { flex: 1, minHeight: 52, paddingHorizontal: 16, paddingVertical: 12, fontFamily: "Anek", fontSize: 17, color: colors.text },
-  notice: { padding: 16, borderWidth: 1, borderColor: colors.border, borderRadius: 10, backgroundColor: colors.bg2 },
+  notice: { padding: 16, borderWidth: 1, borderColor: colors.border, borderRadius: 16, backgroundColor: colors.bg2 },
 });

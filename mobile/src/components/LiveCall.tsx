@@ -1,35 +1,44 @@
 import { useKeepAwake } from "expo-keep-awake";
 import { Stack } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Alert, BackHandler, Image, Pressable, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
+import { Alert, BackHandler, Image, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
+import Animated, { ReduceMotion, useAnimatedStyle, withSpring } from "react-native-reanimated";
 import type { Kind } from "@/lib/assistant";
 import { clock } from "@/lib/lines";
 import type { useAssistantCall } from "@/lib/useAssistantCall";
 import { Bubbles } from "./Bubbles";
 import { box, Flow, Steps } from "./Flow";
 import { Icon, type IconName } from "./Icon";
+import { Press, Ring } from "./Motion";
 import { colors, Field, Notice, T, Waiting } from "./ui";
 
 const STATES = { connecting: "Starting", listening: "Listening to you", thinking: "Thinking", speaking: "AI is speaking", idle: "", reporting: "Writing the report" };
 const STEPS = ["Starting", "In Conversation", "Finishing"];
 const SHAPE = [0.16, 0.3, 0.5, 0.78, 1, 0.7, 0.44, 0.26, 0.14];
 
+/** One bar. It follows the sound softly instead of jumping from step to step. */
+function Bar({ part, loud, height, color }: { part: number; loud: number; height: number; color: string }) {
+  const tall = Math.max(5 / height, part * loud);
+  const move = useAnimatedStyle(() => ({ transform: [{ scaleY: withSpring(tall, { damping: 16, stiffness: 220, mass: 0.5, reduceMotion: ReduceMotion.System }) }] }));
+  return <Animated.View style={[{ width: 5, height, borderRadius: 3, backgroundColor: color }, move]} />;
+}
+
 /** Bars that move with the sound of the call, so it is clear that it hears you. */
 function Wave({ level, height, color = "#8fbcf8" }: { level: number; height: number; color?: string }) {
   const loud = 0.45 + Math.min(1, level * 7) * 0.55;
   return (
     <View accessible={false} style={{ height, flexDirection: "row", alignItems: "center", gap: 4 }}>
-      {SHAPE.map((part, i) => <View key={i} style={{ width: 4, height: Math.max(5, height * part * loud), borderRadius: 2, backgroundColor: color }} />)}
+      {SHAPE.map((part, i) => <Bar key={i} part={part} loud={loud} height={height} color={color} />)}
     </View>
   );
 }
 
 function Tile({ icon, text, on, onPress }: { icon: IconName; text: string; on?: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={text} accessibilityState={on === undefined ? undefined : { selected: on }} onPress={onPress} style={({ pressed }) => [look.tile, on && { backgroundColor: "#cfe2fd" }, pressed && { opacity: 0.75 }]}>
+    <Press accessibilityRole="button" accessibilityLabel={text} accessibilityState={on === undefined ? undefined : { selected: on }} onPress={onPress} style={[look.tile, on && { backgroundColor: "#cfe2fd" }]}>
       <Icon name={icon} color={on ? colors.primary : colors.text2} />
       <T size="strong" maxFontSizeMultiplier={1.1} numberOfLines={1} style={{ fontSize: 14, lineHeight: 19 }}>{text}</T>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -74,7 +83,11 @@ export function LiveCall({ call, kind, who, phone, about }: { call: ReturnType<t
   const face = (
     <View style={look.face}>
       <Wave level={level} height={72} />
-      <Image source={require("../../assets/robot-round.png")} style={[look.robot, { width: robot, height: robot, borderRadius: robot / 2 }]} accessible={false} />
+      <View style={{ alignItems: "center", justifyContent: "center" }}>
+        <Ring size={robot} on={live && phase === "connecting"} color="#a9d0fc" />
+        <Ring size={robot} wait={1100} on={live && phase === "connecting"} color="#a9d0fc" />
+        <Image source={require("../../assets/robot-round.png")} style={[look.robot, { width: robot, height: robot, borderRadius: robot / 2 }]} accessible={false} />
+      </View>
       <Wave level={level} height={72} />
     </View>
   );
@@ -114,9 +127,9 @@ export function LiveCall({ call, kind, who, phone, about }: { call: ReturnType<t
     <Flow page={page} title={title} onBack={back} foot={(
       <>
         <Notice text={call.problem?.message} />
-        <Pressable accessibilityRole="button" accessibilityLabel="End call" onPress={end} style={({ pressed }) => [look.end, pressed && { opacity: 0.85 }]}>
+        <Press accessibilityRole="button" accessibilityLabel="End call" onPress={end} style={look.end}>
           <Icon name="hangup" size={28} color={colors.white} /><T size="strong" color={colors.white} style={{ fontSize: 18 }}>End Call</T>
-        </Pressable>
+        </Press>
         <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
           <Tile icon={muted ? "mute" : "mic"} text={muted ? "Muted" : "Mute"} on={muted} onPress={call.mute} />
           <Tile icon="speaker" text="Speaker" on={speaker} onPress={call.loud} />
@@ -151,5 +164,5 @@ const look = StyleSheet.create({
   task: { flexDirection: "row", alignItems: "center", gap: 12 },
   transcript: { flexDirection: "row", alignItems: "center", gap: 12 },
   end: { alignSelf: "center", minWidth: 200, minHeight: 56, paddingHorizontal: 28, borderRadius: 28, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, backgroundColor: "#d92d3a" },
-  tile: { flex: 1, minHeight: 72, borderRadius: 16, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: colors.card, boxShadow: "0 4px 14px rgba(41, 68, 136, 0.08)" },
+  tile: { flex: 1, minHeight: 72, borderRadius: 20, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: colors.card, boxShadow: "0 2px 12px rgba(41, 68, 136, 0.06)" },
 });

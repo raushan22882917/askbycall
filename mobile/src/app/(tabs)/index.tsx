@@ -1,12 +1,15 @@
 import { router, type Href } from "expo-router";
 import { useEffect, useState } from "react";
-import { AppState, Image, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ImageSourcePropType } from "react-native";
+import { AppState, Image, RefreshControl, ScrollView, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { STATUS } from "@/components/Assistant";
+import { box, Group } from "@/components/Flow";
 import { Icon, type IconName } from "@/components/Icon";
 import { ResultCard } from "@/components/ResultCard";
 import { StatusCard } from "@/components/StatusCard";
-import { BAR, colors, Notice, T, Waiting } from "@/components/ui";
+import { Press, Rise } from "@/components/Motion";
+import { Skeleton } from "@/components/Skeleton";
+import { BAR, colors, Notice, T } from "@/components/ui";
 import { getCalls } from "@/lib/api";
 import { recently, type SessionRow } from "@/lib/assistant";
 import { useSession } from "@/lib/session";
@@ -60,13 +63,13 @@ function Dashboard() {
               <T size="heading" maxFontSizeMultiplier={1.2} style={{ lineHeight: 27 }}>AskByCall</T>
               <T size="small" maxFontSizeMultiplier={1.2} numberOfLines={1} color={colors.text2} style={{ fontSize: 13, lineHeight: 17 }}>Your Personal AI Calling Assistant</T>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel={waiting ? `Things to do, ${waiting}` : "Things to do"} onPress={() => router.navigate({ pathname: "/tasks", params: { show: "follow" } })} hitSlop={4} style={look.round}>
+            <Press deep={0.92} accessibilityRole="button" accessibilityLabel={waiting ? `Things to do, ${waiting}` : "Things to do"} onPress={() => router.navigate({ pathname: "/tasks", params: { show: "follow" } })} hitSlop={4} style={look.round}>
               <Icon name="bell" color={colors.text} size={22} />
               {waiting > 0 && <View style={look.unread} />}
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={() => router.navigate("/profile")} hitSlop={4} style={[look.round, look.face]}>
+            </Press>
+            <Press deep={0.92} accessibilityRole="button" accessibilityLabel="Profile" onPress={() => router.navigate("/profile")} hitSlop={4} style={[look.round, look.face]}>
               {me ? <T size="strong" maxFontSizeMultiplier={1.1} color={colors.primary}>{[...me.first_name][0]?.toUpperCase()}</T> : <Icon name="person" size={22} />}
-            </Pressable>
+            </Press>
           </View>
 
           <View style={{ paddingTop: 12, paddingBottom: 8 }}>
@@ -77,48 +80,48 @@ function Dashboard() {
 
           {all?.callback && <ResultCard key={all.callback.id} waiting={all.callback} />}
 
-          <View style={{ flexDirection: "row", gap: 10 }}>
+          <Rise at={1} style={{ flexDirection: "row", gap: 12 }}>
             <Helper art={require("../../../assets/robot-in.png")} title="AI Receptionist" text="Answers your calls when you’re busy or unavailable." tag="Incoming" tagIcon="in" tagColor={GREEN} color={colors.primary} action="Set Up" icon="gear" to="/assistant/incoming" back="linear-gradient(140deg, #cfe4fd 0%, #a9d0fc 100%)" />
             <Helper art={require("../../../assets/robot-out.png")} title="AI Caller" text="Makes calls on your behalf to get things done." tag="Outgoing" tagIcon="out" tagColor={PURPLE} color={PURPLE} action="Create a Task" icon="plus" to="/assistant/outgoing" back="linear-gradient(140deg, #e6defc 0%, #bfc3fb 100%)" />
-          </View>
+          </Rise>
 
-          {all?.settings.status !== undefined && <StatusCard status={all.settings.status} />}
+          {all?.settings.status !== undefined && <Rise at={2}><StatusCard status={all.settings.status} /></Rise>}
 
-          <View style={{ flexDirection: "row", gap: 6 }}>
+          <Rise at={3} style={[box.card, look.tools]}>
             {QUICK.map(([icon, label, to]) => (
-              <Pressable key={label} accessibilityRole="button" accessibilityLabel={label.replace("\n", " ")} onPress={() => router.push(to)} style={({ pressed }) => [look.quick, pressed && look.pressed]}>
-                <Icon name={icon} size={26} />
+              <Press key={label} accessibilityRole="button" accessibilityLabel={label.replace("\n", " ")} onPress={() => router.push(to)} style={look.quick}>
+                <View style={box.badge}><Icon name={icon} /></View>
                 <T size="strong" maxFontSizeMultiplier={1.1} style={{ fontSize: 13, lineHeight: 17, textAlign: "center" }}>{label}</T>
-              </Pressable>
+              </Press>
             ))}
-          </View>
+          </Rise>
 
-          <View style={{ gap: 8 }}>
+          <Rise at={4} style={{ gap: 8 }}>
             <View style={[look.row, { justifyContent: "space-between" }]}>
               <T size="heading">Your Activity</T>
-              <Pressable accessibilityRole="button" accessibilityLabel="View all calls" onPress={() => router.navigate({ pathname: "/calls", params: { show: "all" } })} style={look.all}>
+              <Press accessibilityRole="button" accessibilityLabel="View all calls" onPress={() => router.navigate({ pathname: "/calls", params: { show: "all" } })} style={look.all}>
                 <T size="strong" color={colors.primary} style={{ fontSize: 15 }}>View All</T><Icon name="arrow" size={18} />
-              </Pressable>
+              </Press>
             </View>
             <View style={{ flexDirection: "row", gap: 8 }}>
               <Count icon="in" color={PURPLE} back="#e9e3fc" number={count("incoming")} label={"Incoming\nCalls"} to={{ pathname: "/calls", params: { show: "incoming" } }} />
               <Count icon="out" color={colors.primary} back="#d5e6fd" number={count("outgoing")} label={"Outgoing\nTasks"} to={{ pathname: "/calls", params: { show: "outgoing" } }} />
               <Count icon="check" color={GREEN} back="#d3f2e5" number={count("completed")} label={"Calls\nCompleted"} to={{ pathname: "/calls", params: { show: "all" } }} />
             </View>
-          </View>
+          </Rise>
 
-          <View style={{ flexDirection: "row", gap: 10 }}>
+          <Rise at={5} style={{ flexDirection: "row", gap: 12 }}>
             <Found icon="target" title="Leads" text={!all?.leads?.open ? "People who may buy" : all.leads.hot ? `${all.leads.open} open, ${all.leads.hot} hot` : `${all.leads.open} open`} to="/assistant/leads" />
             <Found icon="note" title="Minutes" text="Notes of every call" to="/assistant/minutes" />
-          </View>
+          </Rise>
 
-          <View style={{ gap: 8 }}>
+          <Rise at={6} style={{ gap: 8 }}>
             <T size="heading">Recent Activity</T>
             <Notice text={trouble} />
-            {!all ? !trouble && <Waiting /> : all.sessions.length ? all.sessions.slice(0, 3).map((row) => <Recent key={row.id} row={row} />) : (
+            {!all ? !trouble && <Skeleton /> : all.sessions.length ? <Group>{all.sessions.slice(0, 3).map((row) => <Recent key={row.id} row={row} />)}</Group> : (
               <View style={[look.recent, { padding: 16 }]}><T color={colors.text2} style={{ flex: 1 }}>No calls yet. Tap Set Up and start a test call to see your first report here.</T></View>
             )}
-          </View>
+          </Rise>
         </View>
       </ScrollView>
       {/* Keeps the clock readable when the page is scrolled. */}
@@ -129,7 +132,7 @@ function Dashboard() {
 
 function Helper({ art, title, text, tag, tagIcon, tagColor, color, action, icon, to, back }: { art: ImageSourcePropType; title: string; text: string; tag: string; tagIcon: IconName; tagColor: string; color: string; action: string; icon: IconName; to: Href; back: string }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${text} ${action}`} onPress={() => router.push(to)} style={({ pressed }) => [look.helper, { experimental_backgroundImage: back }, pressed && look.pressed]}>
+    <Press accessibilityRole="button" accessibilityLabel={`${title}. ${text} ${action}`} onPress={() => router.push(to)} style={[look.helper, { experimental_backgroundImage: back }]}>
       <View style={look.tag}><Icon name={tagIcon} size={13} color={tagColor} /><T size="strong" maxFontSizeMultiplier={1.1} color={tagColor} style={{ fontSize: 12, lineHeight: 16 }}>{tag}</T></View>
       <Image source={art} style={{ width: 114, height: 80, marginLeft: -4 }} accessible={false} />
       <T size="strong" maxFontSizeMultiplier={1.2} style={{ fontSize: 19, lineHeight: 25, marginTop: 4 }}>{title}</T>
@@ -139,24 +142,24 @@ function Helper({ art, title, text, tag, tagIcon, tagColor, color, action, icon,
         <T size="strong" maxFontSizeMultiplier={1.1} numberOfLines={1} color={color} style={{ fontSize: 14, lineHeight: 20 }}>{action}</T>
         <Icon name="arrow" size={16} color={color} />
       </View>
-    </Pressable>
+    </Press>
   );
 }
 
 function Count({ icon, color, back, number, label, to }: { icon: IconName; color: string; back: string; number: number | string; label: string; to: Href }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label.replace("\n", " ")}, ${number}`} onPress={() => router.navigate(to)} style={({ pressed }) => [look.count, { backgroundColor: back }, pressed && look.pressed]}>
-      <View style={[look.row, { gap: 8 }]}><Icon name={icon} size={24} color={color} /><T size="heading" maxFontSizeMultiplier={1.2}>{number}</T></View>
+    <Press accessibilityRole="button" accessibilityLabel={`${label.replace("\n", " ")}, ${number}`} onPress={() => router.navigate(to)} style={[look.count, { backgroundColor: back }]}>
+      <View style={[look.row, { gap: 8 }]}><Icon name={icon} size={22} color={color} /><T size="title" maxFontSizeMultiplier={1.1} style={{ fontSize: 26, lineHeight: 34, fontVariant: ["tabular-nums"] }}>{number}</T></View>
       <T size="small" maxFontSizeMultiplier={1.2} style={{ fontSize: 13, lineHeight: 17 }}>{label}</T>
-    </Pressable>
+    </Press>
   );
 }
 
 const Found = ({ icon, title, text, to }: { icon: IconName; title: string; text: string; to: Href }) => (
-  <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${text}`} onPress={() => router.push(to)} style={({ pressed }) => [look.recent, { flex: 1 }, pressed && look.pressed]}>
+  <Press accessibilityRole="button" accessibilityLabel={`${title}. ${text}`} onPress={() => router.push(to)} style={[look.recent, { flex: 1 }]}>
     <Icon name={icon} size={26} />
     <View style={{ flex: 1 }}><T size="strong" maxFontSizeMultiplier={1.2}>{title}</T><T size="small" maxFontSizeMultiplier={1.2} color={colors.text2} style={{ fontSize: 14, lineHeight: 18 }}>{text}</T></View>
-  </Pressable>
+  </Press>
 );
 
 function Recent({ row }: { row: SessionRow }) {
@@ -168,7 +171,7 @@ function Recent({ row }: { row: SessionRow }) {
   const title = incoming ? "Incoming Call" : "Outgoing Task";
   const about = row.summary ?? row.contact ?? "The report is not written yet";
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${about}. ${recently(row.started_at)}. ${text}`} onPress={() => router.push({ pathname: "/assistant/details/[id]", params: { id: row.id } })} style={({ pressed }) => [look.recent, pressed && look.pressed]}>
+    <Press accessibilityRole="button" accessibilityLabel={`${title}. ${about}. ${recently(row.started_at)}. ${text}`} onPress={() => router.push({ pathname: "/assistant/details/[id]", params: { id: row.id } })} style={look.talk}>
       <View style={[look.badge, { backgroundColor: incoming ? "#dff6ec" : "#dceafe" }]}><Icon name={incoming ? "in" : "out"} size={24} color={incoming ? GREEN : colors.primary} /></View>
       <View style={{ flex: 1, gap: 2 }}>
         <View style={[look.row, { gap: 8, justifyContent: "space-between", flexWrap: "wrap", rowGap: 0 }]}>
@@ -179,27 +182,28 @@ function Recent({ row }: { row: SessionRow }) {
         <View style={[look.pill, { backgroundColor: back }]}><T size="strong" maxFontSizeMultiplier={1.2} color={color} style={{ fontSize: 13, lineHeight: 18 }}>{text}</T></View>
       </View>
       <Icon name="chevron" size={18} color={colors.text2} />
-    </Pressable>
+    </Press>
   );
 }
 
-const SOFT = "0 4px 14px rgba(41, 68, 136, 0.08)";
+const SOFT = "0 2px 12px rgba(41, 68, 136, 0.06)";
 const look = StyleSheet.create({
   back: { flex: 1, backgroundColor: colors.bg, experimental_backgroundImage: "linear-gradient(180deg, #e3eefe 0%, #f2f6fe 45%, #eaf2fe 100%)" },
-  page: { width: "100%", maxWidth: 640, alignSelf: "center", paddingHorizontal: 16, gap: 16 },
+  page: { width: "100%", maxWidth: 640, alignSelf: "center", paddingHorizontal: 16, gap: 20 },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.card, boxShadow: SOFT },
   face: { borderWidth: 2, borderColor: "#7fb0f7", backgroundColor: colors.bg2 },
   unread: { position: "absolute", top: 9, right: 10, width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: colors.card, backgroundColor: colors.error },
   wave: { position: "absolute", right: -16, bottom: -44, width: 330, height: 107 },
-  helper: { flex: 1, padding: 12, borderRadius: 20, borderWidth: 2, borderColor: "rgba(255, 255, 255, 0.8)", overflow: "hidden", boxShadow: SOFT },
+  helper: { flex: 1, padding: 14, borderRadius: 24, borderWidth: 1, borderColor: colors.white, overflow: "hidden", boxShadow: SOFT },
   tag: { position: "absolute", zIndex: 1, top: 8, right: 8, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, backgroundColor: "rgba(255, 255, 255, 0.78)" },
   action: { marginTop: 12, minHeight: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: "rgba(255, 255, 255, 0.8)" },
-  quick: { flex: 1, minHeight: 84, paddingVertical: 10, borderRadius: 16, alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: colors.card, boxShadow: SOFT },
+  tools: { flexDirection: "row", paddingHorizontal: 4, paddingVertical: 12 },
+  quick: { flex: 1, minHeight: 92, alignItems: "center", gap: 6 },
   all: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 4 },
-  count: { flex: 1, padding: 12, gap: 2, borderRadius: 16 },
-  recent: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 18, backgroundColor: colors.card, boxShadow: SOFT },
+  count: { flex: 1, padding: 14, gap: 2, borderRadius: 20 },
+  recent: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: colors.white, backgroundColor: colors.card, boxShadow: SOFT },
+  talk: { minHeight: 80, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12 },
   badge: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   pill: { alignSelf: "flex-start", marginTop: 4, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 12 },
-  pressed: { opacity: 0.8 },
 });

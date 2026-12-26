@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { broken, careful, doneLine, fixNumbers, futureDate, madeUpNumber, orNull, plainlyRefuses, refusesNotes, saidDays } from "../src/lib/agents/check";
 import { nextReply, type Heard, saysBye } from "../src/lib/agents/engine";
-import { followLanguage, LANGUAGES, languages, writtenIn } from "../src/lib/agents/language";
+import { followLanguage, LANGUAGES, languages, speaksAs, words, writtenIn } from "../src/lib/agents/language";
 import { noted, summed, timed } from "../src/lib/agents/work";
 import { callLanguage, cleanPlan, collected, copied, settled, hindiInEnglish, inRupees, falseYes, fillMissed, finishReport, mixedUp, namedLanguage, onlyAName, otherDay, reallySaid, realLimits, outgoing } from "../src/lib/agents/outgoing";
 import { translateLines, withMeaning } from "../src/lib/agents/translate";
@@ -400,4 +400,17 @@ test("an offer to book is no proof of a booking", () => {
   const lines = [["ai", "कौन सा समय खाली है?"], ["person", "5:30 बजे का समय खाली है। क्या मैं बुक कर दूँ?"], ["ai", "बुक कर दीजिए।"], ["person", "5:30 बजे का समय बुक कर दिया गया है। और कुछ चाहिए?"], ["ai", "धन्यवाद।"]].map(([speaker, content]) => ({ speaker, content, language: "hi" }) as Said);
   assert.equal(doneLine(lines, 2), 4);
   assert.equal(doneLine(lines, 4), 4);
+});
+
+test("the AI speaks as the person chose", () => {
+  for (const language of languages) {
+    const [woman, man] = [words(language), words(language, "male")];
+    assert.ok(man.voice && man.voice !== woman.voice, language);
+    for (const key of ["still", "silent", "unclear", "unsure", "over"] as const) assert.ok(man[key], `${language} ${key}`);
+    for (const said of [man.answer("Asha"), man.call("Asha")]) assert.ok(said.includes("AI") && said.includes("Asha"), language);
+  }
+  assert.match(words("hi", "male").call("Asha"), /कर रहा हूँ.*लिख लूँगा/);
+  assert.match(words("hi").call("Asha"), /कर रही हूँ.*लिख लूँगी/);
+  assert.match(speaksAs("male"), /male voice/);
+  assert.match(speaksAs(), /You are female/);
 });

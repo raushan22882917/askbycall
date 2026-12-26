@@ -1,9 +1,10 @@
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, PermissionsAndroid, Pressable, View } from "react-native";
+import { Alert, PermissionsAndroid, View } from "react-native";
 import { Choice } from "@/components/Assistant";
 import { box, Flow, Toggle } from "@/components/Flow";
 import { Forward } from "@/components/Intro";
+import { Press } from "@/components/Motion";
 import { Button, colors, Field, Notice, T, Waiting } from "@/components/ui";
 import { explain } from "@/lib/api";
 import { getReceptionist, recentEnd, saveStatus, type Receptionist } from "@/lib/assistant";
@@ -82,10 +83,10 @@ export default function RightNow() {
             {[[FREE, "Nothing special", "It only takes a message"], ...READY, [OWN, "My own words", "Tell callers something else"]].map(([key, title, text]) => {
               const on = choice === key;
               return (
-                <Pressable key={key} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={title} onPress={() => pick(key)} style={({ pressed }) => [box.card, { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderWidth: 1.5, borderColor: on ? colors.primary : "transparent" }, pressed && { opacity: 0.8 }]}>
+                <Press key={key} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={title} onPress={() => pick(key)} style={[box.card, { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderWidth: 1.5, borderColor: on ? colors.primary : "transparent" }]}>
                   <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: on ? 7 : 2, borderColor: on ? colors.primary : colors.muted }} />
                   <View style={{ flex: 1 }}><T size="strong">{title}</T>{key !== title && <T size="small" color={colors.text2}>{text ?? title}</T>}</View>
-                </Pressable>
+                </Press>
               );
             })}
           </View>

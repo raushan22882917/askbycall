@@ -66,7 +66,7 @@ const Menu = ({ icon, label, value, open, onPress }: { icon: IconName; label: st
   <View style={{ flex: 1, gap: 6 }}>
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Icon name={icon} size={20} /><T size="strong" maxFontSizeMultiplier={1.2}>{label}</T></View>
     <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${value}`} accessibilityState={{ expanded: open }} onPress={onPress}
-      style={({ pressed }) => ({ flexGrow: 1, minHeight: 52, paddingLeft: 14, paddingRight: 10, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: open ? colors.primary : colors.border, backgroundColor: colors.input, flexDirection: "row", alignItems: "center", gap: 4, opacity: pressed ? 0.7 : 1 })}>
+      style={({ pressed }) => ({ flexGrow: 1, minHeight: 52, paddingLeft: 14, paddingRight: 10, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: open ? colors.primary : colors.border, backgroundColor: colors.input, flexDirection: "row", alignItems: "center", gap: 4, opacity: pressed ? 0.7 : 1 })}>
       <T maxFontSizeMultiplier={1.2} style={{ flex: 1, fontSize: 16, lineHeight: 21 }}>{value}</T>
       <View style={{ transform: [{ rotate: open ? "-90deg" : "90deg" }] }}><Icon name="chevron" size={18} color={colors.text2} /></View>
     </Pressable>

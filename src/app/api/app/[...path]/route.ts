@@ -1,5 +1,5 @@
 import { finishPractice, noteConversation, prepareCard, startPractice } from "@/app/practice-actions";
-import { changeSettings, checkLogin, createAccount, enterWithGoogle, removeAccount, saveTask } from "@/lib/accounts";
+import { changeSettings, checkLogin, chooseVoice, createAccount, enterWithGoogle, removeAccount, saveTask } from "@/lib/accounts";
 import { getSettings, saveKnowledge, saveStatus } from "@/lib/agents/sessions";
 import { query } from "@/lib/db";
 import { askForLine, expectJoin, leaveLine, myLine } from "@/lib/lines";
@@ -12,7 +12,7 @@ type Body = Record<string, unknown>;
 const reply = (body: object, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 const person = async (id: string) =>
-  (await query<User>("select id, email, first_name, language, google_id is not null as google from users where id = $1", [id]))[0];
+  (await query<User>("select id, email, first_name, language, ai_voice, google_id is not null as google from users where id = $1", [id]))[0];
 
 async function enter(account: Awaited<ReturnType<typeof checkLogin>>) {
   return "id" in account ? { token: await newToken(account.id), user: await person(account.id) } : account;
@@ -90,7 +90,9 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
     case "POST practice/:id/finish":
       return reply(await finishPractice(id));
     case "POST settings":
-      return reply(await changeSettings(user.id, { name: body.name, language: body.language }));
+      return reply(await changeSettings(user.id, { name: body.name, language: body.language, voice: body.voice }));
+    case "POST voice":
+      return reply(await chooseVoice(user.id, body.voice));
     case "POST logout":
       await endSession();
       return reply({});

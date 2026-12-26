@@ -6,13 +6,13 @@ import { clean, nextReply, type Heard } from "./engine";
 import { mustNotSay, secretIn, withoutSecrets } from "./guard";
 import { activeStatus, cleanHandling, MOST_STATUS, untilAfter, type Handling, type Status } from "./handling";
 import { incoming } from "./incoming";
-import { isLanguage, type Language } from "./language";
+import { isLanguage, type AiVoice, type Language } from "./language";
 import { keepLead } from "./leads";
 import { analyse, type Analysis } from "./minutes";
 import { callLanguage, cleanPlan, draftPlan, outgoing } from "./outgoing";
 import { cleanPaper, openPaper, readPaper } from "./paper";
 import { againstTheRules } from "./rules";
-import { isScene, OTHER_VOICE, OWN, playing, scenePlan, SCENES, writePart } from "./scenes";
+import { isScene, otherVoice, OWN, playing, scenePlan, SCENES, writePart } from "./scenes";
 import { dictate, listen, speak, think } from "./speech";
 import { translate, withMeaning } from "./translate";
 import { ringAbout, waitingCallback } from "./callbacks";
@@ -211,9 +211,9 @@ export async function startSession(user: User, kind: Kind, taskId?: unknown, sce
     if (task.status !== "approved") return { problem: "Check and approve the plan first." };
     // The written permissions decide, not the plan's own copy.
     const allowed = await query<{ action: string }>("select action from call_permissions where task_id = $1 and user_id = $2 and decision = 'allowed'", [taskId, user.id]);
-    context = { name: user.first_name, reader: user.language, ...(scene && { scene, part }), ...(alone && { ring: true }), plan: { ...task.plan, allowed: ACTIONS.filter((action) => allowed.some((row) => row.action === action)) } };
+    context = { name: user.first_name, reader: user.language, voice: user.ai_voice ?? "female", ...(scene && { scene, part }), ...(alone && { ring: true }), plan: { ...task.plan, allowed: ACTIONS.filter((action) => allowed.some((row) => row.action === action)) } };
   } else {
-    context = { name: user.first_name, reader: user.language, ...(await getSettings(user)) };
+    context = { name: user.first_name, reader: user.language, voice: user.ai_voice ?? "female", ...(await getSettings(user)) };
   }
   const agent = AGENTS[kind];
   const language = agent.language(context);
@@ -229,15 +229,15 @@ export async function startSession(user: User, kind: Kind, taskId?: unknown, sce
     return session;
   });
   if ("problem" in started) return started;
-  const { result: audio, done } = await noted(async () => (alone ? null : voiced(greeting, agent.voice, language)));
+  const { result: audio, done } = await noted(async () => (alone ? null : voiced(greeting, agent.voice, language, user.ai_voice ?? undefined)));
   await noteWork(started.id, done);
   return { id: started.id, turn: 0, say: greeting, language, end: false, audio };
 }
 
 /** If the voice fails, the words still reach the screen. */
-export async function voiced(text: string, voice: string, language: Language, always = false) {
+export async function voiced(text: string, voice: string, language: Language, who?: AiVoice, always = false) {
   try {
-    return (await speak(text, voice, language, always)).toString("base64");
+    return (await speak(text, voice, language, who, always)).toString("base64");
   } catch (error) {
     log("Voice", error);
     return null;
@@ -283,6 +283,7 @@ async function oneTurn(user: User, id: string, input: Record<string, unknown>, a
   if (session.ended_at) return { problem: "This conversation is over." };
   if (input.turn !== session.turn) return { problem: "This part was already answered." };
   const agent = AGENTS[session.kind];
+  const { voice } = session.context as { voice?: AiVoice }; // The one it started with, also when the choice changes during the call.
   try {
     const heard = await heardIn(input, session.language);
     const said = await linesOf(id);
@@ -290,11 +291,11 @@ async function oneTurn(user: User, id: string, input: Record<string, unknown>, a
     if (interrupted && said.length) said[said.length - 1].cut = true;
     const today = todayInIndia();
     const next = await nextReply(
-      { instructions: agent.instructions(session.context, today), known: agent.known(session.context), said, heard, state: { language: session.language, quiet: session.quiet }, lateIn: session.age > LONGEST, unfinished: (lines) => agent.unfinished?.(session.context, lines) ?? null },
+      { instructions: agent.instructions(session.context, today), known: agent.known(session.context), said, heard, state: { language: session.language, quiet: session.quiet }, voice, lateIn: session.age > LONGEST, unfinished: (lines) => agent.unfinished?.(session.context, lines) ?? null },
       think,
       translate,
     );
-    const audio = alone ? null : await voiced(next.ai.content, agent.voice, next.state.language);
+    const audio = alone ? null : await voiced(next.ai.content, agent.voice, next.state.language, voice);
     const saved = await oneAtATime(LOCK, async (run) => {
       const [mine] = await run("update call_sessions set turn = turn + 1, language = $3, quiet = $4, end_reason = $5, ended_at = case when $5::text is null then null else now() end where id = $1 and turn = $2 and ended_at is null returning id", [id, session.turn, next.state.language, next.state.quiet, next.end]);
       if (!mine) return false;
@@ -387,7 +388,7 @@ export async function watchTurn(user: User, id: string, input: Record<string, un
   try {
     const { result: line, done } = await noted(() => otherLine(session, id));
     if (!line) return FAILED;
-    const [theirs, next] = await Promise.all([noted(() => voiced(line, OTHER_VOICE, session.language, true)), takeTurn(user, id, { turn: session.turn, text: line })]);
+    const [theirs, next] = await Promise.all([noted(() => voiced(line, otherVoice((session.context as { voice?: AiVoice }).voice), session.language, undefined, true)), takeTurn(user, id, { turn: session.turn, text: line })]);
     if ("problem" in next) return next;
     await noteWork(id, [...done, ...theirs.done]);
     return { ...next, theirs: theirs.result };

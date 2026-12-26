@@ -1,6 +1,6 @@
 import { ask, calendar, maybe, text } from "../sarvam";
 import { rightYears } from "./check";
-import { LANGUAGES } from "./language";
+import { LANGUAGES, type AiVoice } from "./language";
 import type { Plan } from "./types";
 
 // Calls to watch on the demo page. A second AI plays the other person. Nothing it says is written here, so every call is a new one.
@@ -34,8 +34,8 @@ export function scenePlan(scene: SceneName, today: string, name: string): Plan {
   return { ...plan, phone: "", when: "", share: `Name: ${name}. Reason: ${reason}` };
 }
 
-/** A man's voice, so the two sides are easy to tell apart. */
-export const OTHER_VOICE = "shubh_hi_customer";
+/** Not the same kind of voice as the AI, so the two sides are easy to tell apart. */
+export const otherVoice = (ai?: AiVoice) => (ai === "male" ? "simran_enhi_customer" : "shubh_hi_customer");
 /** The visitor's own call. A second AI knows only the plan, so its part is made up. */
 export const OWN = "own";
 type Part = { limit: string; outside: string | null; offer: string; facts: string[] };

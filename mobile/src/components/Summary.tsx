@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { recently, type IncomingReport, type OutgoingReport, type SessionDetail } from "@/lib/assistant";
 import { booking, facts, spoken, type Fact } from "@/lib/facts";
 import { clock } from "@/lib/lines";
 import { box, Flow } from "./Flow";
 import { Icon, type IconName } from "./Icon";
+import { Press } from "./Motion";
 import { Button, colors, Notice, Rule, T, Waiting } from "./ui";
 
 type Look = [title: string, text: string, icon: IconName, color: string, back: string];
@@ -111,7 +112,7 @@ export const Facts = ({ list, green }: { list: Fact[]; green?: boolean }) => (
 );
 
 export const Round = ({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [look.round, pressed && { opacity: 0.7 }]}><Icon name={icon} size={22} color={colors.text} /></Pressable>
+  <Press accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={look.round}><Icon name={icon} size={22} color={colors.text} /></Press>
 );
 
 /** While a report is read, or when it could not be. */
@@ -120,9 +121,9 @@ export const Getting = ({ title, trouble, onBack, retry }: { title: string; trou
 );
 
 const look = StyleSheet.create({
-  banner: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: 18 },
+  banner: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: 24 },
   mark: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center" },
   table: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, paddingHorizontal: 12, backgroundColor: colors.input },
-  round: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.card, boxShadow: "0 4px 14px rgba(41, 68, 136, 0.08)" },
+  round: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.card, boxShadow: "0 2px 12px rgba(41, 68, 136, 0.06)" },
   row: { flexDirection: "row", gap: 10, paddingVertical: 10 },
 });

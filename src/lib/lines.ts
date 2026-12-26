@@ -34,7 +34,7 @@ const takeJoin = async (line: string) =>
   (await query("update phone_lines set joined_at = now(), join_until = null where line = $1 and join_until > now() returning 1", [line])).length > 0;
 
 const findUser = (line: string) =>
-  query<User>("select u.id, u.email, u.first_name, u.language, u.google_id is not null as google from phone_lines l join users u on u.id = l.user_id where l.line = $1", [line]);
+  query<User>("select u.id, u.email, u.first_name, u.language, u.ai_voice, u.google_id is not null as google from phone_lines l join users u on u.id = l.user_id where l.line = $1", [line]);
 
 // Double braces would be read as Sarvam's own variables.
 const plain = (text: string) => withoutSecrets(text).replace(/[{}]/g, " ").trim();

@@ -2,12 +2,13 @@ import { createEventInCalendarAsync } from "expo-calendar/legacy";
 import { Directory } from "expo-file-system";
 import { useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
-import { Linking, Pressable, Share, StyleSheet, View, type ScrollViewInstance } from "react-native";
+import { Linking, Share, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { Choice, Reminders } from "@/components/Assistant";
 import { box, Flow } from "@/components/Flow";
 import { Icon, type IconName } from "@/components/Icon";
 import { Forward } from "@/components/Intro";
 import { Facts, Getting, Head, Round } from "@/components/Summary";
+import { Press } from "@/components/Motion";
 import { Button, colors, Field, Notice, Rule, T } from "@/components/ui";
 import { explain } from "@/lib/api";
 import { addReminder, day } from "@/lib/assistant";
@@ -93,7 +94,7 @@ export default function Analysis() {
         <>
           <Notice text={note || trouble} />
           <Forward text="Create Follow-up" icon="follow" arrow={false} onPress={start} />
-          <Pressable accessibilityRole="button" onPress={download} style={({ pressed }) => [look.second, look.wide, pressed && { opacity: 0.7 }]}><Icon name="download" size={22} /><T size="strong" color={colors.primary}>Download Summary</T></Pressable>
+          <Press accessibilityRole="button" onPress={download} style={[look.second, look.wide]}><Icon name="download" size={22} /><T size="strong" color={colors.primary}>Download Summary</T></Press>
         </>
       )}>
       <View style={look.top}>
@@ -139,11 +140,11 @@ export default function Analysis() {
 }
 
 const Act = ({ icon, text, onPress }: { icon: IconName; text: string; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [look.act, pressed && { opacity: 0.6 }]}><Icon name={icon} size={22} /><T style={{ flex: 1 }}>{text}</T><Icon name="chevron" size={18} color={colors.text2} /></Pressable>
+  <Press accessibilityRole="button" onPress={onPress} style={look.act}><Icon name={icon} size={22} /><T style={{ flex: 1 }}>{text}</T><Icon name="chevron" size={18} color={colors.text2} /></Press>
 );
 
 const look = StyleSheet.create({
-  top: { gap: 12, padding: 16, borderRadius: 18, backgroundColor: "#d9e8fd" },
+  top: { gap: 12, padding: 16, borderRadius: 24, backgroundColor: "#d9e8fd" },
   face: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: "#bdd8fb" },
   tick: { width: 22, height: 22, marginTop: 1, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "#16915a" },
   act: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12 },

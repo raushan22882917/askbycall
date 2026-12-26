@@ -1,12 +1,13 @@
 import "server-only";
 import { ask, calendar, choice, flag, maybe, text } from "../sarvam";
 import { allWords, futureDate, noLabel, orNull, rightDays, saidDays, script } from "./check";
+import { speaksAs, type AiVoice } from "./language";
 import type { Report, Said } from "./types";
 
 // When a call is finished, the AI rings the person in the app, tells them the result and asks what to do next.
 // The words are here. The database part is in callbacks.ts.
 
-export type About = { name: string; reader: "hi" | "en"; contact: string | null; /** A second AI played the other side. */ played: boolean; report: Report };
+export type About = { name: string; reader: "hi" | "en"; contact: string | null; voice?: AiVoice; /** A second AI played the other side. */ played: boolean; report: Report };
 export type Wish = "nothing" | "call" | "remind";
 /** What the person decided. `words` are their own words, so they can see why. */
 export type Answer = { wish: Wish; note: string; words: string | null; due_on: string | null; task: string | null; reminded: boolean };
@@ -16,11 +17,11 @@ const inHindi = (line: string) => line.replace(/\bthe other person\b/gi, "सा
 const end = (line: string) => (/[.!?।]$/.test(line.trim()) ? line.trim() : `${line.trim()}.`);
 
 /** The first words. They are fixed, so nothing in them is invented. */
-export function opening({ name, reader, contact, played, report }: About) {
+export function opening({ name, reader, contact, played, report, voice }: About) {
   const who = contact?.trim();
   const facts = [end(report.summary), report.kind === "outgoing" && report.needs_you ? end(report.needs_you) : ""].filter(Boolean).join(" ");
   return reader === "hi"
-    ? `नमस्ते ${name}, मैं आपकी AI असिस्टेंट हूँ। ${report.kind === "incoming" ? "आपके लिए एक कॉल आई थी।" : who ? `${who} वाली कॉल पूरी हो गई है।` : "आपकी कॉल पूरी हो गई है।"}${played ? " यह एक टेस्ट कॉल थी।" : ""} ${inHindi(facts)} अब आप क्या चाहते हैं?`
+    ? `नमस्ते ${name}, मैं ${voice === "male" ? "आपका" : "आपकी"} AI असिस्टेंट हूँ। ${report.kind === "incoming" ? "आपके लिए एक कॉल आई थी।" : who ? `${who} वाली कॉल पूरी हो गई है।` : "आपकी कॉल पूरी हो गई है।"}${played ? " यह एक टेस्ट कॉल थी।" : ""} ${inHindi(facts)} अब आप क्या चाहते हैं?`
     : `Hello ${name}, this is your AI assistant. ${report.kind === "incoming" ? "Someone called you." : who ? `The call to ${who} is finished.` : "Your call is finished."}${played ? " It was a test call." : ""} ${facts} What would you like to do next?`;
 }
 
@@ -40,7 +41,7 @@ ${knownFacts(about)}
 </result>
 ${about.played ? "It was a test call. A second AI played the other side, so nothing real was booked. Say so if they ask, or if they want to rely on it.\n" : ""}
 How to speak
-- One or two short sentences, warm and simple. Never a list. Ask only one question, then wait. You are female. Do not guess if ${about.name} is a man or a woman.
+- One or two short sentences, warm and simple. Never a list. Ask only one question, then wait. ${speaksAs(about.voice)} Do not guess if ${about.name} is a man or a woman.
 - You have already told the result. Do not repeat it unless they ask.
 - Say a day the way it was said, such as "Monday". Never work out a date yourself.
 - Write every language in its own script, and numbers with the digits 0 to 9.

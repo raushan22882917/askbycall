@@ -1,6 +1,6 @@
 import { allWords, madeUpNumber } from "./check";
 import { mustNotSay } from "./guard";
-import { checkedAsIs, followLanguage, LANGUAGES, writtenIn, type Language } from "./language";
+import { checkedAsIs, followLanguage, words, writtenIn, type AiVoice, type Language } from "./language";
 import type { Said } from "./types";
 
 // The conversation itself, without the network or the database, so every rule here can be tested.
@@ -23,15 +23,16 @@ const REQUEST = /\bplease\b.{0,30}\b(go ahead|book|reserve|order|cancel|change|m
 /** Over only if the assistant says so, and is not waiting for an answer. */
 export const saysBye = (raw: string, content: string) => /\[\s*END\s*\]/i.test(raw) && !/\?\s*$/.test(content) && !REQUEST.test(content);
 
-export async function nextReply(input: { instructions: string; known: string; said: Said[]; heard: Heard; state: State; lateIn?: boolean; unfinished?: (lines: Said[]) => string | null }, think: Think, translate?: Translate): Promise<Reply> {
+export async function nextReply(input: { instructions: string; known: string; said: Said[]; heard: Heard; state: State; voice?: AiVoice; lateIn?: boolean; unfinished?: (lines: Said[]) => string | null }, think: Think, translate?: Translate): Promise<Reply> {
   const { said, heard } = input;
   let { language } = input.state;
+  const fixed = () => words(language, input.voice);
 
   if (!heard.text?.trim()) {
     const quiet = input.state.quiet + 1;
     const reply = (content: string, end: string | null = null): Reply => ({ person: null, ai: { speaker: "ai", content, language }, state: { language, quiet }, end });
-    if (quiet >= 3) return reply(LANGUAGES[language].silent, said.some((line) => line.speaker === "person") ? "went_silent" : "no_answer");
-    return reply(heard.text === null ? LANGUAGES[language].still : LANGUAGES[language].unclear);
+    if (quiet >= 3) return reply(fixed().silent, said.some((line) => line.speaker === "person") ? "went_silent" : "no_answer");
+    return reply(heard.text === null ? fixed().still : fixed().unclear);
   }
 
   language = followLanguage(language, heard.text, heard.heard, heard.sure);
@@ -39,7 +40,7 @@ export async function nextReply(input: { instructions: string; known: string; sa
   const all = [...said, person];
   const last = all.length >= MOST_LINES || !!input.lateIn;
   const talk = all.map((line) => ({ role: line.speaker === "ai" ? ("assistant" as const) : ("user" as const), content: line.cut ? `${line.content} (they spoke before I finished)` : line.content }));
-  const now = `${input.instructions}\n\nNow: reply in ${LANGUAGES[language].name}.${last ? " Time is up. Thank them, say goodbye and add [END]." : ""}`;
+  const now = `${input.instructions}\n\nNow: reply in ${fixed().name}.${last ? " Time is up. Thank them, say goodbye and add [END]." : ""}`;
   let known = `${input.known} ${allWords(all)}`;
   // Numbers said as words, such as "ఐదున్నర", are only understood in English. It is asked for only when a number looks new, so most replies stay fast.
   let asked = !translate;
@@ -63,12 +64,12 @@ export async function nextReply(input: { instructions: string; known: string; sa
     if (clean(better) && !mustNotSay(clean(better)) && !(await invented(clean(better)))) raw = better;
   }
   // Some goodbyes are only the end marker.
-  const content = clean(raw) || (/\[\s*END\s*\]/i.test(raw) ? LANGUAGES[language].over : "");
+  const content = clean(raw) || (/\[\s*END\s*\]/i.test(raw) ? fixed().over : "");
   // Wrong twice: ask again in fixed words instead of saying something untrue.
   const good = !!content && !mustNotSay(content) && !(await invented(content));
   return {
     person,
-    ai: { speaker: "ai", content: good ? content : last ? LANGUAGES[language].over : LANGUAGES[language].unsure, language },
+    ai: { speaker: "ai", content: good ? content : last ? fixed().over : fixed().unsure, language },
     state: { language, quiet: 0 },
     end: last ? "time_up" : good && saysBye(raw, content) ? "finished" : null,
   };

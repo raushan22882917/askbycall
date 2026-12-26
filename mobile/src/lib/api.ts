@@ -3,7 +3,8 @@ import Ring from "../../modules/ring";
 import SimCalls from "../../modules/simcalls";
 import { readProblem, type Line } from "./lines";
 
-export type Person = { id: string; email: string; first_name: string; language: "hi" | "en"; google: boolean };
+export type AiVoice = "female" | "male";
+export type Person = { id: string; email: string; first_name: string; language: "hi" | "en"; google: boolean; /** Null until they choose. */ ai_voice?: AiVoice | null };
 export type Status = "done" | "not_sure" | "not_done";
 export type CallRow = { id: string; request: string; age: number; status: Status | null };
 export type Card = { place: string; goal: string; questions: string; limits: string; details: string };
@@ -93,7 +94,8 @@ export const startPractice = (id: string, card: Card) => app<{ call: string; var
 export const voiceAddress = async (practice: string) => (await request<{ url: string }>("GET", `/api/practice/${practice}/url`)).url;
 export const noteConversation = (practice: string, conversation: string) => app("POST", `practice/${practice}/conversation`, { conversation });
 export const finishPractice = (practice: string) => app<{ result: Result; lines: Line[] }>("POST", `practice/${practice}/finish`, {});
-export const saveSettings = (name: string, language: string) => app("POST", "settings", { name, language });
+export const saveSettings = (name: string, language: string, voice?: AiVoice) => app("POST", "settings", { name, language, voice });
+export const chooseVoice = (voice: AiVoice) => app("POST", "voice", { voice });
 export async function logOut() {
   await app("POST", "logout", {}).catch(() => {});
   await keep(null);

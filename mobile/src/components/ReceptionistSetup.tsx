@@ -7,6 +7,7 @@ import { Choice, LanguageChoice } from "./Assistant";
 import { box, Flow, Part, Steps, Toggle } from "./Flow";
 import { Icon, type IconName } from "./Icon";
 import { Forward } from "./Intro";
+import { Press } from "./Motion";
 import { Button, colors, Field, Notice, T } from "./ui";
 
 type Settings = Overview["settings"];
@@ -112,11 +113,11 @@ export function ReceptionistSetup({ settings, onDone, onLeave }: { settings: Set
             {WHEN.map(([key, icon, title, text]) => {
               const on = handling.when === key;
               return (
-                <Pressable key={key} accessibilityRole="radio" accessibilityLabel={`${title}. ${text}`} accessibilityState={{ checked: on }} onPress={() => { setPicking(null); set({ when: key }); }} style={({ pressed }) => [box.card, look.option, on && { borderColor: colors.primary }, pressed && { opacity: 0.8 }]}>
+                <Press key={key} accessibilityRole="radio" accessibilityLabel={`${title}. ${text}`} accessibilityState={{ checked: on }} onPress={() => { setPicking(null); set({ when: key }); }} style={[box.card, look.option, on && { borderColor: colors.primary }]}>
                   <View style={box.badge}><Icon name={icon} /></View>
                   <View style={{ flex: 1 }}><T size="strong">{title}</T><T size="small" color={colors.text2}>{text}</T></View>
                   <View style={[look.radio, on && { borderColor: colors.primary }]}>{on && <View style={look.dot} />}</View>
-                </Pressable>
+                </Press>
               );
             })}
           </View>
@@ -191,5 +192,5 @@ const look = StyleSheet.create({
   option: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderWidth: 1.5, borderColor: "transparent" },
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
   dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.primary },
-  day: { flex: 1, minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", backgroundColor: colors.input },
+  day: { flex: 1, minHeight: 48, borderRadius: 16, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", backgroundColor: colors.input },
 });

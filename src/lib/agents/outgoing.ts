@@ -2,7 +2,7 @@ import "server-only";
 import { ask, calendar, choice, maybe, text } from "../sarvam";
 import { allWords, broken, careful, daysAsText, doneLine, doubtful, fixNumbers, futureDate, heardNumbers, meaningOn, noAnswer, orNull, plainlyRefuses, rightYears, refusesNotes, saidDays, script, unsure, wordsOn, wrongLanguage, inEnglish, rightDays } from "./check";
 import { judge, sureOf } from "./judge";
-import { checkedAsIs, isLanguage, LANGUAGES, languages, writtenIn, type Language } from "./language";
+import { checkedAsIs, isLanguage, LANGUAGES, languages, speaksAs, words as fixed, writtenIn, type Language } from "./language";
 import { translate } from "./translate";
 import { ACTIONS, type Action, type Agent, type OutgoingContext, type OutgoingReport, type Plan, type Said } from "./types";
 
@@ -232,9 +232,9 @@ export const outgoing: Agent<OutgoingContext, OutgoingReport> = {
     return !plan.allowed.length || asked ? null : `Before you say goodbye: you may ${plan.allowed.join(" or ")}, and you have not asked for it yet. Nothing is done until they say so. If it is possible inside the limits, ask them now, in one short question, to ${plan.allowed.join(" or ")} it. Say goodbye with [END] only if nothing fits, they refused, or they already said that it is done.`;
   },
 
-  greeting: ({ name }, language) => LANGUAGES[language].call(name),
+  greeting: ({ name, voice }, language) => fixed(language, voice).call(name),
 
-  instructions: ({ name, plan }, today) => `You are an AI assistant making one short phone call for ${name}. You are talking to ${plan.contact}.
+  instructions: ({ name, plan, voice }, today) => `You are an AI assistant making one short phone call for ${name}. You are talking to ${plan.contact}.
 Calendar:
 ${calendar(today)}
 
@@ -254,7 +254,7 @@ How to speak
 - One short, polite, everyday sentence, or two at most, together under 25 words. Never a list. Ask only one question, then wait. Only the final repeat of the details may be longer.
 - Say a day the way it was said, such as "tomorrow" or "Monday". Never work out a date yourself. "Today" is ${calendar(today).split("\n")[0].split(": ")[1]} and "tomorrow" is ${calendar(today).split("\n")[1].split(": ")[1]}, so when they say "tomorrow" and you mean that date, you both mean the same day. Write every language in its own script, and numbers with the digits 0 to 9.
 - A "free" time or slot is one that is open, not one without cost: in Hindi say "खाली" or "मिल सकता है", never "मुफ़्त".
-- You are female. Do not guess if ${name} or the other person is a man or a woman.
+- ${speaksAs(voice)} Do not guess if ${name} or the other person is a man or a woman.
 - If an answer is not clear, ask once more in other words. If they still do not know, go on to the next question. Never ask again what they already answered.
 - If they change the subject, answer in a few words and come back to the question.
 

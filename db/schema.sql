@@ -57,6 +57,8 @@ create index if not exists practice_calls_started on practice_calls (started_at)
 -- People who log in with Google have Google's id for them and no password.
 alter table users add column if not exists google_id text unique;
 alter table users alter column password_hash drop not null;
+-- The voice of the AI. Empty until the person chooses.
+alter table users add column if not exists ai_voice text check (ai_voice in ('female', 'male'));
 -- A guest is a visitor of the demo page. Guests cannot log in, and are deleted after one day with everything they did.
 alter table users add column if not exists guest boolean not null default false;
 alter table users drop constraint if exists users_can_login;

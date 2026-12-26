@@ -47,7 +47,7 @@ export default function Incoming() {
             {!!SimCalls?.isPossible() && <><Go icon="in" text="Calls on your SIM" detail="See who called your own number" onPress={() => router.push("/assistant/simcalls")} /><Rule /></>}
             <Go icon="plus" text="Add AI to a call" detail="It joins while you talk and takes notes" onPress={() => router.push("/assistant/join")} />
           </View>
-          <View style={{ padding: 16, borderRadius: 18, backgroundColor: colors.card }}><Chosen settings={all.settings} /></View>
+          <View style={{ padding: 16, borderRadius: 24, backgroundColor: colors.card }}><Chosen settings={all.settings} /></View>
           <View style={{ gap: 8 }}>
             <T size="heading">Try it now</T>
             <T>You play the caller, such as a delivery person. This test does not use your number. Only the words are saved, not the sound.</T>

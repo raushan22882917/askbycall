@@ -61,7 +61,7 @@ export function Choice<V extends string>({ label, value, options, onChange }: { 
       <View accessibilityRole="radiogroup" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {options.map(([key, text]) => (
           <Pressable key={key} accessibilityRole="radio" accessibilityLabel={`${label}: ${text}`} accessibilityState={{ checked: key === value }} onPress={() => onChange(key)}
-            style={{ ...(options.length > 3 ? { width: "31%" } : { flex: 1 }), minHeight: 48, paddingHorizontal: options.length > 3 ? 4 : 12, paddingVertical: 10, borderRadius: 10, borderWidth: 1, alignItems: "center", justifyContent: "center", borderColor: key === value ? colors.primary : colors.border, backgroundColor: key === value ? colors.primary : colors.input }}>
+            style={{ ...(options.length > 3 ? { width: "31%" } : { flex: 1 }), minHeight: 48, paddingHorizontal: options.length > 3 ? 4 : 12, paddingVertical: 10, borderRadius: 16, borderWidth: 1, alignItems: "center", justifyContent: "center", borderColor: key === value ? colors.primary : colors.border, backgroundColor: key === value ? colors.primary : colors.input }}>
             <T size="strong" color={key === value ? colors.white : colors.text}>{text}</T>
           </Pressable>
         ))}

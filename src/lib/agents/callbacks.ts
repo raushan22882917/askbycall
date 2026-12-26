@@ -54,7 +54,7 @@ async function own(user: User, id: string) {
   );
   return row;
 }
-const aboutOf = (user: User, row: Row): About => ({ name: user.first_name, reader: user.language, contact: row.contact, played: !!row.scene, report: row.report });
+const aboutOf = (user: User, row: Row): About => ({ name: user.first_name, reader: user.language, voice: user.ai_voice ?? "female", contact: row.contact, played: !!row.scene, report: row.report });
 
 export async function getCallback(user: User, id: string) {
   const row = await own(user, id);
@@ -70,7 +70,7 @@ export async function startCallback(user: User, id: string) {
   const say = opening(aboutOf(user, row));
   const lines: Said[] = [{ speaker: "ai", content: say, language: user.language }];
   await query("update call_backs set started_at = now(), ended_at = null, closed_at = null, turn = 0, quiet = 0, language = $3, lines = $4 where id = $1 and user_id = $2", [id, user.id, user.language, JSON.stringify(lines)]);
-  return { id, turn: 0, say, language: user.language, end: false, audio: await voiced(say, VOICE, user.language) };
+  return { id, turn: 0, say, language: user.language, end: false, audio: await voiced(say, VOICE, user.language, user.ai_voice ?? undefined) };
 }
 
 export async function callbackTurn(user: User, id: string, input: Record<string, unknown>) {
@@ -83,11 +83,11 @@ export async function callbackTurn(user: User, id: string, input: Record<string,
     const said = row.lines;
     if (input.interrupted === true && said.length) said[said.length - 1].cut = true;
     const next = await nextReply(
-      { instructions: instructions(about, todayInIndia()), known: `${knownFacts(about)} ${opening(about)}`, said, heard: await heardIn(input, row.language), state: { language: row.language, quiet: row.quiet }, lateIn: row.age > LONGEST },
+      { instructions: instructions(about, todayInIndia()), known: `${knownFacts(about)} ${opening(about)}`, said, heard: await heardIn(input, row.language), state: { language: row.language, quiet: row.quiet }, voice: about.voice, lateIn: row.age > LONGEST },
       think,
       translate,
     );
-    const audio = await voiced(next.ai.content, VOICE, next.state.language);
+    const audio = await voiced(next.ai.content, VOICE, next.state.language, about.voice);
     const lines = [...said, ...(next.person ? [next.person] : []), next.ai];
     const [saved] = await query("update call_backs set turn = turn + 1, quiet = $4, language = $5, lines = $6, ended_at = case when $7 then now() end where id = $1 and user_id = $2 and turn = $3 and ended_at is null returning id", [id, user.id, row.turn, next.state.quiet, next.state.language, JSON.stringify(lines), !!next.end]);
     if (!saved) return OVER;

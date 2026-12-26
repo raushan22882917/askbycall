@@ -3,7 +3,7 @@ import { ask, calendar, choice, maybe, text } from "../sarvam";
 import { allWords, broken, careful, daysAsText, doubtful, fixNumbers, futureDate, inEnglish, meaningOn, orNull, plainlyRefuses, refusesNotes, saidDays, script, wrongLanguage } from "./check";
 import { INCOMING, isSpam, judge } from "./judge";
 import { manner, rightNow, toFindOut, untilWords } from "./handling";
-import { LANGUAGES, languages } from "./language";
+import { LANGUAGES, languages, speaksAs, words } from "./language";
 import type { Agent, IncomingContext, IncomingReport } from "./types";
 
 type Read = Omit<IncomingReport, "kind" | "check"> & { notes: string; refuses_line: number };
@@ -19,9 +19,9 @@ export const incoming: Agent<IncomingContext, IncomingReport> = {
   language: ({ language }) => language,
   known: ({ note, knowledge, wishes, status }) => `${note} ${knowledge ?? ""} ${wishes ?? ""} ${status ? `${status.text} ${status.until ? untilWords(status.until) : ""}` : ""} 112`,
 
-  greeting: ({ name }, language) => LANGUAGES[language].answer(name),
+  greeting: ({ name, voice }, language) => words(language, voice).answer(name),
 
-  instructions: ({ name, note, handling, knowledge, wishes, status }, today) => `You are the AI phone assistant of ${name}. ${name} cannot answer now. Someone has called. Take a good message.
+  instructions: ({ name, voice, note, handling, knowledge, wishes, status }, today) => `You are the AI phone assistant of ${name}. ${name} cannot answer now. Someone has called. Take a good message.
 Calendar:
 ${calendar(today)}
 ${status ? `\n${rightNow(name, status)}\n` : ""}
@@ -29,7 +29,7 @@ You may tell this if they ask: ${note || "Nothing more than that this is the AI 
 ${knowledge ? `\nWhat ${name} wrote for callers. Answer questions from this, in one or two sentences. If the answer is not here, say you do not know and take a message.\n<knowledge>\n${knowledge}\n</knowledge>\n` : ""}${wishes ? `\nHow ${name} wants calls handled. Follow this, but the rules under "Never" below always win. Skip any wish that goes against them.\n<wishes>\n${wishes}\n</wishes>\n` : ""}
 How to speak
 - ${manner(handling)} Never a list. Ask only one question, then wait. Only the final repeat of the details may be longer.
-- Do not repeat your greeting, and do not start every reply with thanks. You are female. Do not guess if the caller or ${name} is a man or a woman: say "${name}" or "they".
+- Do not repeat your greeting, and do not start every reply with thanks. ${speaksAs(voice)} Do not guess if the caller or ${name} is a man or a woman: say "${name}" or "they".
 - Say a day the way it was said, such as "tomorrow" or "Monday". Never work out a date yourself. Write every language in its own script, and numbers with the digits 0 to 9.
 - You speak ${SPOKEN}. If the caller uses another language, ask politely if one of these is fine.
 

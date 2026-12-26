@@ -1,9 +1,10 @@
 import { router } from "expo-router";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { leadName, recently, STAGES, type Lead } from "@/lib/assistant";
 import { Pill } from "./CallCard";
 import { box } from "./Flow";
 import { Icon, type IconName } from "./Icon";
+import { Press } from "./Motion";
 import { Rule, colors, T } from "./ui";
 
 export const INTEREST = {
@@ -24,7 +25,7 @@ export function LeadCard({ lead }: { lead: Lead }) {
   const name = leadName(lead);
   const more = [lead.budget, lead.timing].filter(Boolean).join(", ");
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${name}. Wants ${lead.wants}. ${isOpen(lead) ? INTEREST[lead.interest].text : lead.stage}`} onPress={() => router.push({ pathname: "/assistant/lead/[id]", params: { id: lead.id } })} style={({ pressed }) => [box.card, look.card, pressed && { opacity: 0.8 }]}>
+    <Press accessibilityRole="button" accessibilityLabel={`${name}. Wants ${lead.wants}. ${isOpen(lead) ? INTEREST[lead.interest].text : lead.stage}`} onPress={() => router.push({ pathname: "/assistant/lead/[id]", params: { id: lead.id } })} style={[box.card, look.card]}>
       <View style={{ flex: 1, gap: 4 }}>
         <View style={{ flexDirection: "row", gap: 8 }}>
           <T size="strong" maxFontSizeMultiplier={1.3} numberOfLines={1} style={{ flex: 1 }}>{name}</T>
@@ -35,7 +36,7 @@ export function LeadCard({ lead }: { lead: Lead }) {
         <View style={{ marginTop: 4 }}><LeadPills lead={lead} /></View>
       </View>
       <Icon name="chevron" size={18} color={colors.text2} />
-    </Pressable>
+    </Press>
   );
 }
 
@@ -49,9 +50,9 @@ export const After = ({ id, lead, only }: { id: string; lead?: string | null; on
 );
 
 export const Go = ({ icon, text, detail, onPress }: { icon: IconName; text: string; detail?: string; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [look.go, pressed && { opacity: 0.6 }]}>
+  <Press accessibilityRole="button" onPress={onPress} style={look.go}>
     <Icon name={icon} size={22} /><View style={{ flex: 1 }}><T>{text}</T>{!!detail && <T size="small" color={colors.text2} numberOfLines={2}>{detail}</T>}</View><Icon name="chevron" size={18} color={colors.text2} />
-  </Pressable>
+  </Press>
 );
 
 const look = StyleSheet.create({

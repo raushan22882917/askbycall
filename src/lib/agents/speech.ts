@@ -1,6 +1,6 @@
 import "server-only";
 import { BACKUP, setting } from "../sarvam";
-import { maybeMisheard, words, writtenIn, type Language } from "./language";
+import { maybeMisheard, words, writtenIn, type AiVoice, type Language } from "./language";
 import { timed } from "./work";
 
 // Sarvam's three separate services: ears, thoughts and voice.
@@ -57,10 +57,10 @@ export async function dictate(sound: Buffer) {
   return String(text || transcript || "").trim();
 }
 
-/** Text to speech. Returns raw 16 kHz sound, which is what the app plays. `always` keeps the voice, also when the language has one of its own. */
-export const speak = (text: string, voice: string, now: Language, always = false) => timed("voice", () => speakOnce(text, voice, now, always));
-async function speakOnce(text: string, voice: string, now: Language, always: boolean) {
-  const { speech, voice: own } = words(writtenIn(text, now));
+/** Text to speech. Returns raw 16 kHz sound, which is what the app plays. `who` is what the person chose for their AI. `always` keeps the voice, also when the language has one of its own. */
+export const speak = (text: string, voice: string, now: Language, who?: AiVoice, always = false) => timed("voice", () => speakOnce(text, voice, now, who, always));
+async function speakOnce(text: string, voice: string, now: Language, who: AiVoice | undefined, always: boolean) {
+  const { speech, voice: own } = words(writtenIn(text, now), who);
   const response = await fetch("https://api.sarvam.ai/text-to-speech", {
     method: "POST",
     headers: { ...key(), "content-type": "application/json" },

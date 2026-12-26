@@ -81,7 +81,7 @@ export async function deleteTask(form: FormData) {
 
 export async function saveSettings(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
-  const refused = await changeSettings(user.id, { name: form.get("name"), language: form.get("language") });
+  const refused = await changeSettings(user.id, { name: form.get("name"), language: form.get("language"), voice: form.get("voice") });
   if (refused.errors) return refused;
   revalidatePath("/dashboard", "layout");
   return { ok: true, message: "Saved." };

@@ -1,10 +1,11 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Alert, PermissionsAndroid, Pressable, View } from "react-native";
+import { Alert, PermissionsAndroid, View } from "react-native";
 import { Pill } from "@/components/CallCard";
 import { box, Flow, Toggle } from "@/components/Flow";
 import { Icon } from "@/components/Icon";
 import { Forward } from "@/components/Intro";
+import { Press } from "@/components/Motion";
 import { Button, colors, Notice, Quiet, T } from "@/components/ui";
 import { getOverview, getReceptionist, recently, type SessionRow } from "@/lib/assistant";
 import { readCalls, takenByAi, type SimCall } from "@/lib/simcalls";
@@ -69,7 +70,7 @@ export default function OnYourSim() {
 function Row({ call, session }: { call: SimCall; session?: SessionRow }) {
   const who = call.number ?? "Hidden number", when = recently(new Date(call.at).toISOString());
   return (
-    <Pressable accessibilityRole={session ? "button" : undefined} accessibilityLabel={`${who}. ${when}. ${session ? "AI took it" : call.sent ? "Sent to your AI" : "Rang on your phone"}`} disabled={!session} onPress={() => session && router.push({ pathname: "/assistant/details/[id]", params: { id: session.id } })} style={({ pressed }) => [box.card, { flexDirection: "row", alignItems: "center", gap: 12 }, pressed && { opacity: 0.8 }]}>
+    <Press accessibilityRole={session ? "button" : undefined} accessibilityLabel={`${who}. ${when}. ${session ? "AI took it" : call.sent ? "Sent to your AI" : "Rang on your phone"}`} disabled={!session} onPress={() => session && router.push({ pathname: "/assistant/details/[id]", params: { id: session.id } })} style={[box.card, { flexDirection: "row", alignItems: "center", gap: 12 }]}>
       <View style={box.badge}><Icon name="in" /></View>
       <View style={{ flex: 1, gap: 4 }}>
         <T size="strong">{who}</T>
@@ -77,6 +78,6 @@ function Row({ call, session }: { call: SimCall; session?: SessionRow }) {
         <View style={{ flexDirection: "row" }}>{session ? <Pill text="AI took it" icon="check" color="#0f7a4c" back="#d3f2e5" /> : call.sent ? <Pill text="Sent to your AI" icon="follow" color="#1a56c4" back="#d5e6fd" /> : <Pill text="Rang on your phone" icon="call" color="#1a56c4" back="#d5e6fd" />}</View>
       </View>
       {session && <Icon name="chevron" size={18} color={colors.text2} />}
-    </Pressable>
+    </Press>
   );
 }

@@ -96,10 +96,19 @@ export async function saveTask(userId: string, input: { request: unknown; since?
   return task ?? { message: `You have ${MAX_TASKS} tasks. Delete one to add another.` };
 }
 
-export async function changeSettings(userId: string, input: { name: unknown; language: unknown }): Promise<Refused> {
+export async function changeSettings(userId: string, input: { name: unknown; language: unknown; voice?: unknown }): Promise<Refused> {
   const name = cleanName(input.name);
   if (!name) return { errors: { name: "Enter a first name, up to 40 letters." } };
-  await query("update users set first_name = $1, language = $2 where id = $3", [name, input.language === "en" ? "en" : "hi", userId]);
+  await query("update users set first_name = $1, language = $2, ai_voice = coalesce($4, ai_voice) where id = $3", [name, input.language === "en" ? "en" : "hi", userId, asVoice(input.voice)]);
+  return {};
+}
+
+const asVoice = (value: unknown) => (value === "female" || value === "male" ? value : null);
+/** The first question after signing up: should the AI speak as a woman or as a man? */
+export async function chooseVoice(userId: string, value: unknown): Promise<Refused> {
+  const voice = asVoice(value);
+  if (!voice) return { message: "Please choose Female or Male." };
+  await query("update users set ai_voice = $1 where id = $2", [voice, userId]);
   return {};
 }
 

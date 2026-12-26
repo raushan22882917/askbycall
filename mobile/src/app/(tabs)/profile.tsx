@@ -1,9 +1,10 @@
 import { router, type Href } from "expo-router";
 import { useState } from "react";
-import { Alert, Image, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { Alert, Image, RefreshControl, StyleSheet, View } from "react-native";
 import { box } from "@/components/Flow";
 import { Icon, type IconName } from "@/components/Icon";
 import { Bell, Round } from "@/components/Top";
+import { Press } from "@/components/Motion";
 import { colors, Notice, Page, Rule, T, Waiting } from "@/components/ui";
 import { explain, logOut } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -35,7 +36,7 @@ export default function Profile() {
     ["chat", "What Callers Hear Now", "/assistant/status", all?.settings.status?.text],
     ...(SimCalls?.isPossible() ? [["in", "Calls on Your SIM", "/assistant/simcalls", SimCalls.isOn() ? "On" : "Off"] as [IconName, string, Href, string]] : []),
     ...(Ring ? [["bell", "Ring Me When Done", "/account/ring", Ring.isOn() ? "On" : "Off"] as [IconName, string, Href, string]] : []),
-    ["translate", "Name & Language", "/account/edit"],
+    ["translate", "Name, Voice & Language", "/account/edit"],
     ["shield", "Privacy & Security", "/account/privacy"],
     ["help", "Help & Support", "/account/help"],
   ];
@@ -49,10 +50,10 @@ export default function Profile() {
         </View>
         {!me ? <Waiting /> : (
           <View style={{ alignItems: "center", gap: 2, paddingTop: 4 }}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Change your name" onPress={edit} style={({ pressed }) => [look.face, pressed && { opacity: 0.85 }]}>
+            <Press accessibilityRole="button" accessibilityLabel="Change your name" onPress={edit} style={look.face}>
               <T maxFontSizeMultiplier={1} color={colors.primary} style={{ fontFamily: "Anek-SemiBold", fontSize: 48, lineHeight: 64 }}>{[...me.first_name][0]?.toUpperCase()}</T>
               <View style={look.pen}><Icon name="edit" size={18} color={colors.white} /></View>
-            </Pressable>
+            </Press>
             <T size="heading" style={{ marginTop: 8, textAlign: "center" }}>{me.first_name}</T>
             <T size="small" color={colors.text2} style={{ textAlign: "center" }}>{me.email}</T>
           </View>
@@ -72,20 +73,20 @@ export default function Profile() {
         {rows.map(([icon, text, to, tag], i) => (
           <View key={text}>
             {i > 0 && <View style={{ marginLeft: 56 }}><Rule color={colors.bg2} /></View>}
-            <Pressable accessibilityRole="button" accessibilityLabel={tag ? `${text}, ${tag}` : text} onPress={() => router.push(to)} style={({ pressed }) => [look.row, pressed && { opacity: 0.6 }]}>
+            <Press accessibilityRole="button" accessibilityLabel={tag ? `${text}, ${tag}` : text} onPress={() => router.push(to)} style={look.row}>
               <View style={look.icon}><Icon name={icon} size={22} /></View>
               <T maxFontSizeMultiplier={1.4} style={{ flex: 1 }}>{text}</T>
               {!!tag && <View style={[look.tag, tag === "Off" && { backgroundColor: colors.bg2 }]}><T size="strong" maxFontSizeMultiplier={1.2} numberOfLines={1} color={tag === "Off" ? colors.text2 : "#0f7a4c"} style={{ fontSize: 13, lineHeight: 18 }}>{tag}</T></View>}
               <Icon name="chevron" size={18} color={colors.text2} />
-            </Pressable>
+            </Press>
           </View>
         ))}
       </View>
 
       <Notice text={trouble} />
-      <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={askOut} style={({ pressed }) => [look.out, (pressed || busy) && { opacity: 0.6 }]}>
+      <Press accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={askOut} style={look.out}>
         <Icon name="logout" size={22} color={colors.errorText} /><T size="strong" color={colors.errorText}>{busy ? "Please wait" : "Log Out"}</T>
-      </Pressable>
+      </Press>
     </Page>
   );
 }

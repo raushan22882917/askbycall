@@ -1,13 +1,13 @@
 import type { Handling, Status } from "./handling";
-import type { Language } from "./language";
+import type { AiVoice, Language } from "./language";
 
 export type Kind = "incoming" | "outgoing";
 /** `english` is only for our checks. `translation` is for the person who reads the call. */
 export type Said = { speaker: "ai" | "person"; content: string; language: Language; cut?: boolean; english?: string; translation?: string | null };
 
 /** `reader` is the language the person reads their reports in. */
-export type IncomingContext = { name: string; note: string; language: Language; reader: Language; handling?: Handling | null; knowledge?: string; wishes?: string; status?: Status | null; from?: string | null; joined?: boolean };
-export type OutgoingContext = { name: string; plan: Plan; reader: Language };
+export type IncomingContext = { name: string; note: string; language: Language; reader: Language; handling?: Handling | null; knowledge?: string; wishes?: string; status?: Status | null; from?: string | null; joined?: boolean; voice?: AiVoice };
+export type OutgoingContext = { name: string; plan: Plan; reader: Language; voice?: AiVoice };
 
 /** What changes something for the person. Asking questions is always allowed. Paying never is. */
 export const ACTIONS = ["book", "change", "cancel"] as const;
