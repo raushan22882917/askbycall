@@ -26,29 +26,29 @@ export default async function Receptionist() {
         </section>
 
         <section aria-labelledby="line">
-          <h2 id="line">Your number</h2>
+          <h2 id="line">Your calls</h2>
           {line.state === "ready" ? (
             <>
-              <p className="state good">Connected</p>
-              <p className="line-number">{line.number}</p>
+              <p className="state good">Ready for calls</p>
+              <p>You need no new number. Your callers still dial your own number.</p>
               <ol className="steps">
-                <li>Call this number from any phone and talk to your AI.</li>
-                <li>In the Android app, open Profile, then My Number, and tap Turn on under “Let AI answer my calls”.</li>
-                <li>Press call in your phone app. Now the calls you decline or miss go to your AI. Your callers still dial your own number.</li>
+                <li>In the Android app, open Profile, then My Calls, and tap Connect.</li>
+                <li>Allow what the app asks for, and choose your SIM.</li>
+                <li>Now the calls you decline or miss go to your AI.</li>
               </ol>
-              <p className="hint">Your phone company may charge for forwarded calls. Before you disconnect here, switch the forwarding off.</p>
-              <form action={disconnectLine}><button className="textbutton danger">Disconnect this number</button></form>
+              <p className="hint">Your phone company may charge for forwarded calls.{line.shared ? " This needs Android 10 or newer." : " Before you stop here, switch the forwarding off in the app."}</p>
+              {!line.shared && <form action={disconnectLine}><button className="textbutton danger">Stop real calls</button></form>}
             </>
           ) : line.state === "asked" ? (
             <>
-              <p className="state">You asked for a number</p>
-              <p>We check each request ourselves, because real calls cost money. You will see the number here. Until then, fill in the rest of this page.</p>
+              <p className="state">We are checking your request</p>
+              <p>We check each request ourselves, because real calls cost money. Until then, fill in the rest of this page.</p>
               <form action={disconnectLine}><button className="textbutton">Cancel the request</button></form>
             </>
           ) : (
             <>
-              <p>You get a number for your AI. Then you forward the calls you miss to it, and keep your own number.</p>
-              <form action={requestLine}><button className="button">Ask for a number</button></form>
+              <p>Your AI takes the calls you miss, and you keep your own number.</p>
+              <form action={requestLine}><button className="button">Ask for real calls</button></form>
             </>
           )}
         </section>

@@ -9,10 +9,10 @@ import { colors, Dot, T } from "./ui";
 /** The number the AI answers, in short. It opens the page where it can be connected and taught. */
 export function NumberCard({ phone: { line, knowledge } }: { phone: Receptionist }) {
   const ready = line.state === "ready";
-  const title = ready ? line.number : line.state === "asked" ? "You asked for a number" : "Connect a number";
-  const text = !ready ? (line.state === "asked" ? "We are checking your request" : "So your AI can answer real calls") : knowledge ? "Connected. Your AI answers this number" : "Connected. Now teach your AI about your work";
+  const title = ready ? "Let AI answer your calls" : line.state === "asked" ? "We are checking your request" : "Ask for real calls";
+  const text = !ready ? "So your AI can answer real calls" : knowledge ? "For the calls you do not take" : "Now teach your AI about your work";
   return (
-    <Press accessibilityRole="button" accessibilityLabel={`Your number. ${title}. ${text}`} onPress={() => router.push("/assistant/number")} style={[box.card, { flexDirection: "row", alignItems: "center", gap: 12 }]}>
+    <Press accessibilityRole="button" accessibilityLabel={`Your calls. ${title}. ${text}`} onPress={() => router.push("/assistant/number")} style={[box.card, { flexDirection: "row", alignItems: "center", gap: 12 }]}>
       <View style={box.badge}><Icon name="call" /></View>
       <View style={{ flex: 1 }}>
         <T size="strong">{title}</T>

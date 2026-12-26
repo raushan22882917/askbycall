@@ -7,6 +7,7 @@ import { mustNotSay, secretIn, withoutSecrets } from "./guard";
 import { activeStatus, cleanHandling, MOST_STATUS, untilAfter, type Handling, type Status } from "./handling";
 import { incoming } from "./incoming";
 import { isLanguage, type AiVoice, type Language } from "./language";
+import { settingsFor } from "./knowledge";
 import { keepLead } from "./leads";
 import { analyse, type Analysis } from "./minutes";
 import { callLanguage, cleanPlan, draftPlan, outgoing } from "./outgoing";
@@ -213,7 +214,7 @@ export async function startSession(user: User, kind: Kind, taskId?: unknown, sce
     const allowed = await query<{ action: string }>("select action from call_permissions where task_id = $1 and user_id = $2 and decision = 'allowed'", [taskId, user.id]);
     context = { name: user.first_name, reader: user.language, voice: user.ai_voice ?? "female", ...(scene && { scene, part }), ...(alone && { ring: true }), plan: { ...task.plan, allowed: ACTIONS.filter((action) => allowed.some((row) => row.action === action)) } };
   } else {
-    context = { name: user.first_name, reader: user.language, voice: user.ai_voice ?? "female", ...(await getSettings(user)) };
+    context = { name: user.first_name, reader: user.language, voice: user.ai_voice ?? "female", ...(await settingsFor(user)) };
   }
   const agent = AGENTS[kind];
   const language = agent.language(context);
@@ -444,10 +445,10 @@ const hasPhone = async (user: User) => (await query("select 1 from ring_keys whe
 const PAPERS_PER_DAY = 10;
 export async function readForReceptionist(user: User, input: unknown): Promise<{ text: string; left_out: boolean } | { problem: string }> {
   const paper = openPaper(input);
-  if (!paper) return { problem: "Please choose a PDF, JPG or PNG of up to 4 MB." };
+  if (!paper) return { problem: "Please choose a PDF, DOCX, TXT, JPG or PNG of up to 4 MB." };
   if (await overLimit(user, "paper", PAPERS_PER_DAY)) return TOMORROW;
   try {
-    const text = cleanPaper(await readPaper(paper));
+    const text = cleanPaper(typeof paper.text === "string" ? paper.text : await readPaper(paper));
     const safe = withoutSecrets(text).trim();
     return safe ? { text: safe.slice(0, MOST_KNOWLEDGE), left_out: safe !== text || safe.length > MOST_KNOWLEDGE } : { problem: "No text was found. Please try a sharper photo." };
   } catch (error) {

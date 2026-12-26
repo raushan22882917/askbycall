@@ -1,5 +1,5 @@
 import { finishPractice, noteConversation, prepareCard, startPractice } from "@/app/practice-actions";
-import { changeSettings, checkLogin, chooseVoice, createAccount, enterWithGoogle, removeAccount, saveTask } from "@/lib/accounts";
+import { changeSettings, checkLogin, chooseVoice, connectPhone, createAccount, enterWithGoogle, enterWithPhone, removeAccount, saveTask } from "@/lib/accounts";
 import { getSettings, saveKnowledge, saveStatus } from "@/lib/agents/sessions";
 import { query } from "@/lib/db";
 import { askForLine, expectJoin, leaveLine, myLine } from "@/lib/lines";
@@ -12,7 +12,7 @@ type Body = Record<string, unknown>;
 const reply = (body: object, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 const person = async (id: string) =>
-  (await query<User>("select id, email, first_name, language, ai_voice, google_id is not null as google from users where id = $1", [id]))[0];
+  (await query<User>("select id, email, phone, first_name, language, ai_voice, google_id is not null as google, setup_at is not null as set_up from users where id = $1", [id]))[0];
 
 async function enter(account: Awaited<ReturnType<typeof checkLogin>>) {
   return "id" in account ? { token: await newToken(account.id), user: await person(account.id) } : account;
@@ -53,6 +53,7 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
 
   if (route === "POST signup") return reply(await enter(await createAccount({ name: body.name, email: body.email, password: body.password })));
   if (route === "POST login") return reply(await enter(await checkLogin({ email: body.email, password: body.password })));
+  if (route === "POST phone") return reply(await enter(await enterWithPhone(body.proof, body.name)));
   if (route === "POST google") return reply(await enter(await enterWithGoogle(body.proof)));
 
   // Only the app's own token counts here, never a browser cookie, so another website cannot use this.
@@ -91,13 +92,18 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
       return reply(await finishPractice(id));
     case "POST settings":
       return reply(await changeSettings(user.id, { name: body.name, language: body.language, voice: body.voice }));
+    case "POST setup-done":
+      await query("update users set setup_at = coalesce(setup_at, now()) where id = $1", [user.id]);
+      return reply({});
     case "POST voice":
       return reply(await chooseVoice(user.id, body.voice));
+    case "POST connect-phone":
+      return reply(await connectPhone(user.id, body.proof));
     case "POST logout":
       await endSession();
       return reply({});
     case "POST delete-account":
-      return reply(await removeAccount(user, body.password, body.google));
+      return reply(await removeAccount(user, body.password, body.google, body.phone));
     default:
       return reply({ message: "Not found" }, 404);
   }

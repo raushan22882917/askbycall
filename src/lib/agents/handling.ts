@@ -59,6 +59,15 @@ export const joining = (name: string) => ({
   wishes: `${name} IS on this call, so never say that they cannot answer, and do not take a message. In your first sentence say that you are ${name}'s AI assistant, that you take notes of this call, and that anyone can say no. Then stay quiet and let them talk. If anyone does not want notes, say that is fine, say goodbye and end the call.`,
 });
 
+/** A call to the shared number, when nobody can be sure whose it is. The AI knows nothing and promises nothing. */
+export const NOBODY = {
+  owner_name: "the person you called",
+  manner: "Friendly and short.",
+  find_out: "Nothing. Ask no questions.",
+  knowledge: "Nothing is written here. You do not know who was called.",
+  wishes: "Say that you are an AI assistant and that you cannot tell who this call is for. Ask the caller to call or message that person directly. Do not take a message, because it would reach nobody. Never say or guess a name. Then say goodbye and end the call.",
+};
+
 /** What the person set for right now. `until` is a moment, or null until they change it. */
 export type Status = { text: string; until: string | null };
 export const MOST_STATUS = 200;

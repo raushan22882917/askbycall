@@ -1,6 +1,8 @@
 import { NativeModule, requireOptionalNativeModule } from "expo";
 
-/** Notes incoming calls on the phone's own SIM. Android only. Calls are declined only while the person is busy and sends them to their AI. Nothing is answered or recorded, and the list stays on the phone. */
+export type Sim = { id: string; name: string };
+
+/** Notes incoming calls on the phone's own SIM. Android only. Calls are declined only while the person is busy and sends them to their AI. Nothing is answered or recorded, and the list stays on the phone. With the shared AI number, our server is told who is ringing. */
 declare class SimCallsModule extends NativeModule {
   isPossible(): boolean;
   isOn(): boolean;
@@ -14,6 +16,19 @@ declare class SimCallsModule extends NativeModule {
   setStraight(on: boolean): void;
   /** Milliseconds since 1970. 0 means free, -1 means busy until it is changed. */
   setBusyUntil(until: number): void;
+  /** For the shared AI number: tells our server who is ringing this phone, so the AI knows whose call it gets. */
+  tell(server: string, key: string): void;
+  isTelling(): boolean;
+  stopTelling(): void;
+  /** What the person said after switching forwarding on or off. */
+  isForwarded(): boolean;
+  setForwarded(on: boolean): void;
+  /** Needs the phone permission. */
+  sims(): Sim[];
+  /** Sends a forwarding code to the phone company. Any other number is refused. */
+  dialCode(code: string, sim: string): boolean;
+  /** Android shows the contacts, and the app gets only the one that is tapped. */
+  pickContact(): Promise<{ name: string; phone: string } | null>;
   /** JSON, newest first: [{ number, at, sent }]. `sent` is true when the phone declined it for the AI. */
   read(): string;
   clear(): void;

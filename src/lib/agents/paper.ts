@@ -1,4 +1,5 @@
 import "server-only";
+import { inflateRawSync } from "node:zlib";
 import { setting } from "../sarvam";
 
 // Reads a price list, menu or leaflet with Sarvam Document AI, so nobody has to type it again.
@@ -9,13 +10,44 @@ const key = () => ({ "api-subscription-key": setting("SARVAM_API_KEY") });
 
 /** The first bytes decide what a file is, not its name. */
 const KINDS = [["pdf", "application/pdf", "25504446"], ["jpg", "image/jpeg", "ffd8ff"], ["png", "image/png", "89504e470d0a1a0a"]] as const;
-export type Paper = { bytes: Buffer; ending: string; type: string };
+export type Paper = { bytes: Buffer; ending: string; type: string; /** Word and text files are read here, without Sarvam. */ text?: string };
+
+const MOST_XML = 8 * 1024 * 1024;
+/** The words of a Word file. It is a zip, and only its main part is opened. Null when it is something else. */
+function readWord(zip: Buffer): string | null {
+  try {
+    // The list of files is at the end of a zip.
+    const end = zip.lastIndexOf(Buffer.from("504b0506", "hex"));
+    for (let at = zip.readUInt32LE(end + 16), left = zip.readUInt16LE(end + 10); left > 0; left--) {
+      const [method, size, name, extra, note, from] = [zip.readUInt16LE(at + 10), zip.readUInt32LE(at + 20), zip.readUInt16LE(at + 28), zip.readUInt16LE(at + 30), zip.readUInt16LE(at + 32), zip.readUInt32LE(at + 42)];
+      if (zip.toString("utf8", at + 46, at + 46 + name) === "word/document.xml") {
+        const start = from + 30 + zip.readUInt16LE(from + 26) + zip.readUInt16LE(from + 28);
+        const part = zip.subarray(start, start + size);
+        const xml = (method === 8 ? inflateRawSync(part, { maxOutputLength: MOST_XML }) : part).toString("utf8");
+        return xml.replace(/<w:tab\/>/g, " ").replace(/<\/w:p>|<w:br[^>]*>/g, "\n");
+      }
+      at += 46 + name + extra + note;
+    }
+  } catch {}
+  return null;
+}
+
+function readText(bytes: Buffer): string | null {
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return /[\u0000-\u0008\u000e-\u001f]|^\s*</.test(text) ? null : text; // Web pages and drawings are not notes.
+  } catch {
+    return null;
+  }
+}
 
 export function openPaper(input: unknown): Paper | null {
   if (typeof input !== "string" || input.length > Math.ceil(MOST_BYTES / 3) * 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(input)) return null;
   const bytes = Buffer.from(input, "base64");
   const kind = KINDS.find(([, , start]) => bytes.toString("hex", 0, start.length / 2) === start);
-  return kind ? { bytes, ending: kind[0], type: kind[1] } : null;
+  if (kind) return { bytes, ending: kind[0], type: kind[1] };
+  const text = bytes.toString("hex", 0, 4) === "504b0304" ? readWord(bytes) : readText(bytes);
+  return text === null ? null : { bytes, ending: "txt", type: "text/plain", text };
 }
 
 type Block = { text?: unknown; type?: unknown };

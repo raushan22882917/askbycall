@@ -3,12 +3,13 @@ import { query } from "./db";
 import { readGoogleProof, type GooglePerson } from "./google";
 import { loginBlocked, loginSucceeded, signupBlocked } from "./limits";
 import { checkPassword, hashPassword } from "./password";
+import { readPhoneProof } from "./phone-login";
 import { cleanEmail, cleanName, cleanRequest, cleanWaitingSince, passwordProblem, todayInIndia } from "./validate";
 
 // The rules for accounts and calls, shared by the website and the Android app.
 
 export type Errors = Partial<Record<"name" | "email" | "password" | "request" | "since", string>>;
-export type Refused = { message?: string; errors?: Errors };
+export type Refused = { message?: string; errors?: Errors; /** The number is right but has no account yet, so we ask for a first name. */ fresh?: boolean };
 
 const MAX_TASKS = 100;
 export const WAIT = "Too many tries. Please wait 15 minutes, then try again.";
@@ -65,12 +66,13 @@ export async function googleAccount({ googleId, email, name }: GooglePerson): Pr
 }
 
 /** Lets a person with a password also log in with Google. They prove both: the password of this account, and the Google account with the same email. */
-export async function connectGoogle(user: { id: string; email: string }, proof: unknown, password: unknown): Promise<Refused> {
+export async function connectGoogle(user: { id: string; email: string | null }, proof: unknown, password: unknown): Promise<Refused> {
   const person = await readGoogleProof(proof);
   return person ? linkGoogle(user, person, password) : { message: "Google did not answer. Please try again." };
 }
 
-export async function linkGoogle(user: { id: string; email: string }, person: GooglePerson, password: unknown): Promise<Refused> {
+export async function linkGoogle(user: { id: string; email: string | null }, person: GooglePerson, password: unknown): Promise<Refused> {
+  if (!user.email) return { message: "This account uses a mobile number." };
   if (person.email !== user.email) return { message: `Choose the Google account ${user.email}. You chose ${person.email}.` };
   if (await loginBlocked(user.email)) return { message: WAIT };
   const [row] = await query<{ password_hash: string | null }>("select password_hash from users where id = $1", [user.id]);
@@ -81,6 +83,39 @@ export async function linkGoogle(user: { id: string; email: string }, person: Go
     [user.id, person.googleId],
   );
   return linked ? {} : { message: "This Google account already belongs to another AskByCall account." };
+}
+
+const NOT_CHECKED = "We could not check this number. Please ask for a new code.";
+
+/** Logs in with a mobile number, and makes the account the first time. A new person also gives a first name. */
+export async function enterWithPhone(proof: unknown, name?: unknown): Promise<{ id: string } | Refused> {
+  const phone = await readPhoneProof(proof);
+  return phone ? phoneAccount(phone, name) : { message: NOT_CHECKED };
+}
+
+export async function phoneAccount(phone: string, name?: unknown): Promise<{ id: string } | Refused> {
+  const find = async () => (await query<{ id: string }>("select id from users where phone = $1", [phone]))[0];
+  const known = await find();
+  if (known) return known;
+  const first = cleanName(name);
+  if (!first) return { fresh: true, ...(name === undefined || name === null ? { message: "This number is new here. Enter your first name to make your account." } : { errors: { name: "Enter a first name, up to 40 letters." } }) };
+  if (await signupBlocked()) return { message: "Too many new accounts from this network. Please try again in an hour." };
+  const [user] = await query<{ id: string }>("insert into users (first_name, phone) values ($1, $2) on conflict do nothing returning id", [first, phone]);
+  return user ?? (await find()) ?? { message: "Something went wrong. Please try again." };
+}
+
+/** Adds a mobile number to an account that was made with an email or Google. */
+export async function connectPhone(userId: string, proof: unknown): Promise<Refused> {
+  const phone = await readPhoneProof(proof);
+  return phone ? linkPhone(userId, phone) : { message: NOT_CHECKED };
+}
+
+export async function linkPhone(userId: string, phone: string): Promise<Refused> {
+  const [linked] = await query(
+    "update users set phone = $2 where id = $1 and (phone is null or phone = $2) and not exists (select 1 from users where phone = $2 and id <> $1) returning id",
+    [userId, phone],
+  );
+  return linked ? {} : { message: "This number cannot be added. It may belong to another AskByCall account." };
 }
 
 export async function saveTask(userId: string, input: { request: unknown; since?: unknown }): Promise<{ id: string } | Refused> {
@@ -113,13 +148,17 @@ export async function chooseVoice(userId: string, value: unknown): Promise<Refus
 }
 
 /** Deletes the account and everything in it. Sessions, calls and results go with it. The person proves it is them again first. */
-export async function removeAccount(user: { id: string; email: string }, password: unknown, google?: unknown): Promise<Refused> {
-  if (await loginBlocked(user.email)) return { message: WAIT };
-  const [row] = await query<{ password_hash: string | null; google_id: string | null }>("select password_hash, google_id from users where id = $1", [user.id]);
-  // Someone who has both may use either.
-  if (row?.google_id && google) {
+export async function removeAccount(user: { id: string; email: string | null }, password: unknown, google?: unknown, phone?: unknown): Promise<Refused> {
+  if (await loginBlocked(user.email ?? user.id)) return { message: WAIT };
+  const [row] = await query<{ password_hash: string | null; google_id: string | null; phone: string | null }>("select password_hash, google_id, phone from users where id = $1", [user.id]);
+  // Someone who has more than one way may use any of them.
+  if (row?.phone && phone) {
+    if ((await readPhoneProof(phone)) !== row.phone) return { message: "Use the mobile number of this account. Nothing was deleted." };
+  } else if (row?.google_id && google) {
     if ((await readGoogleProof(google))?.googleId !== row.google_id)
       return { message: "Choose the same Google account you log in with. Nothing was deleted." };
+  } else if (row?.phone && !row.google_id && !row.password_hash) {
+    return { message: "Ask for a code first, so we know it is you. Nothing was deleted." };
   } else if (!row?.password_hash) {
     return { message: "Choose the same Google account you log in with. Nothing was deleted." };
   } else if (!(await checkPassword(text(password).slice(0, 200), row.password_hash)))

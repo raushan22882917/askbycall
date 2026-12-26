@@ -16,7 +16,7 @@ export async function currentGuest(): Promise<User | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const [guest] = await query<User>(
-    "select u.id, u.email, u.first_name, u.language, u.ai_voice, false as google from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now() and u.guest",
+    "select u.id, u.email, u.phone, u.first_name, u.language, u.ai_voice, false as google from sessions s join users u on u.id = s.user_id where s.token_hash = $1 and s.expires_at > now() and u.guest",
     [hash(token)],
   );
   return guest ?? null;
@@ -24,7 +24,7 @@ export async function currentGuest(): Promise<User | null> {
 
 export async function newGuest(): Promise<User> {
   // The address cannot receive mail and nobody can sign up with it.
-  const [guest] = await query<User>("insert into users (first_name, email, language, guest) values ($1, $2, 'en', true) returning id, email, first_name, language, ai_voice, false as google", [DEMO_NAME, `${randomUUID()}@guest.invalid`]);
+  const [guest] = await query<User>("insert into users (first_name, email, language, guest) values ($1, $2, 'en', true) returning id, email, phone, first_name, language, ai_voice, false as google", [DEMO_NAME, `${randomUUID()}@guest.invalid`]);
   (await cookies()).set(COOKIE, await newToken(guest.id, 1), { httpOnly: true, secure, sameSite: "strict", path: "/", maxAge: DAY * 60 });
   return guest;
 }

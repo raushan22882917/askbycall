@@ -1,10 +1,10 @@
 import { File } from "expo-file-system";
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Linking, View } from "react-native";
+import { Alert, View } from "react-native";
 import { AllowConnected } from "@/components/Allow";
 import { box, Flow, Part } from "@/components/Flow";
-import { ForwardCalls } from "@/components/ForwardCalls";
+import { ConnectCalls } from "@/components/ConnectCalls";
 import { Forward } from "@/components/Intro";
 import { Button, colors, Dot, Field, Notice, Quiet, T, Waiting } from "@/components/ui";
 import SimCalls from "../../../modules/simcalls";
@@ -51,45 +51,48 @@ export default function YourNumber() {
   };
   const type = (part: Partial<typeof text>) => { setNote(""); setText((now) => ({ ...now, ...part })); };
   const askLeave = () =>
-    Alert.alert("Disconnect this number?", "Your AI stops answering it. First tap Turn off under Let AI answer my calls, or your callers will reach an AI that does not know you.", [
+    Alert.alert("Stop real calls?", "First tap Turn off below, or your callers will reach an AI that does not know you.", [
       { text: "Keep it", style: "cancel" },
-      { text: "Disconnect", style: "destructive", onPress: () => { SimCalls?.setStraight(false); void change(leaveNumber); } },
+      { text: "Stop", style: "destructive", onPress: () => { SimCalls?.setStraight(false); void change(leaveNumber); } },
     ]);
   const leave = () => (router.canGoBack() ? router.back() : router.replace("/assistant/incoming"));
 
   const line = phone?.line;
   const changed = !!phone && (text.knowledge !== phone.knowledge || text.wishes !== phone.wishes);
   return (
-    <Flow title="Your number" onBack={leave} foot={phone && <><Notice text={note || problem?.message} /><Forward text={busy ? "Please wait" : "Save"} onPress={save} disabled={busy || !changed} arrow={false} /></>}>
+    <Flow title="Your calls" onBack={leave} foot={phone && <><Notice text={note || problem?.message} /><Forward text={busy ? "Please wait" : "Save"} onPress={save} disabled={busy || !changed} arrow={false} /></>}>
       {!line ? (problem ? <><Notice text={problem.message} /><Button text="Try again" onPress={() => { setProblem(null); load(); }} /></> : <Waiting />) : (
         <>
           {/* This page can still be opened without them, so the number can always be disconnected. */}
-          {line.state === "ready" && !later && <AllowConnected out="Not now" onOut={() => setLater(true)} />}
+          {line.state === "ready" && !line.shared && !later && <AllowConnected out="Not now" onOut={() => setLater(true)} />}
           <View style={[box.card, { gap: 14 }]}>
             {line.state === "ready" ? (
               <>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Dot color={colors.success} /><T size="strong">Connected</T></View>
-                <T size="title" selectable>{line.number}</T>
-                <T color={colors.text2}>This is your AI’s own number. Your callers do not need it. Call it once yourself, to hear that your AI answers.</T>
-                <Button text="Call my AI to test" onPress={() => Linking.openURL(`tel:${line.number.replace(/[^\d+]/g, "")}`).catch(() => setNote("No phone app was found. Dial the number yourself."))} />
-                <Quiet text="Disconnect this number" color={colors.errorText} disabled={busy} onPress={askLeave} />
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Dot color={colors.success} /><T size="strong">Your AI is ready for calls</T></View>
+                <T color={colors.text2}>You need no new number. People call your own number, as always, and the calls you do not take go to your AI.</T>
+                {!line.shared && <Quiet text="Stop real calls" color={colors.errorText} disabled={busy} onPress={askLeave} />}
               </>
             ) : line.state === "asked" ? (
               <>
-                <T size="heading">You asked for a number</T>
-                <T>We check each request ourselves, because real calls cost money. You will see the number here. Until then, teach your AI below.</T>
+                <T size="heading">We are checking your request</T>
+                <T>We check each request ourselves, because real calls cost money. Until then, teach your AI below.</T>
                 <Quiet text="Cancel the request" disabled={busy} onPress={() => change(leaveNumber)} />
               </>
             ) : (
               <>
-                <T size="heading">Connect a number</T>
-                <T>You get a number for your AI. People still call your own number, and your AI takes the calls you do not answer.</T>
-                <Button text="Ask for a number" disabled={busy} onPress={() => change(askForNumber)} />
+                <T size="heading">Ask for real calls</T>
+                <T>People still call your own number, and your AI takes the calls you do not answer.</T>
+                <Button text="Ask" disabled={busy} onPress={() => change(askForNumber)} />
               </>
             )}
           </View>
-          {line.state === "ready" && <ForwardCalls number={line.number} />}
-          <Part icon="note" title="Teach your AI">
+          {line.state === "ready" && <ConnectCalls number={line.number} shared={!!line.shared} />}
+          <View style={[box.card, { gap: 12 }]}>
+            <T size="heading">Knowledge Base</T>
+            <T color={colors.text2}>Talk, type or add a file. You choose who may hear each note.</T>
+            <Button text="Open Knowledge Base" onPress={() => router.push("/assistant/knowledge")} />
+          </View>
+          <Part icon="note" title="Longer text for every caller">
             <Button text={busy ? "Please wait" : "Read a price list or menu"} disabled={busy} onPress={read} color={colors.bg2} on={colors.primary} />
             <T size="small" color={colors.text2}>A photo or PDF, up to 4 MB. Sarvam reads it, and we do not keep the file.</T>
             <Field label="What the AI should know" hint={`It answers callers from this and nothing else. Never write a password, OTP or bank detail. ${text.knowledge.length} of 6000`} placeholder={"Shop: Asha Tailors, near the bus stand\nOpen Monday to Saturday, 10 AM to 8 PM"} multiline value={text.knowledge} onChangeText={(knowledge) => type({ knowledge })} error={problem?.fields.knowledge} style={{ minHeight: 150 }} />

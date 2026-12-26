@@ -14,10 +14,12 @@
     "test": "node --conditions=react-server --import tsx --test test/*.test.ts",
     "try:assistants": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-assistants.mts",
     "try:minutes": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-minutes.mts",
-    "try:rules": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-rules.mts"
+    "try:rules": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-rules.mts",
+    "dub:video": "node --env-file=.env.local scripts/dub-video.mjs"
   },
   "dependencies": {
     "@sarvam/voice-agents-sdk": "0.0.42",
+    "firebase": "^13.5.1",
     "jose": "^6.3.1",
     "next": "^16.5.3",
     "pg": "^8.23.1",

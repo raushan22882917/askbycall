@@ -31,7 +31,7 @@ export default function Incoming() {
 
   if (call.phase !== "idle") return <LiveCall call={call} kind="incoming" who="Your AI Receptionist" about="It answers for you, asks who is calling and why, and writes down the message." />;
   const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
-  const gate = phone?.line.state === "ready" && <AllowConnected out="Go back" onOut={leave} />;
+  const gate = phone?.line.state === "ready" && !phone.line.shared && <AllowConnected out="Go back" onOut={leave} />;
   if (all && (changing || !all.settings.handling))
     return <>{gate}<ReceptionistSetup settings={all.settings} onLeave={changing ? () => setChanging(false) : leave} onDone={(settings) => { setAll({ ...all, settings }); setChanging(false); }} /></>;
   return (

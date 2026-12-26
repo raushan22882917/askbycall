@@ -7,6 +7,7 @@ Tell it the phone call you keep putting off. You check the plan, the AI has the 
 **Live:** https://askbycall.autobot360.com  
 **Watch a call or try it, without an account:** https://askbycall.autobot360.com/demo  
 **Demo video:** https://youtu.be/DJCzu2VfkSM  
+**Demo video in Hindi (narrator dubbed with Sarvam Content Studio):** https://youtu.be/iEveBhF5RGI  
 **Android test app:** https://askbycall.autobot360.com/download/askbycall.apk  
 **Track:** Stop Procrastinating, Sarvam Year-End Hackathon 2026
 
@@ -75,7 +76,7 @@ Both assistants work in the browser on the Try it page, without an account, and 
 
 ## How it uses Sarvam
 
-Ten Sarvam products, each with a real job. The first four are at work in the calls you can watch.
+Eleven Sarvam products, each with a real job. The first four are at work in the calls you can watch.
 
 | Sarvam product | What it does here | Where you see it | Code |
 |---|---|---|---|
@@ -89,6 +90,7 @@ Ten Sarvam products, each with a real job. The first four are at work in the cal
 | **Document AI** | Reads a price list or menu from a photo or PDF | AI Receptionist, with an account | [`paper.ts`](src/lib/agents/paper.ts) |
 | **Managed Agents** | Picks what to do first from your open calls. Each session is deleted right after | Dashboard, with an account | [`planner.ts`](src/lib/planner.ts) |
 | **Voice Agents** | Practises the call with you | Practice call, with an account | [`usePracticeCall.ts`](src/components/usePracticeCall.ts) |
+| **Content Studio** (dubbing API) | Turned the English narrator of our demo video into Hindi. The voices in the calls are not dubbed | The [Hindi demo video](https://youtu.be/iEveBhF5RGI) | [`dub-video.mjs`](scripts/dub-video.mjs) |
 
 **What happens in one call**
 

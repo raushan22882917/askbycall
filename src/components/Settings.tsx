@@ -1,9 +1,11 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
-import { addGoogle, deleteAccount, saveSettings, type FormState } from "@/app/actions";
+import { addGoogle, addPhone, deleteAccount, saveSettings, type FormState } from "@/app/actions";
 import { Field } from "./Field";
 import { GoogleButton } from "./GoogleButton";
+import { PhoneProof } from "./PhoneProof";
+import type { PhoneSetup } from "@/lib/phone-login";
 
 export function ProfileForm({ name, language, voice }: { name: string; language: "hi" | "en"; voice: "female" | "male" }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveSettings, {});
@@ -32,9 +34,11 @@ export function ProfileForm({ name, language, voice }: { name: string; language:
   );
 }
 
-/** How the person can log in, and a way to add Google to a password account. */
-export function Logins({ email, google, password, clientId }: { email: string; google: boolean; password: boolean; clientId: string }) {
+/** How the person can log in, and ways to add a mobile number or Google. */
+export function Logins({ email, google, password, phone, setup, clientId }: { email: string | null; google: boolean; password: boolean; phone: string | null; setup: PhoneSetup | null; clientId: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(addGoogle, {});
+  const [phoneState, connect, connecting] = useActionState<FormState, FormData>(addPhone, {});
+  const ways = [phone && `Your mobile number ${phone}`, google && "Google", password && "Your email and password"].filter(Boolean).join(", or ");
   const [typed, setTyped] = useState("");
   const [missing, setMissing] = useState(false);
   const wrong = missing && !typed ? "Type your password first, then press the Google button." : state.errors?.password;
@@ -50,13 +54,28 @@ export function Logins({ email, google, password, clientId }: { email: string; g
     });
   }
 
+  function withPhone(proof: string) {
+    const form = new FormData();
+    form.set("proof", proof);
+    startTransition(() => connect(form));
+  }
+
   return (
     <section className="logins" aria-labelledby="logins">
       <h2 id="logins">How you log in</h2>
-      <p className="state good">{google && password ? "Google, or your email and password" : google ? "Google" : "Your email and password"}</p>
+      <p className="state good">{ways}</p>
       <p className="hint">This works on the website and in the app.</p>
       <p role="status">{state.ok ? "Google is connected." : ""}</p>
-      {!google && clientId && (
+      <p role="status">{phoneState.ok ? "Your mobile number is added." : ""}</p>
+      {!phone && setup && (
+        <div className="stack">
+          <h3>Add your mobile number</h3>
+          <p>Then you can log in with a code by SMS. Your calls stay in this account.</p>
+          {phoneState.message && !connecting && <p className="notice" role="alert">{phoneState.message}</p>}
+          <PhoneProof setup={setup} onProof={withPhone} busy={connecting} action="Add number" />
+        </div>
+      )}
+      {!google && password && clientId && (
         <div className="stack">
           <h3>Connect Google</h3>
           <p>Type your password, then choose the Google account {email}. Your password keeps working.</p>
@@ -71,12 +90,27 @@ export function Logins({ email, google, password, clientId }: { email: string; g
 }
 
 /** `google` is set for people who only log in with Google. They have no password, so Google confirms it is them. */
-export function DeleteAccount({ google }: { google?: string }) {
+export function DeleteAccount({ google, phone }: { google?: string; phone?: PhoneSetup | null }) {
   const [state, action, pending] = useActionState<FormState, FormData>(deleteAccount, {});
-  function withGoogle(proof: string) {
+  function confirm(name: string, proof: string) {
     const form = new FormData();
-    form.set("proof", proof);
+    form.set(name, proof);
     startTransition(() => action(form));
+  }
+
+  if (phone) {
+    // Not inside the form below: the number and the code have a form of their own.
+    return (
+      <details>
+        <summary>Delete my account</summary>
+        <div className="stack">
+          <p>This deletes your account and every call on your list. It cannot be undone.</p>
+          <p>To confirm, type the mobile number you log in with, then the code. Your account is deleted right after that.</p>
+          {state.message && !pending && <p className="notice" role="alert">{state.message}</p>}
+          <PhoneProof setup={phone} onProof={(proof) => confirm("phone-proof", proof)} busy={pending} action="Delete account and calls" />
+        </div>
+      </details>
+    );
   }
 
   return (
@@ -88,7 +122,7 @@ export function DeleteAccount({ google }: { google?: string }) {
         {google ? (
           <>
             <p>To confirm, choose the Google account you log in with. Your account is deleted right after that.</p>
-            <GoogleButton clientId={google} onProof={withGoogle} />
+            <GoogleButton clientId={google} onProof={(proof) => confirm("proof", proof)} />
             <p role="status">{pending ? "Deleting" : ""}</p>
           </>
         ) : (

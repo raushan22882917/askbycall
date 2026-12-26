@@ -57,7 +57,7 @@ test("Dictate: takes the tidy text, or the plain words", async () => {
 
 test("a file is known by its first bytes, not by its name", () => {
   assert.equal(openPaper(Buffer.from("%PDF-1.7").toString("base64"))?.type, "application/pdf");
-  for (const wrong of [undefined, "", "not base64!", Buffer.from("<svg>").toString("base64"), Buffer.from("MZ program").toString("base64")]) assert.equal(openPaper(wrong), null);
+  for (const wrong of [undefined, "", "not base64!", Buffer.from("<svg>").toString("base64"), Buffer.from("MZ\x90\0\x03\0program", "latin1").toString("base64")]) assert.equal(openPaper(wrong), null);
 });
 
 test("tables become plain lines", () => {

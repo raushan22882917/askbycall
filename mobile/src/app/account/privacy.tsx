@@ -11,7 +11,7 @@ import { useSession } from "@/lib/session";
 
 const FACTS = [
   "Other users cannot see your calls.", "The AI always says that it is an AI. It never pays and never shares an OTP.",
-  "Recordings of practice calls stay on this phone. Talks with the assistants are kept as words, not as sound.", "The list of calls on your SIM stays on this phone.",
+  "Recordings of practice calls stay on this phone. Talks with the assistants are kept as words, not as sound.", "The list of calls on your SIM stays on this phone. If the AI answers your calls, our server is told who is ringing, for a few minutes.",
 ];
 
 export default function PrivacyAndSecurity() {

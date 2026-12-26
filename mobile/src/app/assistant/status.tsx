@@ -9,6 +9,7 @@ import { Button, colors, Field, Notice, T, Waiting } from "@/components/ui";
 import { explain } from "@/lib/api";
 import { getReceptionist, recentEnd, saveStatus, type Receptionist } from "@/lib/assistant";
 import { busyEnd } from "@/lib/simcalls";
+import { letItTell } from "@/lib/watch";
 import SimCalls from "../../../modules/simcalls";
 
 const READY = [["Busy", "I am busy"], ["Not available", "I cannot talk now"], ["In a meeting", "I am in a meeting"], ["Driving", "I am driving"], ["Sleeping", "I am sleeping"]] as const;
@@ -59,12 +60,16 @@ export default function RightNow() {
       SimCalls?.setStraight(false);
       return setStraight(false);
     }
-    Alert.alert("Is call forwarding on?", "Your phone will decline every call while you are busy, and your phone company sends it to your AI. If forwarding is off, callers are only cut off. Tap Check on the My Number page to be sure.", [
+    Alert.alert("Is call forwarding on?", "Your phone will decline every call while you are busy, and your phone company sends it to your AI. If forwarding is off, callers are only cut off. The My Calls page in Profile shows if you connected it.", [
       { text: "Cancel", style: "cancel" }, { text: "Set it up", onPress: () => router.push("/assistant/number") }, { text: "Yes, it is on", onPress: () => void sendAll() },
     ]);
   }
   async function sendAll() {
     if (!SimCalls?.isOn() && !(await SimCalls?.turnOn().catch(() => false))) return setNote("Choose AskByCall as the caller ID app, so it can send your calls to your AI.");
+    if (phone?.line.state === "ready" && phone.line.shared) {
+      const missing = await letItTell().catch((error) => explain(error).message);
+      if (missing) return setNote(missing);
+    }
     // Android hides calls from saved contacts until this is allowed.
     const contacts = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_CONTACTS).catch(() => "denied");
     SimCalls?.setStraight(true);
@@ -78,7 +83,7 @@ export default function RightNow() {
     <Flow title="Right now" onBack={leave} foot={phone && <><Notice text={note} /><Forward text={busy ? "Checking" : "Save"} onPress={save} disabled={busy} arrow={false} /></>}>
       {!phone ? (note ? <><Notice text={note} /><Button text="Try again" onPress={() => { setNote(""); load(); }} /></> : <Waiting />) : (
         <>
-          <T color={colors.text2}>When someone calls your AI’s number, it says this first and then takes a message.</T>
+          <T color={colors.text2}>When your AI answers a call for you, it says this first and then takes a message.</T>
           <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
             {[[FREE, "Nothing special", "It only takes a message"], ...READY, [OWN, "My own words", "Tell callers something else"]].map(([key, title, text]) => {
               const on = choice === key;
@@ -100,8 +105,8 @@ export default function RightNow() {
           )}
           <View style={[box.card, { gap: 12 }]}>
             <T size="heading">Calls to your own number</T>
-            <T>{phone.line.state === "ready" ? `The AI answers ${phone.line.number}. It can also take the calls to your own number that you do not answer.` : "The AI needs a number before it can answer real calls."}</T>
-            <Button text={phone.line.state === "ready" ? "Let AI answer my calls" : "Connect a number"} color={colors.bg2} on={colors.primary} onPress={() => router.push("/assistant/number")} />
+            <T>{phone.line.state === "ready" ? "The AI can take the calls that you do not answer." : "Real calls are not open for your account yet."}</T>
+            <Button text={phone.line.state === "ready" ? "Let AI answer my calls" : "Ask for real calls"} color={colors.bg2} on={colors.primary} onPress={() => router.push("/assistant/number")} />
           </View>
         </>
       )}

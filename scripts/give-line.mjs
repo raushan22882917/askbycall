@@ -4,7 +4,7 @@
 import pg from "pg";
 
 const [email, line] = process.argv.slice(2);
-const names = (process.env.PHONE_LINES ?? "").split(",").map((part) => part.split("=")[0].trim()).filter(Boolean);
+const names = (process.env.PHONE_LINES ?? "").split(",").map((part) => part.split("=")[0].trim()).filter((name) => name && name !== process.env.SHARED_LINE);
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await client.connect();
 try {

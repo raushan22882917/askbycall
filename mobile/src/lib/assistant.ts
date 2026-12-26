@@ -72,7 +72,7 @@ export const addReminder = (id: string, content: string, due_on: string | null) 
 export const setReminder = (id: string, done: boolean) => assistant("POST", `reminders/${id}`, { done });
 
 /** The number the AI answers, and what the person taught it. The same data as on the website. */
-export type MyLine = { state: "none" | "asked" } | { state: "ready"; number: string };
+export type MyLine = { state: "none" | "asked" } | { state: "ready"; number: string; /** Everyone uses this number. */ shared?: true };
 /** What callers hear right now. `until` is a moment, or null until it is changed. */
 export type Status = { text: string; until: string | null };
 export type Receptionist = { line: MyLine; knowledge: string; wishes: string; status?: Status | null };

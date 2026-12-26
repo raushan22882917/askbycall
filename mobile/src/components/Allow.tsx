@@ -13,13 +13,18 @@ import { colors, Notice, Quiet, T } from "./ui";
 type Need = { icon: IconName; name: string; why: string; has: () => Promise<boolean>; ask: () => Promise<boolean>; settings: () => Promise<unknown> };
 
 const NOTICES = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
+const CONTACTS = PermissionsAndroid.PERMISSIONS.READ_CONTACTS;
 const microphone: Need = {
   icon: "mic", name: "Microphone", why: "The AI hears you only during a call that you start in the app.",
   has: async () => (await getRecordingPermissionsAsync()).granted, ask: allowMicrophone, settings: () => Linking.openSettings(),
 };
 const simCalls: Need = {
-  icon: "in", name: "Calls on your SIM", why: "Shows which calls your AI took. Choose AskByCall, then Set as default. It never answers or records them, and the list stays on this phone.",
+  icon: "in", name: "Caller ID & spam app", why: "Lets AskByCall see who is calling your SIM, so your AI knows the call is yours. Choose AskByCall, then Set as default. It does not answer or record calls.",
   has: async () => !!SimCalls?.isOn(), ask: async () => !!(await SimCalls?.turnOn()), settings: () => Linking.sendIntent("android.settings.MANAGE_DEFAULT_APPS_SETTINGS"),
+};
+const contacts: Need = {
+  icon: "person", name: "Contacts", why: "Android hides calls from your saved contacts without this. The app does not read their names.",
+  has: () => PermissionsAndroid.check(CONTACTS), ask: async () => (await PermissionsAndroid.request(CONTACTS)) === "granted", settings: () => Linking.openSettings(),
 };
 const notices: Need = {
   icon: "bell", name: "Notifications", why: "During a call, offers to add your AI to it.",
@@ -29,8 +34,8 @@ const notices: Need = {
 /** What a connected number needs on this phone. Older phones have fewer of these. */
 const connected = () => [...(SimCalls?.isPossible() ? [simCalls] : []), ...(Platform.OS === "android" && Platform.Version >= 33 ? [notices] : [])];
 
-function Allow({ title, text, needs, out, onOut, onBack }: { title: string; text: string; needs: Need[]; out: string; onOut: () => void; onBack: () => void }) {
-  const edge = useSafeAreaInsets();
+/** Which of them the phone allows already, and a way to ask for the rest, one after the other. */
+export function useNeeds(needs: Need[]) {
   const [has, setHas] = useState<boolean[] | null>(null); // Nothing is shown until the phone has answered.
   const [asking, setAsking] = useState(false);
   const [refused, setRefused] = useState<Need | null>(null);
@@ -65,6 +70,24 @@ function Allow({ title, text, needs, out, onOut, onBack }: { title: string; text
     setAsking(false);
   }
 
+  return { has, asking, refused, ask: allow };
+}
+
+export const Needs = ({ needs, has, refused }: { needs: Need[]; has: boolean[] | null; refused: Need | null }) => (
+  <View style={{ gap: 16 }}>
+    {has && needs.map((need, i) => (
+      <View key={need.name} accessible accessibilityLabel={`${need.name}, ${has[i] ? "allowed" : "not allowed yet"}. ${need.why}`} style={{ flexDirection: "row", gap: 12 }}>
+        <View style={[look.icon, has[i] && { backgroundColor: "#d3f2e5" }]}><Icon name={has[i] ? "tick" : need.icon} size={22} color={has[i] ? "#0f7a4c" : colors.primary} /></View>
+        <View style={{ flex: 1 }}><T size="strong">{need.name}</T><T size="small" color={colors.text2}>{has[i] ? "Allowed" : need.why}</T></View>
+      </View>
+    ))}
+    <Notice text={refused && `${refused.name} is not allowed yet. Open your phone’s settings and allow it for AskByCall.`} />
+  </View>
+);
+
+function Allow({ title, text, needs, out, onOut, onBack }: { title: string; text: string; needs: Need[]; out: string; onOut: () => void; onBack: () => void }) {
+  const edge = useSafeAreaInsets();
+  const { has, asking, refused, ask } = useNeeds(needs);
   if (!has || has.every(Boolean)) return null;
   return (
     <Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onBack}>
@@ -72,21 +95,18 @@ function Allow({ title, text, needs, out, onOut, onBack }: { title: string; text
         <View accessibilityViewIsModal style={[look.sheet, { paddingBottom: Math.max(edge.bottom, 12) + 8 }]}>
           <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 16, paddingBottom: 4 }}>
             <View style={{ gap: 4 }}><T size="heading">{title}</T><T color={colors.text2}>{text}</T></View>
-            {needs.map((need, i) => (
-              <View key={need.name} accessible accessibilityLabel={`${need.name}, ${has[i] ? "allowed" : "not allowed yet"}. ${need.why}`} style={{ flexDirection: "row", gap: 12 }}>
-                <View style={[look.icon, has[i] && { backgroundColor: "#d3f2e5" }]}><Icon name={has[i] ? "tick" : need.icon} size={22} color={has[i] ? "#0f7a4c" : colors.primary} /></View>
-                <View style={{ flex: 1 }}><T size="strong">{need.name}</T><T size="small" color={colors.text2}>{has[i] ? "Allowed" : need.why}</T></View>
-              </View>
-            ))}
-            <Notice text={refused && `${refused.name} is not allowed yet. Open your phone’s settings and allow it for AskByCall.`} />
+            <Needs needs={needs} has={has} refused={refused} />
           </ScrollView>
-          <Forward text={asking ? "Please wait" : refused ? "Open settings" : "Allow"} arrow={false} disabled={asking} onPress={() => void allow()} />
+          <Forward text={asking ? "Please wait" : refused ? "Open settings" : "Allow"} arrow={false} disabled={asking} onPress={() => void ask()} />
           <Quiet text={out} disabled={asking} onPress={onOut} />
         </View>
       </View>
     </Modal>
   );
 }
+
+/** What a new person allows in the setup. The microphone is always the first. */
+export const setupNeeds = () => [microphone, ...(SimCalls?.isPossible() ? [simCalls, contacts] : []), ...connected().filter((need) => need === notices)];
 
 const FIRST = [microphone];
 /** Without the microphone no AI call can work, so a logged-in person allows it before using the app. */

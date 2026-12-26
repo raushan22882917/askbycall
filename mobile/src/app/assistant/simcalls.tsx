@@ -13,7 +13,7 @@ import SimCalls from "../../../modules/simcalls";
 
 const CONTACTS = PermissionsAndroid.PERMISSIONS.READ_CONTACTS;
 
-/** Incoming calls on the phone's own SIM, and which of them the AI took. The list never leaves the phone. */
+/** Incoming calls on the phone's own SIM, and which of them the AI took. The list stays on the phone. */
 export default function OnYourSim() {
   const [on, setOn] = useState(() => !!SimCalls?.isOn());
   const [calls, setCalls] = useState<SimCall[]>(() => readCalls(SimCalls?.read() ?? "[]"));
@@ -26,7 +26,7 @@ export default function OnYourSim() {
     setCalls(readCalls(SimCalls?.read() ?? "[]"));
     PermissionsAndroid.check(CONTACTS).then(setContacts).catch(() => {});
     getOverview().then((all) => setSessions(all.sessions)).catch(() => {});
-    getReceptionist().then(({ line }) => SimCalls?.setInvite(line.state === "ready")).catch(() => {});
+    getReceptionist().then(({ line }) => SimCalls?.setInvite(line.state === "ready" && !line.shared)).catch(() => {});
   }, []));
 
   async function turn(wanted: boolean) {
@@ -52,7 +52,7 @@ export default function OnYourSim() {
     <Flow title="Calls on your SIM" onBack={leave} foot={on && <Forward text="Add AI to a call" icon="plus" arrow={false} onPress={() => router.push("/assistant/join")} />}>
       <View style={[box.card, { gap: 8 }]}>
         <Toggle text="Note who calls my SIM" on={on} onChange={(wanted) => void turn(wanted)} />
-        <T size="small" color={colors.text2}>Android asks you to choose AskByCall as the caller ID and spam app. It only notes the number and time. It does not answer or record calls, and the list stays on this phone. It declines calls only while you are busy and chose to send them to your AI.</T>
+        <T size="small" color={colors.text2}>Android asks you to choose AskByCall as the caller ID and spam app. It only notes the number and time. It does not answer or record calls, and the list stays on this phone. If the shared AI number answers your calls, our server is told who is ringing, for a few minutes. It declines calls only while you are busy and chose to send them to your AI.</T>
         <Notice text={note} />
       </View>
       {on && !contacts && (

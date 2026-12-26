@@ -17,7 +17,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         <Link href="/dashboard" className="wordmark"><Logo /></Link>
         <DashNav reminders={open.count} />
         <div className="d-me">
-          <p><b>{user.first_name}</b><span>{user.email}</span></p>
+          <p><b>{user.first_name}</b><span>{user.email ?? user.phone}</span></p>
           <Link href="/dashboard/settings"><Icon name="settings" /><span>Settings</span></Link>
           <form action={logOut}><button><Icon name="logout" /><span>Log out</span></button></form>
         </div>

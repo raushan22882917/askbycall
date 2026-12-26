@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DeleteAccount, Logins, ProfileForm } from "@/components/Settings";
 import { webClientId } from "@/lib/google";
+import { phoneSetup } from "@/lib/phone-login";
 import { query } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 
@@ -12,10 +13,10 @@ export default async function Settings() {
   return (
     <main className="d-page settings">
         <h1>Settings</h1>
-        <p className="hint">Signed in as {user.email}</p>
+        <p className="hint">Signed in as {user.email ?? user.phone}</p>
         <ProfileForm name={user.first_name} language={user.language} voice={user.ai_voice ?? "female"} />
-        <Logins email={user.email} google={user.google} password={password} clientId={webClientId()} />
-      <DeleteAccount google={password ? undefined : webClientId()} />
+        <Logins email={user.email} google={user.google} password={password} phone={user.phone} setup={phoneSetup()} clientId={webClientId()} />
+      <DeleteAccount google={user.google && !password ? webClientId() : undefined} phone={user.google || password ? undefined : phoneSetup()} />
     </main>
   );
 }

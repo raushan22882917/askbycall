@@ -3,6 +3,7 @@ import { after } from "next/server";
 import type { User } from "../session";
 import { isUuid } from "../validate";
 import { callbackTurn, closeCallback, finishCallback, getCallback, newRingKey, startCallback } from "./callbacks";
+import { addContact, addKnowledge, deleteContact, deleteFact, getKnowledge, saveFact } from "./knowledge";
 import { deleteLead, getLead, listLeads, listMinutes, setStage } from "./leads";
 import { addReminder, addTask, approveTask, cancelTask, deleteSession, finishSession, getSession, getTask, hearRequest, overview, runTask, saveSettings, setReminder, startSession, startWatch, takeTurn, watchTask, watchTurn, writeMinutes } from "./sessions";
 
@@ -26,6 +27,12 @@ export async function answer(request: Request, user: User, path: string[]) {
   switch (`${request.method} ${[area, id && (isUuid(id) ? ":id" : id), action, ...more].filter(Boolean).join("/")}`) {
     case "GET overview": return reply(await overview(user));
     case "POST settings": return reply(await saveSettings(user, body));
+    case "GET knowledge": return reply(await getKnowledge(user));
+    case "POST knowledge": return reply(await addKnowledge(user, { text: body.text, source: body.source }));
+    case "POST knowledge/:id": return reply(await saveFact(user, id, body));
+    case "DELETE knowledge/:id": return reply(await deleteFact(user, id));
+    case "POST contacts": return reply(await addContact(user, { name: body.name, phone: body.phone }));
+    case "DELETE contacts/:id": return reply(await deleteContact(user, id));
     case "POST voice-note": return reply(await hearRequest(user, body.audio));
     case "POST tasks": return reply(await addTask(user, body.request, body));
     case "GET tasks/:id": return found(await getTask(user, id));

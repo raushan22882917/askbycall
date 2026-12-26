@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { AllowFirst } from "@/components/Allow";
 import { ChooseVoice } from "@/components/ChooseVoice";
+import { Onboarding } from "@/components/Onboarding";
 import { colors } from "@/components/ui";
 import { SessionProvider, useSession } from "@/lib/session";
 
@@ -35,7 +36,7 @@ function Screens() {
     <>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
-      {state === "in" && !outside && (me?.ai_voice === null ? <ChooseVoice /> : <AllowFirst />)}
+      {state === "in" && !outside && (me?.set_up === false ? <Onboarding /> : me?.ai_voice === null ? <ChooseVoice /> : <AllowFirst />)}
     </>
   );
 }

@@ -36,10 +36,10 @@ export default function Join() {
   return (
     <Flow title="Add AI to a call" onBack={leave} foot={ready && <><Notice text={note} /><Forward text={busy ? "Please wait" : "Call your AI"} icon="call" arrow={false} disabled={busy || !agreed} onPress={open} /></>}>
       {!phone ? (trouble ? <><Notice text={trouble} /><Button text="Try again" onPress={() => void load()} /></> : <Waiting />) : !ready ? (
-        <View style={[box.card, { gap: 14 }]}><T>Your AI needs its own number before it can join a call.</T><Button text="Connect a number" onPress={() => router.push("/assistant/number")} /></View>
+        <View style={[box.card, { gap: 14 }]}><T>Real calls are not open for your account yet.</T><Button text="Ask for real calls" onPress={() => router.push("/assistant/number")} /></View>
       ) : (
         <>
-          <AllowConnected out="Go back" onOut={leave} />
+          {!(phone.line.state === "ready" && phone.line.shared) && <AllowConnected out="Go back" onOut={leave} />}
           <T color={colors.text2}>Your AI joins the call you are in, takes notes, and writes the minutes afterwards.</T>
           <View style={[box.card, { gap: 14 }]}>
             {STEPS.map((step, i) => <View key={step} style={{ flexDirection: "row", gap: 10 }}><T size="strong" color={colors.primary}>{i + 1}</T><T style={{ flex: 1 }}>{step}</T></View>)}

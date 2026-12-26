@@ -2,15 +2,19 @@
 
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useState } from "react";
-import { continueWithGoogle, logIn, signUp, type FormState } from "@/app/actions";
+import { continueWithGoogle, continueWithPhone, logIn, signUp, type FormState } from "@/app/actions";
 import { CARRIED_TASK } from "./carried";
 import { Field } from "./Field";
 import { GoogleButton } from "./GoogleButton";
+import { PhoneProof } from "./PhoneProof";
+import type { PhoneSetup } from "@/lib/phone-login";
 
-export function AuthForm({ mode, google }: { mode: "login" | "signup"; google: string }) {
+export function AuthForm({ mode, google, phone }: { mode: "login" | "signup"; google: string; phone: PhoneSetup | null }) {
   const isSignup = mode === "signup";
   const [state, action, pending] = useActionState<FormState, FormData>(isSignup ? signUp : logIn, {});
   const [googleState, enterGoogle, googlePending] = useActionState<FormState, FormData>(continueWithGoogle, {});
+  const [phoneState, enterPhone, phonePending] = useActionState<FormState, FormData>(continueWithPhone, {});
+  const [phoneProof, setPhoneProof] = useState("");
   const [task, setTask] = useState("");
   const [show, setShow] = useState(false);
 
@@ -27,10 +31,32 @@ export function AuthForm({ mode, google }: { mode: "login" | "signup"; google: s
     startTransition(() => enterGoogle(form));
   }
 
+  function withPhone(proof: string) {
+    setPhoneProof(proof);
+    const form = new FormData();
+    form.set("proof", proof);
+    if (task) form.set("task", task);
+    startTransition(() => enterPhone(form));
+  }
+
   return (
     <main className="wrap auth">
       <div className="auth-form">
         <h1>{isSignup ? "Create your account" : "Log in"}</h1>
+        {phone && (
+          <div className="ways">
+            {phoneState.message && !phonePending && <p className="notice" role="alert">{phoneState.message}</p>}
+            {phoneState.fresh ? (
+              <form action={enterPhone} className="stack" noValidate>
+                <input type="hidden" name="proof" value={phoneProof} />
+                {task && <input type="hidden" name="task" value={task} />}
+                <Field label="First name" name="name" autoComplete="given-name" maxLength={40} required autoFocus hint="The AI will say it is calling for this name" error={phoneState.errors?.name} />
+                <button className="button" disabled={phonePending}>{phonePending ? "One moment" : "Create account"}</button>
+              </form>
+            ) : <PhoneProof setup={phone} onProof={withPhone} busy={phonePending} />}
+            <p className="or">Or use another way</p>
+          </div>
+        )}
         {google && (
           <div className="ways">
             {googleState.message && !googlePending && <p className="notice" role="alert">{googleState.message}</p>}

@@ -57,12 +57,15 @@ create index if not exists practice_calls_started on practice_calls (started_at)
 -- People who log in with Google have Google's id for them and no password.
 alter table users add column if not exists google_id text unique;
 alter table users alter column password_hash drop not null;
+-- People who log in with their mobile number have no email. The number is saved only after they typed the code we sent to it.
+alter table users add column if not exists phone text unique check (phone ~ '^\+91[6-9][0-9]{9}$');
+alter table users alter column email drop not null;
 -- The voice of the AI. Empty until the person chooses.
 alter table users add column if not exists ai_voice text check (ai_voice in ('female', 'male'));
 -- A guest is a visitor of the demo page. Guests cannot log in, and are deleted after one day with everything they did.
 alter table users add column if not exists guest boolean not null default false;
 alter table users drop constraint if exists users_can_login;
-alter table users add constraint users_can_login check (guest or password_hash is not null or google_id is not null);
+alter table users add constraint users_can_login check (guest or password_hash is not null or google_id is not null or phone is not null);
 create index if not exists users_guest on users (created_at) where guest;
 
 -- The two AI assistants: "incoming" answers for the person, "outgoing" calls for them. Both use the tables below.
@@ -164,6 +167,8 @@ create table if not exists phone_lines (
 -- The person is adding the AI to a call they are in. The next call to their number then only takes notes.
 alter table phone_lines add column if not exists join_until timestamptz;
 alter table phone_lines add column if not exists joined_at timestamptz;
+-- The same for people who use the shared number.
+alter table users add column if not exists join_until timestamptz;
 -- Sarvam's id of a real call, so a report that is sent twice is saved once.
 alter table call_sessions add column if not exists interaction_id text unique;
 
@@ -200,10 +205,53 @@ create table if not exists call_backs (
   closed_at timestamptz
 );
 create index if not exists call_backs_user on call_backs (user_id, created_at);
--- One key for each phone. It can only ask whether the AI is waiting to talk. Only its hash is kept.
+-- One key for each phone. It can only ask whether the AI is waiting to talk, and tell who is ringing. Only its hash is kept.
 create table if not exists ring_keys (
   key_hash text primary key,
   user_id uuid not null references users (id) on delete cascade,
   created_at timestamptz not null default now()
 );
 create index if not exists ring_keys_user on ring_keys (user_id, created_at);
+
+-- Who is ringing a person's phone right now. The caller's number is scrambled, and the row is deleted after some minutes.
+create table if not exists ringing_calls (
+  user_id uuid not null references users (id) on delete cascade,
+  caller text not null,
+  at timestamptz not null default now()
+);
+create index if not exists ringing_calls_caller on ringing_calls (caller, at);
+-- Whose call to the shared number it was. Written when the call starts, read when its report comes.
+create table if not exists shared_calls (
+  id uuid primary key default gen_random_uuid(),
+  interaction_id text unique,
+  caller text,
+  user_id uuid not null references users (id) on delete cascade,
+  joined boolean not null,
+  started_at timestamptz not null default now()
+);
+create index if not exists shared_calls_caller on shared_calls (caller, started_at);
+
+-- When the person finished the setup in the app.
+alter table users add column if not exists setup_at timestamptz;
+
+-- What a person taught their AI, one note in each row. Only verified notes are used in a call.
+create table if not exists knowledge_facts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users (id) on delete cascade,
+  category text not null check (category in ('profile', 'schedule', 'calls', 'people', 'answers', 'safety')),
+  content text not null check (char_length(content) between 1 and 500),
+  source text not null check (source in ('voice', 'text', 'document')),
+  permission text not null check (permission in ('public', 'trusted', 'private', 'ask')),
+  verification text not null default 'pending' check (verification in ('pending', 'verified', 'rejected')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists knowledge_facts_user on knowledge_facts (user_id, created_at);
+-- People who may hear the notes marked "trusted contacts". The last ten digits of their number.
+create table if not exists trusted_contacts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users (id) on delete cascade,
+  name text not null,
+  phone text not null,
+  unique (user_id, phone)
+);

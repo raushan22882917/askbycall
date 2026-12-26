@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { planDay, type DayPlan } from "@/lib/planner";
 import { redirect } from "next/navigation";
-import { changeSettings, checkLogin, connectGoogle, createAccount, enterWithGoogle, removeAccount, saveTask, type Errors } from "@/lib/accounts";
+import { changeSettings, checkLogin, connectGoogle, connectPhone, createAccount, enterWithGoogle, enterWithPhone, removeAccount, saveTask, type Errors } from "@/lib/accounts";
 import { query } from "@/lib/db";
 import { deleteSession, saveKnowledge, saveStatus, setReminder } from "@/lib/agents/sessions";
 import { askForLine, leaveLine } from "@/lib/lines";
@@ -14,6 +14,8 @@ export type FormState = {
   message?: string;
   ok?: boolean;
   errors?: Errors;
+  /** The mobile number is checked but new, so the form asks for a first name. */
+  fresh?: boolean;
   values?: { name?: string; email?: string; request?: string; since?: string };
 };
 
@@ -49,6 +51,24 @@ export async function continueWithGoogle(_: FormState, form: FormData): Promise<
   await endSession();
   await startSession(account.id);
   redirect("/dashboard");
+}
+
+/** Logs in with a mobile number and a code, or makes the account the first time. The app uses the same rule. */
+export async function continueWithPhone(_: FormState, form: FormData): Promise<FormState> {
+  const account = await enterWithPhone(form.get("proof"), form.get("name"));
+  if (!("id" in account)) return account;
+  await saveCarriedTask(account.id, form);
+  await endSession();
+  await startSession(account.id);
+  redirect("/dashboard");
+}
+
+/** For someone who joined with an email or Google and wants to use their mobile number. */
+export async function addPhone(_: FormState, form: FormData): Promise<FormState> {
+  const refused = await connectPhone((await requireUser()).id, form.get("proof"));
+  if (refused.errors || refused.message) return refused;
+  revalidatePath("/dashboard/settings");
+  return { ok: true };
 }
 
 /** For someone who joined with a password and wants to use Google too. */
@@ -140,7 +160,7 @@ export async function disconnectLine() {
 
 export async function deleteAccount(_: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
-  const refused = await removeAccount(user, form.get("password"), form.get("proof"));
+  const refused = await removeAccount(user, form.get("password"), form.get("proof"), form.get("phone-proof"));
   if (refused.errors || refused.message) return refused;
   await endSession();
   redirect("/");

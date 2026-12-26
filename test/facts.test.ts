@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { deflateRawSync } from "node:zlib";
+import { suggest, toldTo, trueFacts } from "../src/lib/agents/facts";
+import { cleanPaper, openPaper } from "../src/lib/agents/paper";
+
+const fact = (content: string, permission: "public" | "trusted" | "private" | "ask", verification: "pending" | "verified" | "rejected" = "verified", category: "answers" | "calls" = "answers") => ({ category, content, permission, verification });
+
+test("a stranger hears only approved public notes, a trusted contact a little more, and private notes never reach the AI", () => {
+  const all = [fact("Open 10 to 8", "public"), fact("Free after 6", "trusted"), fact("In hospital", "private"), fact("New job", "ask"), fact("Not checked", "public", "pending"), fact("Wrong", "public", "rejected"), fact("Ask the bill number", "public", "verified", "calls")];
+  assert.deepEqual(toldTo(all, false), { knowledge: "Open 10 to 8", wishes: "Ask the bill number" });
+  assert.deepEqual(toldTo(all, true), { knowledge: "Open 10 to 8\nFree after 6", wishes: "Ask the bill number" });
+});
+
+test("a note with a new number, a code or an unknown category is left out", () => {
+  const { kept, left_out } = trueFacts([{ category: "answers", content: "Blouse is 450 rupees" }, { category: "answers", content: "Blouse is 500 rupees" }, { category: "gossip", content: "x" }, { category: "answers", content: "My OTP is 4521" }], "Blouse ४५० rupees, OTP 4521");
+  assert.deepEqual(kept.map(({ content }) => content), ["Blouse is 450 rupees"]);
+  assert.ok(left_out);
+});
+
+test("one note in two categories is kept once, with the stricter permission", () => {
+  const { kept, left_out } = trueFacts([{ category: "profile", content: "Busy 9 to 5" }, { category: "schedule", content: "busy 9 to 5." }], "busy 9 to 5");
+  assert.deepEqual(kept.map(({ category }) => category), ["schedule"]);
+  assert.ok(!left_out);
+});
+
+test("people, safety and health notes are suggested as private", () => {
+  assert.equal(suggest("people", "My sister is Meena"), "private");
+  assert.equal(suggest("answers", "I am in hospital this week"), "private");
+  assert.equal(suggest("answers", "Shop opens at 10"), "public");
+});
+
+test("a Word file and a text file are read without help, other files are refused", () => {
+  const xml = deflateRawSync(Buffer.from("<w:p><w:t>Open 10 AM &amp; later</w:t></w:p><w:p><w:t>Closed Sunday</w:t></w:p>")), name = Buffer.from("word/document.xml");
+  const head = Buffer.alloc(30); head.writeUInt32LE(0x04034b50); head.writeUInt16LE(8, 8); head.writeUInt16LE(name.length, 26);
+  const list = Buffer.alloc(46); list.writeUInt32LE(0x02014b50); list.writeUInt16LE(8, 10); list.writeUInt32LE(xml.length, 20); list.writeUInt16LE(name.length, 28);
+  const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50); end.writeUInt16LE(1, 10); end.writeUInt32LE(30 + name.length + xml.length, 16);
+  const word = Buffer.concat([head, name, xml, list, name, end]);
+  assert.equal(cleanPaper(openPaper(word.toString("base64"))!.text!), "Open 10 AM & later\nClosed Sunday");
+  assert.equal(openPaper(Buffer.from("नमस्ते, दुकान 10 बजे").toString("base64"))!.text, "नमस्ते, दुकान 10 बजे");
+  assert.equal(openPaper(Buffer.from([1, 2, 0, 200, 255]).toString("base64")), null);
+  assert.equal(openPaper(Buffer.concat([Buffer.from("PK\x03\x04"), Buffer.alloc(40)]).toString("base64")), null);
+});

@@ -36,9 +36,9 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const waiting = all.urgent.length + all.reminders.length;
   const minutes = Math.round(totals.seconds / 60);
   const steps = [
-    { done: line.state !== "none", text: line.state === "asked" ? "You asked for a number. We are checking it." : "Ask for a number for your AI", href: "/dashboard/receptionist" },
+    { done: line.state !== "none", text: line.state === "asked" ? "We are checking your request for real calls" : "Ask for real calls", href: "/dashboard/receptionist" },
     { done: !!knowledge, text: "Teach it about your work", href: "/dashboard/receptionist#teach" },
-    { done: all.hadCall, text: line.state === "ready" ? `Call ${line.number} and leave a message` : "Get your first call", href: "/dashboard/receptionist" },
+    { done: all.hadCall, text: line.state === "ready" ? "Let the AI answer a call that you do not take" : "Get your first call", href: "/dashboard/receptionist" },
   ];
   const ready = steps.every(({ done }) => done);
 
@@ -55,7 +55,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       {status && <p className="d-line"><span className="state good">Callers hear</span> <b dir="auto">{status.text}{status.until ? `, until ${untilWords(status.until)}` : ""}</b> <Link href="/dashboard/receptionist#now">Change</Link></p>}
 
       {ready && line.state === "ready" ? (
-        <p className="d-line"><span className="state good">Your AI answers on</span> <b>{line.number}</b> <Link href="/dashboard/receptionist">Change what it says</Link></p>
+        <p className="d-line"><span className="state good">Your AI is ready for calls</span> <Link href="/dashboard/receptionist">Change what it says</Link></p>
       ) : (
         <section className="d-card d-setup" aria-labelledby="setup">
           <div><h2 id="setup">Set up your AI receptionist</h2><p>{steps.filter(({ done }) => done).length} of 3 done</p></div>

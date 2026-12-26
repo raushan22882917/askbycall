@@ -12,6 +12,9 @@ import android.telecom.Call
 import android.telecom.CallScreeningService
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
 
 private const val MOST = 200
 private const val KEPT = 30L * 86_400_000 // 30 days
@@ -25,8 +28,16 @@ internal class CallList(context: Context) {
 
   /** The person wants calls to skip the phone while they are busy. Only useful when their phone company forwards declined calls to the AI. */
   var straight get() = store.getBoolean("straight", false); set(value) = store.edit().putBoolean("straight", value).apply()
+  /** The person said that their phone company forwards missed calls to the AI. */
+  var forwarded get() = store.getBoolean("forwarded", false); set(value) = store.edit().putBoolean("forwarded", value).apply()
   /** The time their busy message ends. 0 when they are free. */
   var busyUntil get() = store.getLong("busyUntil", 0); set(value) = store.edit().putLong("busyUntil", value).apply()
+  /** Where to tell who is ringing, and the key for it. Set only when the person lets the shared AI number answer their calls. */
+  val server get() = store.getString("server", null)
+  val key get() = store.getString("key", null)
+  fun tell(server: String, key: String) = store.edit().putString("server", server).putString("key", key).apply()
+  fun stopTelling() = store.edit().remove("server").remove("key").apply()
+
   fun sendsToAi(now: Long) = on && straight && now < busyUntil
 
   fun read(): String = store.getString("calls", null) ?: "[]"
@@ -45,6 +56,7 @@ internal class CallList(context: Context) {
 /**
  * Android tells the chosen app about each incoming call before it rings. Calls are let through, except while the person is busy and
  * chose to send them to their AI: then the phone declines them, and the phone company forwards them. Nothing is answered or recorded here.
+ * With the shared AI number, our server is told who is ringing, so the AI knows whose forwarded call it gets.
  */
 class CallWatcher : CallScreeningService() {
   override fun onScreenCall(call: Call.Details) {
@@ -52,11 +64,36 @@ class CallWatcher : CallScreeningService() {
     val list = CallList(this)
     val now = System.currentTimeMillis()
     val send = list.sendsToAi(now)
+    val number = call.handle?.schemeSpecificPart?.takeIf { it.isNotBlank() }
     // A declined call counts as "busy" for the phone company. It stays in the phone's own call list.
-    respondToCall(call, CallResponse.Builder().apply { if (send) setDisallowCall(true).setRejectCall(true) }.build())
+    val answer = { respondToCall(call, CallResponse.Builder().apply { if (send) setDisallowCall(true).setRejectCall(true) }.build()) }
+    if (list.on && number != null && list.key != null) thread(name = "askbycall-tell") {
+      // The phone rings after a moment at most. A call that goes straight to the AI waits longer, because the server must know first. Android gives 5 seconds.
+      val telling = thread(name = "askbycall-send") { if (!tell(list, number)) tell(list, number) }
+      telling.join(if (send) 3_500 else 1_000)
+      answer()
+    } else answer()
     if (!list.on) return
-    list.add(call.handle?.schemeSpecificPart?.takeIf { it.isNotBlank() }, now, send)
+    list.add(number, now, send)
     if (list.invite && !send) runCatching { invite() }
+  }
+
+  /** True when there is no need to try again. */
+  private fun tell(list: CallList, number: String): Boolean {
+    val connection = runCatching { URL("${list.server}/api/ring").openConnection() as HttpURLConnection }.getOrNull() ?: return true
+    return try {
+      connection.requestMethod = "POST"
+      connection.connectTimeout = 3_000
+      connection.readTimeout = 3_000
+      connection.doOutput = true
+      connection.setRequestProperty("Authorization", "Bearer ${list.key}")
+      connection.setRequestProperty("Content-Type", "application/json")
+      connection.outputStream.use { it.write(JSONObject().put("caller", number).toString().toByteArray()) }
+      when (connection.responseCode) {
+        401 -> true.also { list.stopTelling() } // The account is gone, or this key was replaced. The app shows that it is off.
+        else -> connection.responseCode < 500
+      }
+    } catch (_: Exception) { false } finally { connection.disconnect() }
   }
 
   private fun invite() {
