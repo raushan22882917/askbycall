@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { broken, careful, doneLine, fixNumbers, futureDate, madeUpNumber, orNull, plainlyRefuses, refusesNotes, saidDays } from "../src/lib/agents/check";
 import { nextReply, type Heard } from "../src/lib/agents/engine";
 import { followLanguage, LANGUAGES, languages, writtenIn } from "../src/lib/agents/language";
-import { cleanPlan, fillMissed, finishReport, mixedUp, namedLanguage, otherDay } from "../src/lib/agents/outgoing";
+import { cleanPlan, falseYes, fillMissed, finishReport, mixedUp, namedLanguage, otherDay, reallySaid } from "../src/lib/agents/outgoing";
 import { translateLines, withMeaning } from "../src/lib/agents/translate";
 import type { OutgoingContext, Plan, Said } from "../src/lib/agents/types";
 
@@ -210,6 +210,22 @@ test("sees a wrong day in the headline, the details and the answers", () => {
   // All of them agree with each other, but not with what was said.
   assert.equal(wrong("book", "Booked for tomorrow, Saturday, 26 December at 6 PM.", "Saturday, 26 December 2026 at 6 PM", "Saturday, 26 December 2026 at 6 PM"), 3);
   assert.equal(wrong("book", "Booked for Sunday, 27 December at 6 PM.", "Sunday, 27 December 2026 at 6 PM", "6 PM tomorrow"), 0);
+});
+
+test("a repaired phone is not a booking nobody allowed", () => {
+  assert.equal(reallySaid("book", [], "जी हाँ, फ़ोन ठीक हो गया है Yes, the phone is repaired, it is done."), false);
+  assert.equal(reallySaid("book", [], "I have booked it for you."), true);
+  assert.equal(reallySaid("book", ["book"], "Done, see you at 6."), true);
+  assert.equal(reallySaid("cancel", [], "Okay, it is cancelled."), true);
+});
+
+test("something that will be ready on Monday is not ready now", () => {
+  const late = "The new screen was late. The phone will only be ready by 4 PM on Monday.";
+  assert.equal(falseYes("Is the phone repaired?", "Yes, on Monday at 4 PM", late), true);
+  assert.equal(falseYes("Is the phone repaired?", "हाँ, सोमवार को", "फोन सोमवार को तैयार होगा।"), true);
+  assert.equal(falseYes("Is the phone repaired?", "No, it will be ready on Monday at 4 PM", late), false);
+  assert.equal(falseYes("Is the kurta ready?", "Yes, it is ready", "Yes, it is ready. Come any time."), false);
+  assert.equal(falseYes("Is a time available on Monday?", "Yes, at 5:30 PM", "Yes, 5:30 PM will be fine."), false);
 });
 
 test("fills an answer that was found but left empty", () => {

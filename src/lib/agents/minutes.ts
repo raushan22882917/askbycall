@@ -78,6 +78,8 @@ const kind = (value: string | null) => value && value.replace(/\b(him|his)\b/g, 
 export function proveLead(raw: RawLead, lines: Said[], today: string): { lead: Lead | null; dropped: number } {
   const { clean } = checker(lines, today);
   if (raw.relation !== "customer") return { lead: null, dropped: 0 };
+  // Line 0 means that no line shows it. The model then only mixed up who buys, so it is asked again.
+  if (raw.line < 1) return { lead: null, dropped: 1 };
   // The model often counts one line too low and points at the assistant's question, so the answer after it is used.
   const at = [raw.line, raw.line + 1, raw.line + 2].find((line) => wordsOn(lines, line)) ?? 0;
   const budget = clean(raw.budget), doubt = at > 0 && unsure(meaningOn(lines, at)!);
@@ -159,14 +161,14 @@ function readLeadOnce(lines: Said[], about: About, today: string) {
   return careful(async () => {
     const raw = await ask<RawLead>(
       "call_lead",
-      { notes: { type: "string", minLength: 20 }, relation: choice("customer", "seller", "other"), line: { type: "integer" }, name: maybe, phone: maybe, company: maybe, wants: maybe, budget: maybe, timing: maybe, interest: choice(...INTEREST), next: maybe },
+      { notes: { type: "string", minLength: 20, maxLength: 300 }, relation: choice("customer", "seller", "other"), line: { type: "integer" }, name: maybe, phone: maybe, company: maybe, wants: maybe, budget: maybe, timing: maybe, interest: choice(...INTEREST), next: maybe },
       ["relation"],
       `Read a phone call and decide if OTHER may become a customer of ${name}. ${scene(about)}
 
 ${rules(about)}
-- notes: first think. Who would pay whom? If OTHER would pay ${name}, OTHER is a customer. If ${name} would pay OTHER, OTHER is a seller.
+- notes: first think, in one or two short sentences without quotation marks. Who would pay whom? If OTHER would pay ${name}, OTHER is a customer. If ${name} would pay OTHER, OTHER is a seller.
 - relation: "customer" only if OTHER wants to buy, order, book or hire something from ${name}, or asks its price or details for that. "seller" if ${name} buys, books or asks for a price there, or OTHER wants to sell something. "other" if there is nothing to buy: family, friends, a delivery, a school or its event, a bank, a job or anything else.
-- line: the number of the OTHER line that best shows they want to buy. 0 if relation is not "customer".
+${about.kind === "outgoing" ? `  ${name} made this call. If it was made to book, order, repair or ask about something that ${name} needs, OTHER is the "seller", also when OTHER says "I have booked it".\n` : ""}- line: the number of the OTHER line that best shows they want to buy. 0 if relation is not "customer".
 - name, phone, company: as OTHER said them. wants: what they want to buy, in a few words. budget: money they named. timing: when they need it. Null if not said.
 - interest: "hot" if they want to buy now, or named a day or a budget for it. "warm" if they are interested and asking. "cold" if they only looked, or may come back some time.
 - next: the one best next step for ${name}, starting with the thing to do.

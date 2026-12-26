@@ -33,6 +33,7 @@ test("a lead needs the other person's own words", () => {
   assert.equal(leadOf({ line: 9 }), null);
   assert.equal(leadOf({ line: 4 })?.interest, "warm");
   assert.equal(leadOf({ relation: "seller" }), null);
+  assert.equal(leadOf({ line: 0 }), null);
   assert.equal(leadOf({ phone: "9999999999" })?.phone, null);
   assert.equal(leadOf({ budget: "700 rupees" })?.budget, null);
 });
