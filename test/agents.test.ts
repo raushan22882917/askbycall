@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { broken, careful, doneLine, fixNumbers, futureDate, madeUpNumber, orNull, plainlyRefuses, refusesNotes, saidDays } from "../src/lib/agents/check";
 import { nextReply, type Heard } from "../src/lib/agents/engine";
 import { followLanguage, LANGUAGES, languages, writtenIn } from "../src/lib/agents/language";
-import { cleanPlan, falseYes, fillMissed, finishReport, mixedUp, namedLanguage, otherDay, reallySaid } from "../src/lib/agents/outgoing";
+import { cleanPlan, collected, falseYes, fillMissed, finishReport, mixedUp, namedLanguage, otherDay, reallySaid } from "../src/lib/agents/outgoing";
 import { translateLines, withMeaning } from "../src/lib/agents/translate";
 import type { OutgoingContext, Plan, Said } from "../src/lib/agents/types";
 
@@ -219,6 +219,14 @@ test("a repaired phone is not a booking nobody allowed", () => {
   assert.equal(reallySaid("cancel", [], "Okay, it is cancelled."), true);
 });
 
+test("a repaired phone is collected, not brought", () => {
+  const said = (content: string): Said[] => [{ speaker: "person", content, language: "en" }];
+  assert.equal(collected("Bring the phone on Monday at 4 PM.", said("It will be ready on Monday at 4 PM.")), "Collect the phone on Monday at 4 PM.");
+  assert.equal(collected("Bring the old reports", said("It is ready. Please bring the old reports.")), "Bring the old reports");
+  assert.equal(collected("Bring the old reports", said("आपकी रिपोर्ट तैयार है, पुरानी रिपोर्ट लेकर आइए।")), "Bring the old reports");
+  assert.equal(collected(null, said("Yes.")), null);
+});
+
 test("something that will be ready on Monday is not ready now", () => {
   const late = "The new screen was late. The phone will only be ready by 4 PM on Monday.";
   assert.equal(falseYes("Is the phone repaired?", "Yes, on Monday at 4 PM", late), true);
@@ -245,9 +253,20 @@ test("fills an answer that was found but left empty", () => {
   // A right price keeps its words, but the quote under it must have that price.
   const quote = (line: number) => { const { answer_2, line_2 } = fillMissed({ ...empty, answer_2: "The fee is 500 rupees", line_2: line }, call, questions); return [answer_2, line_2]; };
   assert.deepEqual([quote(2), quote(3), quote(4)], [["The fee is 500 rupees", 4], ["The fee is 500 rupees", 3], ["The fee is 500 rupees", 4]]);
+  // The same for a time: "6 PM" is not proved by the line that offers 3 PM.
+  const offers = said("Which time is available?", "5 PM is full, but I can offer 3 PM.", "Is 6 PM possible?", "Yes, 6 PM tomorrow is available.", "Thank you.", "Goodbye.");
+  const time = (line: number) => fillMissed({ ...empty, answer_1: "6 PM tomorrow", line_1: line }, offers, questions).line_1;
+  assert.deepEqual([time(2), time(3), time(4)], [4, 3, 4]);
+  assert.equal(fillMissed({ ...empty, answer_1: "5 PM is full, but 6 PM is available.", line_1: 2 }, offers, questions).line_1, 4);
+  // The model found nothing, but the other person said it.
+  const none = { price: null, availability: null, when: null, answer_1: null, answer_2: null, line_1: 0, line_2: 0, agreed: "book" as const, agreed_line: 4 };
+  const own = fillMissed(none, call, questions);
+  assert.deepEqual([own.answer_1, own.line_1, own.answer_2, own.line_2], ["6 PM", 4, "500 rupees", 4]);
+  assert.equal(fillMissed(none, [...call, ...said("And tomorrow?", "On Sundays it is 700 rupees.")], questions).answer_2, null);
   // Never from a "maybe", from words nobody said, or when two questions ask for a time.
   assert.equal(fillMissed(empty, said("How much is the fee?", "Maybe 500 rupees, I am not sure."), questions).answer_2, null);
-  assert.equal(fillMissed({ ...empty, price: "900 rupees" }, call, questions).answer_2, null);
+  // An invented price is never used, only the one that was said.
+  assert.equal(fillMissed({ ...empty, price: "900 rupees" }, call, questions).answer_2, "500 rupees");
   assert.equal(fillMissed(empty, call, ["Which day is open?", "What time do you close?"]).answer_1, null);
 });
 
