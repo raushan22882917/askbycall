@@ -190,3 +190,12 @@
 .picks label { display: flex; align-items: center; gap: 8px; min-height: 48px; padding-inline: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--input); cursor: pointer; }
 .picks label:has(:checked) { border-color: var(--primary); background: var(--bg-2); }
 .picks input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
+
+/* What to do first */
+.d-plan { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hair); }
+.d-plan ol { display: grid; gap: 16px; margin-bottom: 16px; padding-left: 24px; list-style: decimal; }
+.d-plan li { padding-left: 4px; }
+.d-plan li a { line-height: 1.6; font-weight: 500; overflow-wrap: anywhere; }
+.d-plan li p { color: var(--text-2); font-size: 0.9375rem; }
+.d-plan .hint { margin-top: 8px; }
+.read-paper { display: grid; gap: 8px; justify-items: start; margin-block: 8px; }

@@ -20,9 +20,10 @@ const INCOMING: Record<IncomingReport["urgency"], Look> = {
   soon: ["Message For You", "It matters in the next two days.", "bell", AMBER, "#fdefd8"],
   normal: ["Message For You", "It is not urgent.", "tick", GREEN, "#ddf5ea"],
 };
+const SPAM: Look = ["Sales Or Scam Call", "It looks unwanted, so no reminder was made.", "minus", AMBER, "#fdefd8"];
 
 export function Banner({ report }: { report: IncomingReport | OutgoingReport }) {
-  const [title, text, icon, color, back] = report.kind === "incoming" ? INCOMING[report.urgency] : OUTGOING[report.status];
+  const [title, text, icon, color, back] = report.kind === "incoming" ? (report.spam ? SPAM : INCOMING[report.urgency]) : OUTGOING[report.status];
   return (
     <View accessible style={[look.banner, { backgroundColor: back }]}>
       <View style={[look.mark, { backgroundColor: color }]}><Icon name={icon} size={30} color={colors.white} /></View>
@@ -73,6 +74,7 @@ export function Outcome({ report: r, lines }: { report: IncomingReport | Outgoin
         <>
           <Row color={GREEN} icon="check" name="Booking" value={booking(r)}>
             {r.agreed && <T size="small" color={colors.text2}>{[r.agreed.words, meaning(r.agreed.words)].filter(Boolean).join("\n")}</T>}
+            {r.agreed?.sure !== undefined && <T size="small" color={colors.text2}>Second AI check: {r.agreed.sure}% sure</T>}
           </Row>
           {r.answers.map(({ question, answer, words }, i) => (
             <View key={i}>

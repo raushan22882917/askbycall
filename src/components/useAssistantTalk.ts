@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Kind, Plan, Report } from "@/lib/agents/types";
-import { makeEars } from "../../mobile/src/lib/ears"; // The same ears as in the Android app.
+import { makeEars, THINKING } from "../../mobile/src/lib/ears"; // The same ears as in the Android app.
 import { openSound, SoundProblem, type Sound } from "./microphone";
 
 export type Phase = "idle" | "microphone" | "connecting" | "listening" | "thinking" | "speaking" | "reporting" | "unreported";
@@ -39,16 +39,16 @@ export const makePlan = async (request: string, language: string) => {
 
 const words = (error: unknown) => (error instanceof Refused || error instanceof SoundProblem ? error.message : "Something went wrong. Please try again.");
 
-/** Words for the request box. It stops by itself when the person stops talking. */
+/** Words for the request box. It stops by itself when the person stops talking. Stop keeps what was already said. */
 export async function hearNote(onReady: (stop: () => void) => void) {
-  const ears = makeEars();
+  const ears = makeEars(THINKING);
   let finish: (audio: string | null) => void = () => {};
   const said = new Promise<string | null>((done) => (finish = done));
   const sound = await openSound((piece) => {
     const heard = ears.hear(piece);
     if (heard.type === "said") finish(btoa(heard.sound));
   });
-  onReady(() => finish(null));
+  onReady(() => finish(btoa(ears.finish()) || null));
   const audio = await said;
   sound.close();
   return audio && (await ask<{ text: string }>("POST", "voice-note", { audio })).text;

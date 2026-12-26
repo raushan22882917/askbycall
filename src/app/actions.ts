@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { planDay, type DayPlan } from "@/lib/planner";
 import { redirect } from "next/navigation";
 import { changeSettings, checkLogin, connectGoogle, createAccount, enterWithGoogle, removeAccount, saveTask, type Errors } from "@/lib/accounts";
 import { query } from "@/lib/db";
@@ -121,6 +122,10 @@ export async function markReminder(form: FormData) {
   const id = form.get("id");
   if (isUuid(id)) await setReminder(user, id, form.get("done") === "1");
   revalidatePath("/dashboard", "layout");
+}
+
+export async function makeDayPlan(): Promise<DayPlan> {
+  return planDay(await requireUser());
 }
 
 export async function requestLine() {

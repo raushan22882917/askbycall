@@ -3,15 +3,16 @@ import { oneAtATime, query } from "../db";
 import type { User } from "../session";
 import { cleanRequest, isUuid, todayInIndia } from "../validate";
 import { nextReply, type Heard } from "./engine";
-import { secretIn } from "./guard";
+import { secretIn, withoutSecrets } from "./guard";
 import { activeStatus, cleanHandling, MOST_STATUS, untilAfter, type Handling, type Status } from "./handling";
 import { incoming } from "./incoming";
 import { isLanguage, type Language } from "./language";
 import { keepLead } from "./leads";
 import { analyse, type Analysis } from "./minutes";
 import { cleanPlan, draftPlan, outgoing } from "./outgoing";
+import { cleanPaper, openPaper, readPaper } from "./paper";
 import { againstTheRules } from "./rules";
-import { listen, speak, think } from "./speech";
+import { dictate, listen, speak, think } from "./speech";
 import { translate, withMeaning } from "./translate";
 import { ACTIONS, type Agent, type Kind, type Plan, type Report, type Said } from "./types";
 
@@ -132,7 +133,8 @@ export async function hearRequest(user: User, audio: unknown) {
   if (!sound) return { problem: "Nothing was heard. Please say it again." };
   if (await overLimit(user, "voice-note", PLANS_PER_DAY)) return TOMORROW;
   try {
-    const { text } = await listen(sound);
+    // Dictate writes what the person meant. If it is down, the plain words will do.
+    const text = await dictate(sound).catch((error) => { log("Dictate", error); return listen(sound).then((heard) => heard.text); });
     return text ? { text } : { problem: "Nothing was heard. Please say it again." };
   } catch (error) {
     log("Voice note", error);
@@ -309,7 +311,7 @@ export async function finishSession(user: User, id: string, reason?: unknown) {
         for (const [i, line] of lines.entries()) if (line.translation) await run("update call_transcripts set translation = $3 where session_id = $1 and no = $2", [id, i + 1, line.translation]);
         for (const { content, due_on } of reminders) await run("insert into follow_up_reminders (user_id, session_id, content, due_on) values ($1, $2, $3, $4)", [user.id, id, content.slice(0, 500), due_on]);
         if (!keepWords) await run("delete from call_transcripts where session_id = $1", [id]);
-        else if (found) await saveMinutes(run, user, session, found);
+        else if (found) await saveMinutes(run, user, session, report.kind === "incoming" && report.spam ? { ...found, lead: null } : found);
       });
     } catch (error) {
       log("Report", error);
@@ -317,6 +319,22 @@ export async function finishSession(user: User, id: string, reason?: unknown) {
     }
   }
   return (await getSession(user, id)) ?? GONE;
+}
+
+/** Reading a price list or menu costs money, so it has its own limit. */
+const PAPERS_PER_DAY = 10;
+export async function readForReceptionist(user: User, input: unknown): Promise<{ text: string; left_out: boolean } | { problem: string }> {
+  const paper = openPaper(input);
+  if (!paper) return { problem: "Please choose a PDF, JPG or PNG of up to 4 MB." };
+  if (await overLimit(user, "paper", PAPERS_PER_DAY)) return TOMORROW;
+  try {
+    const text = cleanPaper(await readPaper(paper));
+    const safe = withoutSecrets(text).trim();
+    return safe ? { text: safe.slice(0, MOST_KNOWLEDGE), left_out: safe !== text || safe.length > MOST_KNOWLEDGE } : { problem: "No text was found. Please try a sharper photo." };
+  } catch (error) {
+    log("Document", error);
+    return { problem: "This could not be read. Please try again, or type the text." };
+  }
 }
 
 const readMinutes = (session: Session, lines: Said[], patience?: number) => {

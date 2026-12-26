@@ -24,6 +24,8 @@ export type IncomingReport = {
   kind: "incoming"; summary: string; caller_name: string | null; caller_phone: string | null; organization: string | null; reason: string | null;
   message: string | null; when: string | null; amount: string | null; commitment: string | null; urgency: "normal" | "soon" | "urgent";
   follow_up_date: string | null; actions: string[]; check: string[];
+  /** A second reader was nearly sure that this was an unwanted sales or scam call. */
+  spam?: boolean;
 };
 
 export type OutgoingReport = {
@@ -31,7 +33,7 @@ export type OutgoingReport = {
   answers: { question: string; answer: string | null; words: string | null }[];
   availability: string | null; when: string | null; price: string | null; extra: string | null;
   /** The other person's words that prove a booking, change or cancellation. Null means nothing was changed. */
-  agreed: { action: Action; words: string } | null;
+  agreed: { action: Action; words: string; /** How sure a second reader is, from 0 to 100. */ sure?: number } | null;
   next: string | null; follow_up_date: string | null; needs_you: string | null; check: string[];
 };
 export type Report = IncomingReport | OutgoingReport;

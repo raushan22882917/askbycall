@@ -2,18 +2,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Voice from "@modules/voice";
 import { explain, Problem } from "./api";
 import { sendVoiceNote } from "./assistant";
-import { makeEars } from "./ears";
+import { makeEars, THINKING } from "./ears";
 import { onLeave } from "./microphone";
 import { closeVoice, openVoice } from "./useAssistantCall";
 
 const PATIENCE = 8 / 0.04;
 
-/** Listens to one spoken request and gives back its words. It stops by itself when the person stops. */
+/** Listens to one spoken request and gives back its words. It stops by itself when the person stops. `finish` keeps what was said, `cancel` throws it away. */
 export function useVoiceNote(onWords: (words: string) => void) {
   const [state, setState] = useState<"idle" | "listening" | "writing">("idle");
   const [problem, setProblem] = useState<Problem | null>(null);
   const stop = useRef<(() => void) | null>(null);
+  const ears = useRef<ReturnType<typeof makeEars> | null>(null);
   const cancel = useCallback(() => stop.current?.(), []);
+  const done = useRef<(sound: string) => void>(() => {});
+  const finish = useCallback(() => done.current(ears.current?.finish() ?? ""), []);
 
   useEffect(() => {
     const watcher = onLeave(cancel);
@@ -25,21 +28,20 @@ export function useVoiceNote(onWords: (words: string) => void) {
 
   async function listen() {
     if (stop.current) return;
-    let done = (_: string) => {};
-    const sound = new Promise<string>((finish) => (done = finish));
-    stop.current = () => done("");
+    const sound = new Promise<string>((ready) => (done.current = ready));
+    ears.current = makeEars(THINKING);
+    stop.current = () => done.current("");
     setProblem(null);
     setState("listening");
     let listener: { remove: () => void } | undefined;
     try {
       await openVoice();
-      const ears = makeEars();
       let quiet = 0;
       listener = Voice.addListener("onSound", ({ audio }) => {
-        const heard = ears.hear(atob(audio));
-        if (heard.type === "said") done(heard.sound);
+        const heard = ears.current!.hear(atob(audio));
+        if (heard.type === "said") done.current(heard.sound);
         quiet = heard.type === "quiet" ? quiet + 1 : 0;
-        if (quiet > PATIENCE) done("");
+        if (quiet > PATIENCE) done.current("");
       });
       const said = await sound;
       listener.remove();
@@ -56,5 +58,5 @@ export function useVoiceNote(onWords: (words: string) => void) {
     stop.current = null;
     setState("idle");
   }
-  return { state, problem, listen, cancel };
+  return { state, problem, listen, finish, cancel };
 }

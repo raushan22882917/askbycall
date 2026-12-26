@@ -72,6 +72,7 @@ function Outcome({ talked, you, onAgain, onDeleted }: { talked: Talked; you: str
           <p className="meta">{r.kind === "incoming" ? "Message from a test call" : "Report of a test call"}</p>
         </div>
         <p className="answer">{r.summary}</p>
+        {r.kind === "incoming" && r.spam && <p className="why">This looks like a sales or scam call, so no reminder was made.</p>}
         {r.check.length > 0 && <p className="why">Some details did not match the words of the call. Please check them below.</p>}
         {r.kind === "incoming" ? <Message r={r} /> : <Answers r={r} meaning={meaning} />}
         {talked.reminders.length > 0 && (
@@ -102,6 +103,7 @@ function Answers({ r, meaning }: { r: OutgoingReport; meaning: (words: string) =
         <p className="meta">{r.agreed ? DID[r.agreed.action] : "Nothing was booked or changed"}</p>
         {r.agreed ? <p><span className="proof" dir="auto">{r.agreed.words}</span></p> : <p>{r.status === "no_answer" ? "Nobody spoke." : "The AI only asked questions."}</p>}
         {r.agreed && meaning(r.agreed.words) && <p>{meaning(r.agreed.words)}</p>}
+        {r.agreed?.sure !== undefined && <p className="meta">Second check by Sarvam Prism: {r.agreed.sure}% sure that this is a clear yes</p>}
       </div>
       <ul className="answers">
         {r.answers.map(({ question, answer, words }, i) => (

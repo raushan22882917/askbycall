@@ -111,7 +111,7 @@ function Create({ mode }: { mode: Mode }) {
         <T color={colors.text2}>{about}</T>
         <Field label="What do you want the AI to call for?" placeholder="Ask the doctor’s clinic for a time tomorrow after 5 PM, and the fee" value={words} onChangeText={setWords} maxLength={500} multiline error={problem?.fields.request}
           hint={listening ? "Listening. Stop talking when you are done" : voice.state === "writing" ? "Writing it down" : `${words.length}/500`} editable={!busy && voice.state === "idle"} style={{ minHeight: 104 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={listening ? "Stop listening" : "Speak"} disabled={busy || voice.state === "writing"} onPress={listening ? voice.cancel : voice.listen} style={[look.mic, listening && { backgroundColor: colors.primary }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={listening ? "Stop listening" : "Speak"} disabled={busy || voice.state === "writing"} onPress={listening ? voice.finish : voice.listen} style={[look.mic, listening && { backgroundColor: colors.primary }]}>
             <Icon name="mic" color={listening ? colors.white : colors.primary} />
           </Pressable>
         </Field>

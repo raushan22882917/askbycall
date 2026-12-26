@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { loudness, makeEars } from "../src/lib/ears.ts";
+import { loudness, makeEars, THINKING } from "../src/lib/ears.ts";
 
 const piece = (level: number) => {
   const samples = Int16Array.from({ length: 640 }, (_, i) => Math.round(Math.sin(i / 3) * level * 32767 * Math.SQRT2));
@@ -40,4 +40,16 @@ test("a soft echo does not stop the AI, but a person does", () => {
   const ears = makeEars();
   assert.ok(run(ears, piece(0.03), 40, true).every((event) => event.type === "quiet"));
   assert.equal(run(ears, voice, 7, true).at(-1)!.type, "started");
+});
+
+test("Stop keeps what was said, but not a click, and a request may have longer pauses", () => {
+  const ears = makeEars(THINKING);
+  run(ears, quiet, 20);
+  run(ears, voice, 20);
+  assert.ok(run(ears, quiet, 39).every((event) => event.type === "talking"));
+  run(ears, voice, 10);
+  assert.equal(ears.finish().length, 1280 * (8 + 20 + 39 + 10));
+  assert.equal(ears.finish(), "");
+  run(ears, voice, 3);
+  assert.equal(ears.finish(), "");
 });

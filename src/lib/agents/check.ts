@@ -132,4 +132,6 @@ export function orNull(value: string | null | undefined) {
   return !text || /^(null|none|n\/?a|nil|unknown|-+|not (mentioned|given|said|provided|specified|available|applicable).*|no .{0,20}(mentioned|given|provided).*|नहीं बताया.*|कोई नहीं)[.।]?$/i.test(text) ? null : text;
 }
 
+/** The same, with the English of the lines that have it. */
+export const inEnglish = (lines: Said[]) => script(lines.map((line) => ({ ...line, content: line.english ?? line.content })));
 export const script = (lines: Said[]) => lines.map((line, i) => `${i + 1}. ${line.speaker === "ai" ? "AI" : "OTHER"}: ${line.content.replace(/\s+/g, " ")}`).join("\n");

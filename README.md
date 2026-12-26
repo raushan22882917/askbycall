@@ -14,7 +14,10 @@ Tell it the phone call you keep putting off. You check the plan, the AI has the 
 - **11 languages:** both assistants speak Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu. They follow the other person when they change language.
 - **Translate Call:** the AI talks to the other person in their language. After the call you read every line in your own language too.
 - **Practice call:** the AI makes the call you avoid, and you play the other side. This one is in Hindi or English, and also works on the website.
-- **Report:** a short summary, the answers in the other person's own words, and things to do. Details that do not match the words of the call are marked for you to check.
+- **Report:** a short summary, the answers in the other person's own words, and things to do. Details that do not match the words of the call are marked for you to check. A booking counts only when a second model agrees that the other person clearly said yes.
+- **Sales and scam calls:** the AI Receptionist marks them, and makes no reminder or lead from them.
+- **Teach it with a photo:** the AI Receptionist reads your price list or menu from a photo or PDF. You check the text before it is saved.
+- **What should I do first?** An agent picks three from your open calls and reminders, with a first tiny step for each.
 
 **No real phone rings yet.** You test both assistants by playing the other person.
 
@@ -27,6 +30,11 @@ Both assistants work in the browser on the Try it page, without an account, and 
 | Saaras (`saaras:v4`) | Turns speech into text and finds the language | `src/lib/agents/speech.ts` |
 | Sarvam 105B | Holds the talk (`sarvam-105b-conversations`), writes plans and reports (`sarvam-105b`) | `src/lib/agents`, `src/lib/sarvam.ts` |
 | Bulbul (`bulbul:v4-flash`) | The voice of the assistants | `src/lib/agents/speech.ts` |
+| Dictate | Turns a spoken request into clean text, without the ums and corrections | `src/lib/agents/speech.ts` |
+| Sarvam Prism (`sarvam-prism`) | The second opinion: is this booking really confirmed, is this a scam call, is someone in danger | `src/lib/agents/judge.ts` |
+| Document AI | Reads a price list or menu for the receptionist | `src/lib/agents/paper.ts` |
+| Token Factory (`gemma4`) | The backup when 105B is busy, so a call does not break off | `src/lib/sarvam.ts`, `src/lib/agents/speech.ts` |
+| Managed Agents | Picks what to do first from your open calls. Each session is deleted right after | `src/lib/planner.ts` |
 | Sarvam Translate (`sarvam-translate:v1`) | Shows each line in your language, and gives our safety checks the English of nine languages | `src/lib/agents/translate.ts` |
 | Voice Agents | The practice call | `src/components/usePracticeCall.ts` |
 

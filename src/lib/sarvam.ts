@@ -7,34 +7,38 @@ const APPS = "https://apps.sarvam.ai/api";
 
 export class Busy extends Error {}
 
+/** An open model that Sarvam runs in Token Factory. It steps in when 105B is busy or down, so a person is not left without an answer. */
+export const BACKUP = "gemma4";
+
 /**
  * Asks Sarvam 105B for an answer in a fixed shape. It is sometimes busy, and sometimes sends broken or blank answers,
- * so it is asked up to three times. A blank answer is never used.
+ * so it is asked twice, and then the backup model once. A blank answer is never used.
  */
 export async function ask<T>(name: string, properties: Record<string, unknown>, mustHave: (keyof T)[], system: string, user: string): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
-      const answer = await askOnce<T>(name, properties, system, user, attempt === 1 ? 0.1 : 0.4); // A broken answer comes back the same when nothing changes.
+      const answer = await askOnce<T>(attempt === 3 ? BACKUP : "sarvam-105b", name, properties, system, user, attempt === 1 ? 0.1 : 0.4); // A broken answer comes back the same when nothing changes.
       if (mustHave.some((key) => !String(answer[key] ?? "").trim())) throw new Error("Sarvam chat sent a blank answer");
       return answer;
     } catch (error) {
       if (attempt === 3) throw error;
       // "429" means too many questions this minute, so it needs a longer pause.
       const pause = error instanceof Error && error.message.endsWith("429") ? 4 : 1;
-      await new Promise((done) => setTimeout(done, attempt * pause * 1000));
+      // The backup model has its own limit, so there is no need to wait for it.
+      if (attempt === 1) await new Promise((done) => setTimeout(done, pause * 1000));
     }
   }
 }
 
-async function askOnce<T>(name: string, properties: Record<string, unknown>, system: string, user: string, temperature: number): Promise<T> {
+async function askOnce<T>(model: string, name: string, properties: Record<string, unknown>, system: string, user: string, temperature: number): Promise<T> {
   const response = await fetch("https://api.sarvam.ai/v2/chat/completions", {
     method: "POST",
     signal: AbortSignal.timeout(15_000),
     headers: { "api-subscription-key": setting("SARVAM_API_KEY"), "content-type": "application/json" },
     body: JSON.stringify({
-      model: "sarvam-105b",
+      model,
       temperature,
-      reasoning_effort: "medium",
+      ...(model !== BACKUP && { reasoning_effort: "medium" }),
       max_tokens: 4000,
       messages: [{ role: "system", content: system }, { role: "user", content: user }],
       response_format: {

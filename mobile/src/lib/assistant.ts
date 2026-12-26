@@ -12,11 +12,11 @@ export type Plan = { contact: string; phone: string; purpose: string; questions:
 
 export type IncomingReport = {
   kind: "incoming"; summary: string; caller_name: string | null; caller_phone: string | null; organization: string | null; reason: string | null; message: string | null;
-  when: string | null; amount: string | null; commitment: string | null; urgency: "normal" | "soon" | "urgent"; follow_up_date: string | null; actions: string[]; check: string[];
+  when: string | null; amount: string | null; commitment: string | null; urgency: "normal" | "soon" | "urgent"; follow_up_date: string | null; actions: string[]; check: string[]; spam?: boolean;
 };
 export type OutgoingReport = {
   kind: "outgoing"; status: "done" | "partly" | "not_done" | "no_answer"; summary: string; answers: { question: string; answer: string | null; words: string | null }[];
-  availability: string | null; when: string | null; price: string | null; extra: string | null; agreed: { action: Action; words: string } | null;
+  availability: string | null; when: string | null; price: string | null; extra: string | null; agreed: { action: Action; words: string; sure?: number } | null;
   next: string | null; follow_up_date: string | null; needs_you: string | null; check: string[];
 };
 
@@ -59,6 +59,8 @@ export type MyLine = { state: "none" | "asked" } | { state: "ready"; number: str
 export type Status = { text: string; until: string | null };
 export type Receptionist = { line: MyLine; knowledge: string; wishes: string; status?: Status | null };
 export const getReceptionist = () => request<Receptionist>("GET", "/api/app/receptionist");
+/** Reads a price list or menu. The person checks the text before it is saved. */
+export const readPaper = (file: string) => request<{ text: string; left_out: boolean }>("POST", "/api/paper", { file });
 export const teachReceptionist = (knowledge: string, wishes: string) => request("POST", "/api/app/receptionist", { knowledge, wishes });
 export const saveStatus = async (text: string, minutes: number | null) => (await request<{ status: Status | null }>("POST", "/api/app/status", { text, minutes })).status;
 export const recentEnd = ({ until }: Status) => (until ? `until ${recently(until)}` : "until you change it");

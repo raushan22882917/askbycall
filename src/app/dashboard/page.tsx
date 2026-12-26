@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CallList } from "@/components/CallList";
 import { CallsChart } from "@/components/CallsChart";
+import { DayPlanner } from "@/components/DayPlanner";
 import { KeepFresh } from "@/components/DashNav";
 import { ReminderList } from "@/components/ReminderList";
 import { getSettings } from "@/lib/agents/sessions";
@@ -79,6 +80,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           {all.urgent.length > 0 && <CallList calls={all.urgent} />}
           {all.reminders.length > 0 && <ReminderList rows={all.reminders} />}
           {!waiting && <p className="d-none">Nothing is waiting for you.</p>}
+          {(open.count > 0 || longest) && <DayPlanner />}
         </section>
       </div>
 

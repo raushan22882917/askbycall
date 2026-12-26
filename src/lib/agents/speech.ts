@@ -1,5 +1,5 @@
 import "server-only";
-import { setting } from "../sarvam";
+import { BACKUP, setting } from "../sarvam";
 import { maybeMisheard, words, writtenIn, type Language } from "./language";
 
 // Sarvam's three separate services: ears, thoughts and voice.
@@ -42,6 +42,19 @@ async function hear(sound: Buffer, language: string) {
   return { text: String(transcript ?? "").trim(), heard: language_code as string | null, sure: (language_probability as number | null) ?? 1 };
 }
 
+const TIDY = "Keep the language the person spoke. Leave out filler words and false starts. When the person corrects themselves, keep only the last version. Never add a name, day, time or price that was not said.";
+
+/** A spoken request as the person meant to type it, without the ums and the corrections. The sound is not kept. */
+export async function dictate(sound: Buffer) {
+  const form = new FormData();
+  form.append("file", new Blob([new Uint8Array(wav(sound))], { type: "audio/wav" }), "speech.wav");
+  form.append("style", JSON.stringify({ rules: TIDY }));
+  const response = await fetch("https://api.sarvam.ai/v2/dictate", { method: "POST", headers: key(), body: form, signal: AbortSignal.timeout(15_000) });
+  if (!response.ok) throw new Error(`Sarvam Dictate answered ${response.status}`);
+  const { text, transcript } = await response.json();
+  return String(text || transcript || "").trim();
+}
+
 /** Text to speech. Returns raw 16 kHz sound, which is what the app plays. */
 export async function speak(text: string, voice: string, now: Language) {
   const { speech, voice: own } = words(writtenIn(text, now));
@@ -60,17 +73,20 @@ export type Talk = { role: "assistant" | "user"; content: string }[];
 
 /** The model Sarvam made for live talk. It is fast, but only good for plain sentences, so plans and reports use 105B itself. */
 export async function think(system: string, talk: Talk) {
-  const send = () => fetch("https://api.sarvam.ai/v2/chat/completions", {
+  const send = (model = "sarvam-105b-conversations") => fetch("https://api.sarvam.ai/v2/chat/completions", {
     method: "POST",
     headers: { ...key(), "content-type": "application/json" },
-    body: JSON.stringify({ model: "sarvam-105b-conversations", temperature: 0.2, max_tokens: 200, messages: [{ role: "system", content: system }, ...talk] }),
+    body: JSON.stringify({ model, temperature: 0.2, max_tokens: 200, messages: [{ role: "system", content: system }, ...talk] }),
     signal: AbortSignal.timeout(12_000),
   });
-  let response = await send();
-  for (let wait = 1000; wait <= 2000 && (response.status === 429 || response.status >= 500); wait += 1000) {
-    await new Promise((done) => setTimeout(done, wait));
-    response = await send();
+  // Someone is waiting on the line. One more try, then the backup model from Token Factory answers. A dropped connection counts as busy.
+  const busy = (answer: Response | null) => !answer || answer.status === 429 || answer.status >= 500;
+  let response = await send().catch(() => null);
+  if (busy(response)) {
+    await new Promise((done) => setTimeout(done, 1000));
+    response = await send().catch(() => null);
   }
+  if (!response || busy(response)) response = await send(BACKUP);
   if (!response.ok) throw new Error(`Sarvam chat answered ${response.status}`);
   return String((await response.json()).choices[0].message.content ?? "");
 }

@@ -41,9 +41,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       {"problem" in call ? <p className="notice" role="alert">{call.problem}</p> : !report ? <p className="empty">This talk is still open in the app. The report comes when it ends.</p> : (
         <section className="d-card d-report">
           {report.kind === "incoming" && report.urgency !== "normal" && <b className={`d-tag ${report.urgency}`}>{report.urgency === "urgent" ? "Urgent" : "Needs you soon"}</b>}
+          {report.kind === "incoming" && report.spam && <b className="d-tag">Looks like a sales or scam call</b>}
           {report.kind === "outgoing" && <b className="d-tag">{STATUS[report.status]}</b>}
           <p className="lead" dir="auto">{report.summary}</p>
           {known.length > 0 && <dl className="facts">{known.map(([name, value]) => <div key={name}><dt>{name}</dt><dd dir="auto">{value}</dd></div>)}</dl>}
+          {report.kind === "outgoing" && report.agreed?.sure !== undefined && <p className="hint">A second AI read the words that confirm this. It is {report.agreed.sure}% sure.</p>}
           {report.kind === "outgoing" && report.answers.length > 0 && <dl className="facts">{report.answers.map(({ question, answer }) => <div key={question}><dt dir="auto">{question}</dt><dd dir="auto">{answer ?? "Not answered"}</dd></div>)}</dl>}
           {report.kind === "incoming" && report.actions.length > 0 && <><h2>What to do</h2><ul className="steps">{report.actions.map((action) => <li key={action} dir="auto">{action}</li>)}</ul></>}
           {report.check.length > 0 && <p className="hint">Please check with them: {report.check.join(", ")}</p>}

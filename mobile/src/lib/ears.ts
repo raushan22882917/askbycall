@@ -3,6 +3,7 @@
 const PIECE = 0.04;
 const BEFORE = 8; // Pieces kept from before the first loud one, so the first letter is not cut.
 const PAUSE = 21; // 0.85 seconds of quiet means the person has finished.
+export const THINKING = 40; // For a spoken request: 1.6 seconds, because people stop to think.
 const LONGEST = 28 / PIECE; // Sarvam takes 30 seconds at once.
 
 export function loudness(sound: string) {
@@ -16,7 +17,7 @@ export function loudness(sound: string) {
 
 export type Event = { type: "quiet" } | { type: "started" } | { type: "talking" } | { type: "said"; sound: string };
 
-export function makeEars() {
+export function makeEars(pause = PAUSE) {
   let kept: string[] = [];
   let loud = 0; // loud pieces in a row
   let voiced = 0;
@@ -49,12 +50,17 @@ export function makeEars() {
     }
     if (isLoud) voiced++;
     still = isLoud ? 0 : still + 1;
-    if (still < PAUSE && kept.length < LONGEST) return { type: "talking" };
-    const said = kept.join("");
-    const enough = voiced >= 5; // Under 0.2 seconds is a cough or a click.
-    reset();
-    return enough ? { type: "said", sound: said } : { type: "quiet" };
+    if (still < pause && kept.length < LONGEST) return { type: "talking" };
+    const said = finish();
+    return said ? { type: "said", sound: said } : { type: "quiet" };
   };
 
-  return { hear, reset };
+  /** What was said until now, for when the person presses Stop. Empty when it was only a cough or a click. */
+  const finish = () => {
+    const said = talking && voiced >= 5 ? kept.join("") : ""; // 5 pieces are 0.2 seconds.
+    reset();
+    return said;
+  };
+
+  return { hear, finish, reset };
 }
