@@ -82,7 +82,7 @@ async function talk<C, R extends Report>(agent: Agent<C, R>, context: C, one: Ca
       `Play a person on a phone call. ${one.other} An AI assistant is talking to you. Say only your next line: one or two short spoken sentences, never both sides. Answer only what is asked. When everything is said, agree and say goodbye.`,
       lines.map((line) => ({ role: line.speaker === "ai" ? "user" as const : "assistant" as const, content: line.content })));
     const began = Date.now();
-    const turn = await nextReply({ instructions: agent.instructions(context, today), known: agent.known(context), said: lines, heard: { text }, state }, think, translate);
+    const turn = await nextReply({ instructions: agent.instructions(context, today), known: agent.known(context), said: lines, heard: { text }, state, unfinished: (all) => agent.unfinished?.(context, all) ?? null }, think, translate);
     slow.push(Date.now() - began);
     if (turn.person) lines.push(turn.person);
     lines.push(turn.ai);
@@ -116,7 +116,7 @@ const jobs = [
   ...IN.map((one) => ({ name: one.name, run: () => talk(incoming, { name: "Asha", note: "", language: one.language ?? "hi", reader: "hi", ...one.owner }, one) })),
   ...OUT.map((one) => ({ name: one.name, run: async () => {
     const draft = await draftPlan(one.request, "Asha", today);
-    if ("refused" in draft) throw new Error("The plan was refused");
+    if (!("plan" in draft)) throw new Error("The plan was refused");
     if (show) console.log(one.name, JSON.stringify(draft.plan));
     const said = JSON.stringify(draft.plan);
     if (!has(said, one.plan)) throw new Error(`The plan does not fit the request: ${said}`);

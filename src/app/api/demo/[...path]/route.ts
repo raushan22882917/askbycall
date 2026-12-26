@@ -3,7 +3,7 @@ import { currentGuest, demoFull, newGuest } from "@/lib/guest";
 
 // The same two assistants as in the app, for visitors of the demo page without an account.
 
-const COSTS: Record<string, string> = { "POST tasks": "plan", "POST voice-note": "voice", "POST sessions": "talk", "POST watch": "talk", "POST sessions/turn": "turn", "POST sessions/watch": "turn", "POST sessions/finish": "report" };
+const COSTS: Record<string, string> = { "POST tasks": "plan", "POST voice-note": "voice", "POST sessions": "talk", "POST watch": "talk", "POST tasks/watch": "talk", "POST sessions/turn": "turn", "POST sessions/watch": "turn", "POST sessions/finish": "report" };
 
 async function handle(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   // Another website must not spend a visitor's share.

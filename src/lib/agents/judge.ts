@@ -1,6 +1,7 @@
 import "server-only";
 import { setting } from "../sarvam";
 import type { Action } from "./types";
+import { timed } from "./work";
 
 // A second opinion from Sarvam Prism. It writes no text. It only says how likely "yes" is, from 0 to 1.
 
@@ -30,21 +31,25 @@ export const sureOf = (action: Action) => ({ sure: { type: "noul", instructions:
 /** Null when Prism cannot be asked. The report then stands on its own checks. */
 export async function judge<Q extends Questions>(words: string, questions: Q): Promise<Record<keyof Q, number> | null> {
   try {
-    const response = await fetch("https://api.sarvam.ai/v2/systemone", {
-      method: "POST",
-      headers: { "api-subscription-key": setting("SARVAM_API_KEY"), "content-type": "application/json" },
-      body: JSON.stringify({ model: "sarvam-prism", state: words, questions: Object.fromEntries(Object.entries<Question>(questions).map(([id, { type, instructions, ...more }]) => [id, { type, instructions, ...("criteria" in more && { criteria: more.criteria }) }])) }),
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) throw new Error(`Sarvam Prism answered ${response.status}`);
-    const { answers } = await response.json();
-    const found = Object.entries<Question>(questions).map(([id, question]) => [id, question.type === "choice" ? answers?.[id]?.probabilities?.[question.want] : answers?.[id]?.noul] as const);
-    if (found.some(([, sure]) => typeof sure !== "number" || !(sure >= 0 && sure <= 1))) throw new Error("Sarvam Prism sent an unexpected answer");
-    return Object.fromEntries(found) as Record<keyof Q, number>;
+    return await timed("judge", () => judgeOnce(words, questions));
   } catch (error) {
     console.error("Second opinion failed:", error instanceof Error ? error.message : "unknown error");
     return null;
   }
+}
+
+async function judgeOnce<Q extends Questions>(words: string, questions: Q) {
+  const response = await fetch("https://api.sarvam.ai/v2/systemone", {
+    method: "POST",
+    headers: { "api-subscription-key": setting("SARVAM_API_KEY"), "content-type": "application/json" },
+    body: JSON.stringify({ model: "sarvam-prism", state: words, questions: Object.fromEntries(Object.entries<Question>(questions).map(([id, { type, instructions, ...more }]) => [id, { type, instructions, ...("criteria" in more && { criteria: more.criteria }) }])) }),
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw new Error(`Sarvam Prism answered ${response.status}`);
+  const { answers } = await response.json();
+  const found = Object.entries<Question>(questions).map(([id, question]) => [id, question.type === "choice" ? answers?.[id]?.probabilities?.[question.want] : answers?.[id]?.noul] as const);
+  if (found.some(([, sure]) => typeof sure !== "number" || !(sure >= 0 && sure <= 1))) throw new Error("Sarvam Prism sent an unexpected answer");
+  return Object.fromEntries(found) as Record<keyof Q, number>;
 }
 
 /** Calling a real customer spam is worse than missing a sales call, so it must be nearly sure. */

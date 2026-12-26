@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { SceneName } from "@/lib/agents/scenes";
 import { openSound, type Sound } from "./microphone";
 import { ask, words, type Said, type Talked } from "./useAssistantTalk";
 
-type Part = { turn: number; say: string; end: boolean; audio: string | null };
+export type Part = { turn: number; say: string; end: boolean; audio: string | null };
 type Next = Part & { heard: string; theirs: string | null };
 export type Watching = "idle" | "connecting" | "ai" | "person" | "waiting" | "reporting" | "unreported";
 
@@ -33,7 +32,8 @@ export function useWatch(onDone: (talked: Talked) => void) {
     }
   }
 
-  async function start(scene: SceneName) {
+  /** `open` starts the call on the server. */
+  async function start(open: () => Promise<Part & { id: string }>) {
     if (call.current) return;
     let over = false, gone = false;
     let sound: Sound | undefined;
@@ -55,7 +55,7 @@ export function useWatch(onDone: (talked: Talked) => void) {
     };
     try {
       sound = await openSound().catch(() => undefined);
-      let part: Part = await ask<Part & { id: string }>("POST", "watch", { scene }).then((first) => { last.current = first.id; return first; });
+      let part: Part = await open().then((first) => { last.current = first.id; return first; });
       while (!over) {
         // One more try, because a busy moment should not end the call.
         const { turn } = part;

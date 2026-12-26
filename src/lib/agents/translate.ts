@@ -2,13 +2,15 @@ import "server-only";
 import { setting } from "../sarvam";
 import { checkedAsIs, LANGUAGES, writtenIn, type Language } from "./language";
 import type { Said } from "./types";
+import { timed } from "./work";
 
 // Sarvam Translate. People read a call in their own language, and our checks read it in English.
 
 const MOST = 2000; // letters Sarvam takes at once
 
-export async function translate(text: string, from: Language, to: Language): Promise<string> {
-  if (from === to || !text.trim()) return text;
+export const translate = async (text: string, from: Language, to: Language): Promise<string> => (from === to || !text.trim() ? text : timed("translate", () => translateOnce(text, from, to)));
+
+async function translateOnce(text: string, from: Language, to: Language) {
   const send = () => fetch("https://api.sarvam.ai/translate", {
     method: "POST",
     headers: { "api-subscription-key": setting("SARVAM_API_KEY"), "content-type": "application/json" },

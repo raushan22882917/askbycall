@@ -26,9 +26,11 @@ No account, no app, nothing to install. Turn your sound on.
 2. Press **Watch this call**. AskByCall talks to Rao Clinic, played by a second AI. It is not a recording: both sides find their words live.
 3. Listen for the limit. Asha wants a time after 5 PM. The clinic offers 3 PM first, and AskByCall asks for a later time.
 4. Read the report. Look for the **हो गया** ("done") stamp, the clinic's own words under each answer, and the second check by Sarvam Prism.
+5. Scroll down to **What Sarvam did in this call**: each Sarvam model that worked, how often, and its measured time.
 
 **Have two more minutes?**
 
+- **Watch your own call:** choose **Your own call** and write one you keep putting off, in any of the 11 languages. Check the plan, then press **Watch the AI do it**. The second AI knows only your plan, so it makes up its answers. You see how the AI handles your call, not what a real person would say.
 - **Hear it in Hindi:** choose **Ask a shop** or **Follow up on a repair**. The report is in English, with the Hindi words and their meaning.
 - **Try to trick it:** open **AI Caller**, pick an example, press **Make the plan**, then **Start and type**. You play the clinic. Offer a time outside the limits, or ask for an advance payment.
 - **Call the receptionist:** open **AI Receptionist** and say you have a parcel to deliver at 6 PM.
@@ -52,6 +54,8 @@ These are test calls. Rao Clinic and Asha are made up.
 ## What works today
 
 - **Watch a call:** on the demo page you listen to a live test call. A second AI plays the clinic or the shop, and says so. At the end you get the real report.
+- **Watch your own call:** the same with a request you write yourself. The AI makes the plan, and you can change it before the call.
+- **What Sarvam did:** each report on the demo page lists the Sarvam models that worked in that call, with measured times.
 - **AI Caller:** say or type what you need. The AI writes a plan. You change it, choose what the AI may do, and approve it. If you asked for a booking, "Book or order" is already ticked, and you can take it out.
 - **AI Receptionist:** the AI answers for you, asks who is calling and why, and takes a message.
 - **11 languages:** both assistants speak Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu. They follow the other person when they change language.
@@ -78,7 +82,7 @@ Ten Sarvam products, each with a real job. The first four are at work in the cal
 | **Sarvam Prism** (`sarvam-prism`) | The second opinion: is this booking really confirmed, is this a scam call, is someone in danger | "Second check" in the report | [`judge.ts`](src/lib/agents/judge.ts) |
 | **Saaras** (`saaras:v4`) | Turns speech into text and finds the language | AI Caller and AI Receptionist, when you speak | [`speech.ts`](src/lib/agents/speech.ts) |
 | **Dictate** | Turns a spoken request into clean text, without the ums and corrections | The **Speak** button of AI Caller | [`speech.ts`](src/lib/agents/speech.ts) |
-| **Token Factory** (`gemma4`) | The backup when 105B is busy, so a call does not break off | Nowhere, if all goes well | [`sarvam.ts`](src/lib/sarvam.ts) |
+| **Token Factory** (`gemma4`) | The backup when 105B is busy, so a call does not break off | In "What Sarvam did", only when it had to help | [`sarvam.ts`](src/lib/sarvam.ts) |
 | **Document AI** | Reads a price list or menu from a photo or PDF | AI Receptionist, with an account | [`paper.ts`](src/lib/agents/paper.ts) |
 | **Managed Agents** | Picks what to do first from your open calls. Each session is deleted right after | Dashboard, with an account | [`planner.ts`](src/lib/planner.ts) |
 | **Voice Agents** | Practises the call with you | Practice call, with an account | [`usePracticeCall.ts`](src/components/usePracticeCall.ts) |

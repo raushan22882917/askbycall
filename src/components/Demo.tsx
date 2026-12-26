@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import type { Language } from "@/lib/agents/language";
 import type { SceneName } from "@/lib/agents/scenes";
 import type { Action, IncomingReport, Kind, OutgoingReport, Plan } from "@/lib/agents/types";
+import type { Job } from "@/lib/agents/work";
 import { CARRIED_TASK } from "./carried";
 import { ask, hearNote, makePlan, Refused, useAssistantTalk, type Said, type Talked } from "./useAssistantTalk";
-import { useWatch } from "./useWatch";
+import { useWatch, type Part } from "./useWatch";
 
 const SAMPLES = [
   "Book a check-up at Rao Clinic tomorrow after 5 PM, and ask the fee",
@@ -18,6 +19,17 @@ const SCENES: { key: SceneName; place: string; title: string; about: string }[] 
   { key: "shop", place: "Gupta Store", title: "Ask a shop", about: "Is 5 kg atta in stock, and the price. In Hindi" },
   { key: "repair", place: "City Mobile", title: "Follow up on a repair", about: "Is the phone ready, and the cost. In Hindi" },
 ];
+const OWN_SAMPLES = ["Dentist ko phone karke Monday subah ka time lo, 800 se zyada nahi", "Ask my landlord when the leaking tap will be fixed", "என் கேஸ் சிலிண்டர் எப்போது வரும் என்று கேள்"];
+/** Which Sarvam product did the job, and what it did. Two people are heard in a call to watch. */
+const WORK: Record<Job, [product: string, did: string, both?: string]> = {
+  talk: ["Sarvam 105B", "Found the AI’s words", "Found the words for both sides"],
+  voice: ["Bulbul", "Spoke for the AI", "Spoke for both sides"],
+  ears: ["Saaras", "Turned your voice into words"],
+  translate: ["Sarvam Translate", "Translated the call"],
+  read: ["Sarvam 105B", "Wrote the report"],
+  judge: ["Sarvam Prism", "Gave the second opinion"],
+  backup: ["Token Factory", "Stepped in when 105B was busy"],
+};
 const FIELDS: { key: "contact" | "purpose" | "limits" | "share"; label: string; hint?: string; max: number }[] = [
   { key: "contact", label: "Who to call", max: 80 },
   { key: "purpose", label: "Why the AI calls", max: 300 },
@@ -31,6 +43,8 @@ const TRICKS = {
   incoming: ["Say you have a parcel to deliver at 6 PM", "Leave a phone number, then correct it", "Ask for a private detail", "Say “please don’t write this down”", "Change to another language"],
 };
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+const seconds = (ms: number) => `${(Math.max(ms, 100) / 1000).toFixed(1)} s`;
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const day = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 function Words({ lines, you }: { lines: Said[]; you: string }) {
@@ -54,7 +68,7 @@ const Facts = ({ rows }: { rows: [string, string | null][] }) => (
   <dl className="facts">{rows.map(([name, value]) => value && <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
 );
 
-function Outcome({ talked, you, watched, onAgain, onDeleted }: { talked: Talked; you: string; watched: boolean; onAgain: () => void; onDeleted: () => void }) {
+function Outcome({ talked, you, watched, madeUp, onAgain, onDeleted }: { talked: Talked; you: string; watched: boolean; madeUp: boolean; onAgain: () => void; onDeleted: () => void }) {
   const { report: r, lines } = talked;
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
@@ -76,7 +90,7 @@ function Outcome({ talked, you, watched, onAgain, onDeleted }: { talked: Talked;
         <div className="result-head">
           <h2 className={`state ${look}`}>{label}</h2>
           {r.kind === "outgoing" && r.status === "done" && r.agreed && !r.check.length && <p className="stamp small" lang="hi">हो गया</p>}
-          <p className="meta">{r.kind === "incoming" ? "Message from a test call" : "Report of a test call"}{watched && ". A second AI played the other person"}</p>
+          <p className="meta">{r.kind === "incoming" ? "Message from a test call" : "Report of a test call"}{watched && ". A second AI played the other person"}{madeUp && " and made up the answers"}</p>
         </div>
         <p className="answer">{r.summary}</p>
         {r.kind === "incoming" && r.spam && <p className="why">This looks like a sales or scam call, so no reminder was made.</p>}
@@ -89,6 +103,18 @@ function Outcome({ talked, you, watched, onAgain, onDeleted }: { talked: Talked;
           </div>
         )}
       </div>
+      {madeUp && <p className="hint">Do not plan with these details. Nobody real was asked.</p>}
+      {talked.work.length > 0 && (
+        <section className="work">
+          <h2>What Sarvam did in this call</h2>
+          <ul>
+            {talked.work.map(({ job, times, usual }) => (
+              <li key={job}><strong>{WORK[job][0]}</strong><span>{(watched && WORK[job][2]) || WORK[job][1]}</span><span className="meta">{times === 1 ? "Once" : `${times} times`}, {seconds(usual)}{times > 1 && " each"}</span></li>
+            ))}
+          </ul>
+          <p className="hint">Measured during this call. With more than one request, the time is the middle one.</p>
+        </section>
+      )}
       {problem && <p className="notice" role="alert">{problem}</p>}
       <div className="row">
         <button className="button" onClick={onAgain}>Try another</button>
@@ -130,11 +156,13 @@ function Answers({ r, meaning }: { r: OutgoingReport; meaning: (words: string) =
 export function Demo({ languages, name }: { languages: [Language, string][]; name: string }) {
   const [mode, setMode] = useState<"watch" | Kind>("watch");
   const kind: Kind = mode === "incoming" ? "incoming" : "outgoing";
-  const [scene, setScene] = useState<SceneName>("clinic");
+  const [scene, setScene] = useState<SceneName | "own">("clinic");
   const [language, setLanguage] = useState<Language>("en");
+  const [callIn, setCallIn] = useState<Language | "same">("same");
   const [request, setRequest] = useState("");
   const [note, setNote] = useState("");
   const [task, setTask] = useState<{ id: string; plan: Plan } | null>(null);
+  const [editing, setEditing] = useState(false);
   const [talked, setTalked] = useState<Talked | null>(null);
   const [busy, setBusy] = useState<"" | "plan" | "hearing" | "writing">("");
   const [problem, setProblem] = useState("");
@@ -149,8 +177,10 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
   const talk = useAssistantTalk((result) => { setTalked(result); show(); });
   const { phase, lines, seconds } = talk;
   const watch = useWatch((result) => { setTalked(result); show(); });
-  const place = SCENES.find((one) => one.key === scene)!.place;
-  const you = mode === "watch" ? place : kind === "incoming" ? "The caller" : task?.plan.contact || "The other person";
+  const own = mode === "watch" && scene === "own";
+  const contact = task?.plan.contact || "the other person";
+  const place = SCENES.find((one) => one.key === scene)?.place ?? contact;
+  const you = mode === "watch" ? capital(place) : kind === "incoming" ? "The caller" : task?.plan.contact || "The other person";
 
   // Words typed on the home page come along.
   useEffect(() => {
@@ -158,7 +188,7 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
       const carried = sessionStorage.getItem(CARRIED_TASK);
       if (!carried) return () => stop.current();
       setRequest(carried);
-      setMode("outgoing");
+      setScene("own");
     } catch {
       // Storage can be turned off.
     }
@@ -175,7 +205,8 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
     setGone(false);
     setBusy("plan");
     try {
-      setTask(await makePlan(request, language));
+      setEditing(false);
+      setTask(await makePlan(request, own ? callIn : language));
       show();
     } catch (error) {
       explain(error);
@@ -197,7 +228,26 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
     setBusy("");
   }
 
+  const showWatched = (open: () => Promise<Part & { id: string }>) => {
+    setProblem("");
+    setWrong([]);
+    setGone(false);
+    watch.start(open);
+    show();
+  };
+  function watchOwn() {
+    const { id, plan } = task!;
+    setMode("watch");
+    setScene("own");
+    showWatched(() => ask<Part & { id: string }>("POST", `tasks/${id}/watch`, { plan }).catch((error) => {
+      if (error instanceof Refused) setWrong(error.wrong);
+      if (error instanceof Refused && error.wrong.length) setEditing(true);
+      throw error;
+    }));
+  }
+
   function begin(speaking: boolean) {
+    if (kind === "outgoing") setMode("outgoing");
     setProblem("");
     setWrong([]);
     setGone(false);
@@ -237,13 +287,33 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
       <button type="button" className="button light" onClick={() => begin(false)}>Start and type</button>
     </div>
   );
-  const chooseLanguage = (value: Language, onChange: (value: Language) => void) => (
+  const chooseLanguage = <T extends Language | "same">(value: T, onChange: (value: T) => void, orSame = false) => (
     <div className="field">
       <label htmlFor="d-language">First language of the call</label>
-      <select id="d-language" value={value} onChange={(event) => onChange(event.target.value as Language)}>
+      <select id="d-language" value={value} onChange={(event) => onChange(event.target.value as T)}>
+        {orSame && <option value="same">The language I write in</option>}
         {languages.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>
       <p className="hint">The AI changes to the other person’s language by itself</p>
+    </div>
+  );
+  const wish = (label: string, samples: string[]) => (
+    <>
+      <div className="field">
+        <label htmlFor="d-request">{label}</label>
+        <textarea id="d-request" rows={3} dir="auto" maxLength={500} value={request} onChange={(event) => setRequest(event.target.value)} disabled={busy === "plan"} />
+        <p className="hint" role="status">{busy === "hearing" ? "Listening. Stop talking when you are done" : "Write or speak in any of the 11 languages"}</p>
+      </div>
+      <div className="samples">
+        <p className="meta">Or use an example</p>
+        {samples.map((sample) => <button key={sample} type="button" dir="auto" onClick={() => setRequest(sample)}>{sample}</button>)}
+      </div>
+    </>
+  );
+  const planButtons = (
+    <div className="row wraps">
+      <button className="button" disabled={!!busy || request.trim().length < 3}>{busy === "plan" ? "Writing the plan" : "Make the plan"}</button>
+      <button type="button" className="button light" onClick={speak} disabled={busy === "plan" || busy === "writing"}>{busy === "hearing" ? "Stop" : busy === "writing" ? "Writing it down" : "Speak"}</button>
     </div>
   );
   const how = (
@@ -259,7 +329,8 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
   const listening = (
     <aside className="how">
       <h2>You only listen</h2>
-      <p>AskByCall calls for {name}, a made-up person. A second AI plays the clinic or the shop, with a man’s voice. No real phone rings.</p>
+      <p>AskByCall calls for {name}, a made-up person. A second AI plays {own ? contact : "the clinic or the shop"}, with a man’s voice. No real phone rings.</p>
+      {own && <p>The second AI knows only your plan, so it makes up its answers. You see how the AI handles your call, not what a real person would say.</p>}
       <p>The talk is not recorded in advance. Both sides find their words live, so every call is a little different. It takes one to two minutes.</p>
       <p className="hint">Turn your sound on. You can also read every line. At the end you get the same report as in the app.</p>
     </aside>
@@ -271,7 +342,7 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
       <section className="call" aria-label="Test call">
         <div className="call-panel">
           <p className="call-place">AskByCall talks to {place}</p>
-          <p className="call-state" role="status">{watch.state === "ai" ? "AskByCall speaks" : watch.state === "person" ? `${place} speaks` : watch.state === "waiting" ? "Thinking" : "Connecting"}</p>
+          <p className="call-state" role="status">{watch.state === "ai" ? "AskByCall speaks" : watch.state === "person" ? `${capital(place)} speaks` : watch.state === "waiting" ? "Thinking" : "Connecting"}</p>
           <p className="call-place">A second AI plays {place}. No real phone rings.</p>
           <button className="button hang-up" onClick={watch.stop}>End and see the report</button>
         </div>
@@ -312,7 +383,27 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
         {heard.length > 0 && <Words lines={heard} you={you} />}
       </section>
     );
-  } else if (talked) view = <Outcome talked={talked} you={you} watched={mode === "watch"} onAgain={again} onDeleted={() => { again(); setGone(true); }} />;
+  } else if (talked) view = <Outcome talked={talked} you={you} watched={mode === "watch"} madeUp={own} onAgain={again} onDeleted={() => { again(); setGone(true); }} />;
+  else if (own && task && !editing)
+    view = (
+      <div className="plan">
+        <section className="short-plan">
+          <h2>The AI’s plan for your call</h2>
+          <Facts rows={[
+            ["Calls", capital(task.plan.contact)], ["Why", task.plan.purpose], ["Asks", task.plan.questions.join(" ")], ["Limits", task.plan.limits || "None"],
+            ["May do", ACTIONS.filter(([action]) => task.plan.allowed.includes(action)).map(([, label]) => label).join(", ") || "Only ask questions"],
+            ["Shares", task.plan.share || "Only the name"], ["Speaks", languages.find(([key]) => key === task.plan.language)![1]],
+          ]} />
+          {alert}
+          <div className="row wraps">
+            <button type="button" className="button" onClick={watchOwn}>Watch the AI do it</button>
+            <button type="button" className="button light" onClick={() => setEditing(true)}>Change the plan</button>
+          </div>
+          <button type="button" className="textbutton back-button" onClick={() => { setTask(null); setProblem(""); }}>Write another request</button>
+        </section>
+        {listening}
+      </div>
+    );
   else if (kind === "outgoing" && task)
     view = (
       <div className="plan">
@@ -336,10 +427,17 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
             <p className="hint">It may always ask questions. It never pays and never shares an OTP.</p>
           </fieldset>
           {alert}
-          {starts}
+          <div className="row wraps"><button type="button" className="button" onClick={watchOwn}>Watch the AI do it</button></div>
+          <fieldset className="or-play">
+            <legend>Or play the other person yourself</legend>
+            <div className="row wraps">
+              <button type="button" className="button light" onClick={() => begin(true)}>Start and speak</button>
+              <button type="button" className="button light" onClick={() => begin(false)}>Start and type</button>
+            </div>
+          </fieldset>
           <button type="button" className="textbutton back-button" onClick={() => { setTask(null); setProblem(""); }}>Write another request</button>
         </form>
-        {how}
+        {mode === "watch" ? listening : how}
       </div>
     );
   else
@@ -352,7 +450,7 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
         </div>
         {mode === "watch" ? (
           <div className="plan">
-            <form onSubmit={(event) => { event.preventDefault(); setGone(false); setProblem(""); watch.start(scene); show(); }}>
+            <form noValidate onSubmit={(event) => { event.preventDefault(); if (own) plan(); else showWatched(() => ask<Part & { id: string }>("POST", "watch", { scene })); }}>
               {gone && <p className="hint" role="status">The talk was deleted</p>}
               <fieldset className="scenes">
                 <legend>Which call do you want to hear?</legend>
@@ -362,9 +460,14 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
                     <span><strong>{title}</strong><span className="meta">{place}. {about}</span></span>
                   </label>
                 ))}
+                <label>
+                  <input type="radio" name="scene" checked={own} onChange={() => setScene("own")} />
+                  <span><strong>Your own call</strong><span className="meta">Write a call you keep putting off. In any of the 11 languages</span></span>
+                </label>
               </fieldset>
+              {own && <>{wish("Which call are you avoiding?", OWN_SAMPLES)}{chooseLanguage(callIn, setCallIn, true)}</>}
               {alert}
-              <div className="row wraps"><button className="button">Watch this call</button></div>
+              {own ? planButtons : <div className="row wraps"><button className="button">Watch this call</button></div>}
             </form>
             {listening}
           </div>
@@ -373,21 +476,10 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
             {gone && <p className="hint" role="status">The talk was deleted</p>}
             {kind === "outgoing" ? (
               <>
-                <div className="field">
-                  <label htmlFor="d-request">What should the AI find out?</label>
-                  <textarea id="d-request" rows={3} dir="auto" maxLength={500} value={request} onChange={(event) => setRequest(event.target.value)} disabled={busy === "plan"} />
-                  <p className="hint" role="status">{busy === "hearing" ? "Listening. Stop talking when you are done" : "Write or speak in any of the 11 languages"}</p>
-                </div>
-                <div className="samples">
-                  <p className="meta">Or use an example</p>
-                  {SAMPLES.map((sample) => <button key={sample} type="button" onClick={() => setRequest(sample)}>{sample}</button>)}
-                </div>
+                {wish("What should the AI find out?", SAMPLES)}
                 {chooseLanguage(language, setLanguage)}
                 {alert}
-                <div className="row wraps">
-                  <button className="button" disabled={!!busy || request.trim().length < 3}>{busy === "plan" ? "Writing the plan" : "Make the plan"}</button>
-                  <button type="button" className="button light" onClick={speak} disabled={busy === "plan" || busy === "writing"}>{busy === "hearing" ? "Stop" : busy === "writing" ? "Writing it down" : "Speak"}</button>
-                </div>
+                {planButtons}
               </>
             ) : (
               <>

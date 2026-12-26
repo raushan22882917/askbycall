@@ -47,6 +47,8 @@ export type Agent<C, R extends Report> = {
   language: (context: C) => Language;
   greeting: (context: C, language: Language) => string;
   instructions: (context: C, today: string) => string;
+  /** What it must still do before it may say goodbye, or null. */
+  unfinished?: (context: C, lines: Said[]) => string | null;
   /** Text the assistant may take numbers from, besides the call itself. */
   known: (context: C) => string;
   /** The report when the other person never spoke. */

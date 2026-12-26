@@ -324,10 +324,22 @@ textarea.one-line { min-height: 48px; }
 .say .button { flex: none; }
 .meaning { display: block; color: var(--text-2); }
 .answers { margin-top: 20px; }
+.short-plan { display: grid; align-content: start; gap: 20px; }
+.short-plan .facts { margin: 0; }
+.or-play { display: grid; gap: 12px; }
+.or-play legend { padding: 0; margin-bottom: 12px; font-weight: 500; }
+.work { margin-top: 40px; }
+.work ul { margin: 12px 0; }
+.work li { display: grid; grid-template-columns: 160px 1fr auto; gap: 4px 16px; padding: 12px 0 8px; border-top: 1px solid var(--border); }
+.work strong { font-weight: 600; }
+.work .meta { font-variant-numeric: tabular-nums; }
+.slip + .hint { margin-top: 12px; }
 .answers li { padding: 12px 0 8px; border-top: 1px solid var(--border); }
 @media (max-width: 600px) {
   .modes { grid-template-columns: 1fr; margin-top: 24px; }
   .modes button { padding: 16px 20px 12px; }
+  .work li { grid-template-columns: 1fr auto; }
+  .work li span:nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
 }
 .hero .ask + .hint { margin-top: 12px; }
 .get-app { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 20px; }

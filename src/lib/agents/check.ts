@@ -74,9 +74,11 @@ export const meaningOn = (lines: Said[], number: number) => (wordsOn(lines, numb
 export const unsure = (words: string) => UNSURE.test(plain(words));
 
 const SAID_DONE = /(?<!fully |already |all )\b(booked|confirmed|done|scheduled|reserved|placed|changed|moved|rescheduled|cancell?ed)\b|बुक (हो|कर)|पक्क|कन्फ|कंफ|हो (गई|गया|गयी)|कर (दी|दिया|दूँ|ली)|बदल|रद्द/i;
+/** "Shall I book it?" has the word, but a question proves nothing. */
+const told = (words: string) => (words.match(/[^.!?।]+[.!?।]*/g) ?? []).filter((one) => !one.includes("?")).join(" ");
 /** The line that proves a booking. The model sometimes points at the offer before it, so then the last line that says it is done is taken. */
 export function doneLine(lines: Said[], number: number) {
-  const proves = (at: number) => { const words = meaningOn(lines, at); return !!words && SAID_DONE.test(words) && !unsure(words); };
+  const proves = (at: number) => { const words = meaningOn(lines, at); return !!words && SAID_DONE.test(told(words)) && !unsure(words); };
   if (proves(number)) return number;
   return lines.map((_, i) => i + 1).findLast(proves) ?? number;
 }
@@ -135,6 +137,16 @@ export const noLabel = (text: string) =>
   text.replace(/\b(?:[Tt]he )?OTHER\b(?: person\b)?/g, (_, at: number) => (/[\u0900-\u097f]/.test(text) ? "सामने वाले" : /(^|[.!?]\s+)$/.test(text.slice(0, at)) ? "The other person" : "the other person"));
 
 const MONTHS = "January February March April May June July August September October November December".split(" ");
+
+/** The model sometimes slips in a year, such as "27 December 2006". A past or broken year that nobody said becomes the year nearest to today. */
+export function rightYears(written: string, heard: string, today: string): string {
+  const [year, month] = today.split("-").map(Number);
+  return written.replace(new RegExp(`\\b(\\d{1,2} (${MONTHS.join("|")}) )(19\\d\\d|20\\d\\d?)\\b(?!:|,\\d|\\s*([AP]M|rupees|people))`, "g"), (whole, day, name, wrote) => {
+    if (Number(wrote) >= year || heard.includes(wrote)) return whole;
+    const away = MONTHS.indexOf(name) + 1 - month;
+    return `${day}${away < -6 ? year + 1 : away > 6 ? year - 1 : year}`;
+  });
+}
 /** "2026-12-27T18:00:00" as people write it: "27 December 2026, 6 PM". */
 const plainDates = (text: string) =>
   text.replace(/\b(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?(?!\d)/g, (whole, year, month, day, hour, minute) => {

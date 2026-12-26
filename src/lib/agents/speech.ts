@@ -1,6 +1,7 @@
 import "server-only";
 import { BACKUP, setting } from "../sarvam";
 import { maybeMisheard, words, writtenIn, type Language } from "./language";
+import { timed } from "./work";
 
 // Sarvam's three separate services: ears, thoughts and voice.
 const RATE = 16_000;
@@ -30,7 +31,8 @@ export async function listen(sound: Buffer, now?: Language) {
   return now && maybeMisheard(now, first.text, first.heard) ? hear(sound, words(now).speech).then((again) => (again.text ? again : first), () => first) : first;
 }
 
-async function hear(sound: Buffer, language: string) {
+const hear = (sound: Buffer, language: string) => timed("ears", () => hearOnce(sound, language));
+async function hearOnce(sound: Buffer, language: string) {
   const form = new FormData();
   form.append("file", new Blob([new Uint8Array(wav(sound))], { type: "audio/wav" }), "speech.wav");
   form.append("model", "saaras:v4");
@@ -55,13 +57,14 @@ export async function dictate(sound: Buffer) {
   return String(text || transcript || "").trim();
 }
 
-/** Text to speech. Returns raw 16 kHz sound, which is what the app plays. */
-export async function speak(text: string, voice: string, now: Language) {
+/** Text to speech. Returns raw 16 kHz sound, which is what the app plays. `always` keeps the voice, also when the language has one of its own. */
+export const speak = (text: string, voice: string, now: Language, always = false) => timed("voice", () => speakOnce(text, voice, now, always));
+async function speakOnce(text: string, voice: string, now: Language, always: boolean) {
   const { speech, voice: own } = words(writtenIn(text, now));
   const response = await fetch("https://api.sarvam.ai/text-to-speech", {
     method: "POST",
     headers: { ...key(), "content-type": "application/json" },
-    body: JSON.stringify({ text, language_code: speech, model: "bulbul:v4-flash", speaker: own ?? voice, speech_sample_rate: RATE }),
+    body: JSON.stringify({ text, language_code: speech, model: "bulbul:v4-flash", speaker: always ? voice : own ?? voice, speech_sample_rate: RATE }),
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new Error(`Sarvam text to speech answered ${response.status}`);
@@ -73,20 +76,25 @@ export type Talk = { role: "assistant" | "user"; content: string }[];
 
 /** The model Sarvam made for live talk. It is fast, but only good for plain sentences, so plans and reports use 105B itself. */
 export async function think(system: string, talk: Talk) {
-  const send = (model = "sarvam-105b-conversations") => fetch("https://api.sarvam.ai/v2/chat/completions", {
+  // Someone is waiting on the line. One more try, then the backup model from Token Factory answers. A dropped connection counts as busy.
+  const first = () => timed("talk", () => reply("sarvam-105b-conversations", system, talk));
+  return first().catch(async (error) => {
+    if (error instanceof Refusal) throw error;
+    await new Promise((done) => setTimeout(done, 1000));
+    return first().catch((again) => { if (again instanceof Refusal) throw again; return timed("backup", () => reply(BACKUP, system, talk)); });
+  });
+}
+
+/** Sarvam does not take this question, so asking again does not help. */
+class Refusal extends Error {}
+
+async function reply(model: string, system: string, talk: Talk) {
+  const response = await fetch("https://api.sarvam.ai/v2/chat/completions", {
     method: "POST",
     headers: { ...key(), "content-type": "application/json" },
     body: JSON.stringify({ model, temperature: 0.2, max_tokens: 200, messages: [{ role: "system", content: system }, ...talk] }),
     signal: AbortSignal.timeout(12_000),
   });
-  // Someone is waiting on the line. One more try, then the backup model from Token Factory answers. A dropped connection counts as busy.
-  const busy = (answer: Response | null) => !answer || answer.status === 429 || answer.status >= 500;
-  let response = await send().catch(() => null);
-  if (busy(response)) {
-    await new Promise((done) => setTimeout(done, 1000));
-    response = await send().catch(() => null);
-  }
-  if (!response || busy(response)) response = await send(BACKUP);
-  if (!response.ok) throw new Error(`Sarvam chat answered ${response.status}`);
+  if (!response.ok) throw new (response.status === 429 || response.status >= 500 ? Error : Refusal)(`Sarvam chat answered ${response.status}`);
   return String((await response.json()).choices[0].message.content ?? "");
 }

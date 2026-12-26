@@ -1,5 +1,6 @@
 import "server-only";
 import type { Card } from "./card";
+import { timed } from "./agents/work";
 import { findProof, inventsNumber, type Line, type Reading } from "./proof";
 
 export const setting = (name: string) => process.env[name] || (() => { throw new Error(`${name} is missing`); })();
@@ -20,7 +21,7 @@ const USUAL = 1500;
 export async function ask<T>(name: string, properties: Record<string, unknown>, mustHave: (keyof T)[], system: string, user: string, again = false): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
-      const answer = await askOnce<T>(attempt === 3 ? BACKUP : "sarvam-105b", name, properties, system, user, attempt === 1 && !again ? 0.1 : 0.4, [USUAL, 2500, 4000][attempt - 1]); // A broken answer comes back the same when nothing changes.
+      const answer = await timed(attempt === 3 ? "backup" : "read", () => askOnce<T>(attempt === 3 ? BACKUP : "sarvam-105b", name, properties, system, user, attempt === 1 && !again ? 0.1 : 0.4, [USUAL, 2500, 4000][attempt - 1])); // A broken answer comes back the same when nothing changes.
       if (mustHave.some((key) => !String(answer[key] ?? "").trim())) throw new Error("Sarvam chat sent a blank answer");
       return answer;
     } catch (error) {

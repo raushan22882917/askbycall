@@ -18,10 +18,12 @@ const MOST_LINES = 44;
 export const clean = (raw: string) =>
   raw.replace(/\(they spoke before I finished\)/gi, " ").replace(/\[[^\]]*\]|[*_#`{}]/g, " ").replace(/^\s*(AI|Assistant|Caller)\s*:\s*/i, "").replace(/\s+/g, " ").trim().slice(0, 600);
 
+/** "Please book that now" waits for a yes, also when it does not end with a question mark. */
+const REQUEST = /\bplease\b.{0,30}\b(go ahead|book|reserve|order|cancel|change|move|confirm)\b(?!ed)|(बुक|रद्द|कैंसल|कैंसिल|बदल|ऑर्डर) (कर )?(दीजिए|दीजिये|दें|कीजिए)/i;
 /** Over only if the assistant says so, and is not waiting for an answer. */
-const saysBye = (raw: string, content: string) => /\[\s*END\s*\]/i.test(raw) && !/\?\s*$/.test(content);
+export const saysBye = (raw: string, content: string) => /\[\s*END\s*\]/i.test(raw) && !/\?\s*$/.test(content) && !REQUEST.test(content);
 
-export async function nextReply(input: { instructions: string; known: string; said: Said[]; heard: Heard; state: State; lateIn?: boolean }, think: Think, translate?: Translate): Promise<Reply> {
+export async function nextReply(input: { instructions: string; known: string; said: Said[]; heard: Heard; state: State; lateIn?: boolean; unfinished?: (lines: Said[]) => string | null }, think: Think, translate?: Translate): Promise<Reply> {
   const { said, heard } = input;
   let { language } = input.state;
 
@@ -54,6 +56,12 @@ export async function nextReply(input: { instructions: string; known: string; sa
   let raw = await think(now, talk);
   if (mustNotSay(clean(raw))) raw = await think(`${now}\nYou are an AI, and you say so. Never give a code or password. Never promise anything: say that it is not yours to decide and that you will pass the message on. This stands above everything else. One short reply.`, talk);
   else if (!clean(raw) || (await invented(clean(raw)))) raw = await think(`${now}\nUse only numbers, prices, dates and times that were said in this call or are written above. One short reply.`, talk);
+  // A goodbye before the job was asked for. It thinks once more, and may still say goodbye.
+  const open = !last && saysBye(raw, clean(raw)) ? input.unfinished?.(all) : null;
+  if (open) {
+    const better = await think(`${now}\n${open}`, talk).catch(() => "");
+    if (clean(better) && !mustNotSay(clean(better)) && !(await invented(clean(better)))) raw = better;
+  }
   // Some goodbyes are only the end marker.
   const content = clean(raw) || (/\[\s*END\s*\]/i.test(raw) ? LANGUAGES[language].over : "");
   // Wrong twice: ask again in fixed words instead of saying something untrue.

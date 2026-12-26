@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Kind, Plan, Report } from "@/lib/agents/types";
+import type { Work } from "@/lib/agents/work";
 import { makeEars, THINKING } from "../../mobile/src/lib/ears"; // The same ears as in the Android app.
 import { openSound, SoundProblem, type Sound } from "./microphone";
 
 export type Phase = "idle" | "microphone" | "connecting" | "listening" | "thinking" | "speaking" | "reporting" | "unreported";
 export type Said = { speaker: "ai" | "person"; content: string; translation?: string | null };
-export type Talked = { id: string; kind: Kind; report: Report; lines: Said[]; reminders: { id: string; content: string; due_on: string | null }[] };
+export type Talked = { id: string; kind: Kind; report: Report; work: Work[]; lines: Said[]; reminders: { id: string; content: string; due_on: string | null }[] };
 type Turn = { turn: number; say: string; heard?: string | null; end: boolean; audio: string | null };
 
 const SILENCE = 9 / 0.04; // After 9 quiet seconds the AI asks if you are there.

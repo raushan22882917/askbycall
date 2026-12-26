@@ -3,19 +3,20 @@ import { oneAtATime, query } from "../db";
 import type { User } from "../session";
 import { cleanRequest, isUuid, todayInIndia } from "../validate";
 import { clean, nextReply, type Heard } from "./engine";
-import { secretIn, withoutSecrets } from "./guard";
+import { mustNotSay, secretIn, withoutSecrets } from "./guard";
 import { activeStatus, cleanHandling, MOST_STATUS, untilAfter, type Handling, type Status } from "./handling";
 import { incoming } from "./incoming";
 import { isLanguage, type Language } from "./language";
 import { keepLead } from "./leads";
 import { analyse, type Analysis } from "./minutes";
-import { cleanPlan, draftPlan, outgoing } from "./outgoing";
+import { callLanguage, cleanPlan, draftPlan, outgoing } from "./outgoing";
 import { cleanPaper, openPaper, readPaper } from "./paper";
 import { againstTheRules } from "./rules";
-import { isScene, OTHER_VOICE, playing, scenePlan, SCENES } from "./scenes";
+import { isScene, OTHER_VOICE, OWN, playing, scenePlan, SCENES, writePart } from "./scenes";
 import { dictate, listen, speak, think } from "./speech";
 import { translate, withMeaning } from "./translate";
 import { ACTIONS, type Agent, type Kind, type Plan, type Report, type Said } from "./types";
+import { noted, summed, type Done } from "./work";
 
 // Connects the two assistants to the database. Everything is found by the person's own id.
 
@@ -154,9 +155,11 @@ export async function addTask(user: User, input: unknown, chosen: { when?: unkno
   try {
     const draft = await draftPlan(request, user.first_name, todayInIndia(), typed(chosen.contact, 80));
     if ("refused" in draft) return { problem: "AskByCall does not make this kind of call. It can ask about appointments, shops, suppliers and repairs." };
+    if ("empty" in draft) return { errors: { request: "Please add what the AI should ask or arrange, such as “Ask if they are open on Sunday”." } };
     if (phone) draft.plan.phone = phone;
     draft.plan.when = typed(chosen.when, 100) || draft.plan.when;
     if (isLanguage(chosen.language)) draft.plan.language = chosen.language;
+    else if (chosen.language === "same") draft.plan.language = callLanguage(request);
     const [task] = await query<{ id: string }>("insert into outgoing_tasks (user_id, request, plan) values ($1, $2, $3) returning id", [user.id, request, draft.plan]);
     return task;
   } catch (error) {
@@ -198,7 +201,7 @@ const forgetTask = (user: User, id: string) =>
 
 // ---- Conversations ----
 
-export async function startSession(user: User, kind: Kind, taskId?: unknown, scene?: string) {
+export async function startSession(user: User, kind: Kind, taskId?: unknown, scene?: string, part?: string) {
   let context: unknown;
   if (kind === "outgoing") {
     if (!isUuid(taskId)) return GONE;
@@ -207,7 +210,7 @@ export async function startSession(user: User, kind: Kind, taskId?: unknown, sce
     if (task.status !== "approved") return { problem: "Check and approve the plan first." };
     // The written permissions decide, not the plan's own copy.
     const allowed = await query<{ action: string }>("select action from call_permissions where task_id = $1 and user_id = $2 and decision = 'allowed'", [taskId, user.id]);
-    context = { name: user.first_name, reader: user.language, ...(scene && { scene }), plan: { ...task.plan, allowed: ACTIONS.filter((action) => allowed.some((row) => row.action === action)) } };
+    context = { name: user.first_name, reader: user.language, ...(scene && { scene, part }), plan: { ...task.plan, allowed: ACTIONS.filter((action) => allowed.some((row) => row.action === action)) } };
   } else {
     context = { name: user.first_name, reader: user.language, ...(await getSettings(user)) };
   }
@@ -225,13 +228,15 @@ export async function startSession(user: User, kind: Kind, taskId?: unknown, sce
     return session;
   });
   if ("problem" in started) return started;
-  return { id: started.id, turn: 0, say: greeting, language, end: false, audio: await voiced(greeting, agent.voice, language) };
+  const { result: audio, done } = await noted(() => voiced(greeting, agent.voice, language));
+  await noteWork(started.id, done);
+  return { id: started.id, turn: 0, say: greeting, language, end: false, audio };
 }
 
 /** If the voice fails, the words still reach the screen. */
-async function voiced(text: string, voice: string, language: Language) {
+async function voiced(text: string, voice: string, language: Language, always = false) {
   try {
-    return (await speak(text, voice, language)).toString("base64");
+    return (await speak(text, voice, language, always)).toString("base64");
   } catch (error) {
     log("Voice", error);
     return null;
@@ -252,8 +257,19 @@ async function ownSession(user: User, id: string) {
 }
 const linesOf = (id: string) => query<Said>("select speaker, content, translation, language, cut from call_transcripts where session_id = $1 order by no", [id]);
 
-/** One turn: ears, language, thoughts, voice. `input` has audio, text, or neither when it was silent. */
+/** Adds what Sarvam did, so the report can show it. The call matters more than this note. */
+const noteWork = (id: string, done: Done[]) =>
+  done.length ? query("update call_sessions set context = jsonb_set(context, '{work}', coalesce(context->'work', '[]'::jsonb) || $2::jsonb) where id = $1", [id, JSON.stringify(done)]).catch((error) => log("Work note", error)) : null;
+
+/** One turn, with a note of what Sarvam did. */
 export async function takeTurn(user: User, id: string, input: Record<string, unknown>) {
+  const { result, done } = await noted(() => oneTurn(user, id, input));
+  if (!("problem" in result)) await noteWork(id, done);
+  return result;
+}
+
+/** One turn: ears, language, thoughts, voice. `input` has audio, text, or neither when it was silent. */
+async function oneTurn(user: User, id: string, input: Record<string, unknown>) {
   const session = await ownSession(user, id);
   if (!session) return GONE;
   if (session.ended_at) return { problem: "This conversation is over." };
@@ -268,7 +284,7 @@ export async function takeTurn(user: User, id: string, input: Record<string, unk
     if (interrupted && said.length) said[said.length - 1].cut = true;
     const today = todayInIndia();
     const next = await nextReply(
-      { instructions: agent.instructions(session.context, today), known: agent.known(session.context), said, heard, state: { language: session.language, quiet: session.quiet }, lateIn: session.age > LONGEST },
+      { instructions: agent.instructions(session.context, today), known: agent.known(session.context), said, heard, state: { language: session.language, quiet: session.quiet }, lateIn: session.age > LONGEST, unfinished: (lines) => agent.unfinished?.(session.context, lines) ?? null },
       think,
       translate,
     );
@@ -296,22 +312,36 @@ export async function startWatch(user: User, scene: unknown) {
   const plan = scenePlan(scene, todayInIndia(), user.first_name);
   const [task] = await query<{ id: string }>("insert into outgoing_tasks (user_id, request, plan) values ($1, $2, $3) returning id", [user.id, SCENES[scene].request, plan]);
   await approveTask(user, task.id, plan);
-  return startSession(user, "outgoing", task.id, scene);
+  return startSession(user, "outgoing", task.id, scene, SCENES[scene].plays);
+}
+
+/** The visitor's own call to watch. They have checked the plan, and a second AI makes up the other side. */
+export async function watchTask(user: User, id: string, input: unknown) {
+  const approved = await approveTask(user, id, input);
+  if (!("id" in approved)) return approved;
+  try {
+    return await startSession(user, "outgoing", id, OWN, await writePart(cleanPlan(input as Record<string, unknown>).plan!, todayInIndia()));
+  } catch (error) {
+    log("Other side", error);
+    return FAILED;
+  }
 }
 
 /** The next line of the second AI, and what our assistant answers. The assistant hears it like any other person. */
 export async function watchTurn(user: User, id: string, input: Record<string, unknown>) {
   const session = await ownSession(user, id);
-  const scene = (session?.context as { scene?: unknown } | undefined)?.scene;
-  if (!session || !isScene(scene)) return GONE;
+  const { part } = (session?.context ?? {}) as { part?: string };
+  if (!session || !part) return GONE;
   if (session.ended_at) return { problem: "This conversation is over." };
   if (input.turn !== session.turn) return { problem: "This part was already answered." };
   try {
     const talk = (await linesOf(id)).map((line) => ({ role: line.speaker === "ai" ? ("user" as const) : ("assistant" as const), content: line.content }));
-    const line = clean(await think(playing(scene), talk));
-    if (!line) return FAILED;
-    const [theirs, next] = await Promise.all([voiced(line, OTHER_VOICE, session.language), takeTurn(user, id, { turn: session.turn, text: line })]);
-    return "problem" in next ? next : { ...next, theirs };
+    const { result: line, done } = await noted(async () => clean(await think(playing(part), talk)));
+    if (!line || mustNotSay(line) === "secret") return FAILED;
+    const [theirs, next] = await Promise.all([noted(() => voiced(line, OTHER_VOICE, session.language, true)), takeTurn(user, id, { turn: session.turn, text: line })]);
+    if ("problem" in next) return next;
+    await noteWork(id, [...done, ...theirs.done]);
+    return { ...next, theirs: theirs.result };
   } catch (error) {
     log("Watched turn", error);
     return FAILED;
@@ -328,12 +358,13 @@ export async function finishSession(user: User, id: string, reason?: unknown) {
     const said = await linesOf(id);
     const agent = AGENTS[session.kind];
     try {
-      const lines = said.some((line) => line.speaker === "person") ? await withMeaning(said, user.language) : said;
+      const { result: lines, done: meaning } = await noted(async () => (said.some((line) => line.speaker === "person") ? await withMeaning(said, user.language) : said));
       const spoke = lines.some((line) => line.speaker === "person");
       // Both read the same words at the same time. A call from the demo page shows no minutes and has no customer.
       const extra = spoke && !(session.context as { scene?: unknown }).scene ? readMinutes(session, lines) : null;
       const waited = new Promise<"later">((done) => setTimeout(done, REPORT_PATIENCE, "later"));
-      const { report, reminders, keepWords } = spoke ? await agent.report(session.context, lines, todayInIndia()) : { report: agent.nobody(session.context), reminders: [], keepWords: true };
+      const { result: { report, reminders, keepWords }, done } = await noted(async () => (spoke ? agent.report(session.context, lines, todayInIndia()) : { report: agent.nobody(session.context), reminders: [], keepWords: true }));
+      await noteWork(id, [...meaning, ...done]);
       // The person is waiting for the report, so slow minutes are saved after it.
       const found = extra && keepWords ? await Promise.race([extra, waited]) : null;
       const keep = (run: typeof query, more: Analysis) => saveMinutes(run, user, session, report.kind === "incoming" && report.spam ? { ...more, lead: null } : more);
@@ -410,7 +441,7 @@ export async function writeMinutes(user: User, id: string) {
 export async function getSession(user: User, id: string): Promise<object | null> {
   const [session] = await query(
     `select s.id, s.kind, s.task_id, s.language, s.started_at, s.end_reason, s.ended_at is not null as ended, extract(epoch from s.ended_at - s.started_at)::int as seconds,
-            s.context->'plan'->>'contact' as contact, s.context->'plan'->>'phone' as phone, s.context->>'from' as "from", s.interaction_id is not null as real, s.lead_id, e.data as report, e.minutes
+            s.context->'plan'->>'contact' as contact, s.context->'plan'->>'phone' as phone, s.context->>'from' as "from", s.interaction_id is not null as real, s.lead_id, s.context->'work' as work, e.data as report, e.minutes
        from call_sessions s left join extracted_information e on e.session_id = s.id where s.id = $1 and s.user_id = $2`,
     [id, user.id],
   );
@@ -422,7 +453,7 @@ export async function getSession(user: User, id: string): Promise<object | null>
        from call_transcripts t join call_sessions s on s.id = t.session_id where t.session_id = $1 order by t.no`,
     [id],
   );
-  return { ...session, lines, reminders };
+  return { ...session, work: summed(session.work), lines, reminders };
 }
 
 export async function deleteSession(user: User, id: string) {

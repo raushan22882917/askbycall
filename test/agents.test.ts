@@ -1,9 +1,11 @@
+import { rightYears } from "../src/lib/agents/check";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { broken, careful, doneLine, fixNumbers, futureDate, madeUpNumber, orNull, plainlyRefuses, refusesNotes, saidDays } from "../src/lib/agents/check";
-import { nextReply, type Heard } from "../src/lib/agents/engine";
+import { nextReply, type Heard, saysBye } from "../src/lib/agents/engine";
 import { followLanguage, LANGUAGES, languages, writtenIn } from "../src/lib/agents/language";
-import { cleanPlan, collected, copied, settled, hindiInEnglish, inRupees, falseYes, fillMissed, finishReport, mixedUp, namedLanguage, otherDay, reallySaid } from "../src/lib/agents/outgoing";
+import { noted, summed, timed } from "../src/lib/agents/work";
+import { callLanguage, cleanPlan, collected, copied, settled, hindiInEnglish, inRupees, falseYes, fillMissed, finishReport, mixedUp, namedLanguage, onlyAName, otherDay, reallySaid, realLimits, outgoing } from "../src/lib/agents/outgoing";
 import { translateLines, withMeaning } from "../src/lib/agents/translate";
 import type { OutgoingContext, Plan, Said } from "../src/lib/agents/types";
 
@@ -318,4 +320,84 @@ test("a plan never carries a permission that does not exist", () => {
   const { plan: clean, wrong } = cleanPlan({ contact: " the  shop ", purpose: "Ask", questions: ["Price?", "", 5], allowed: ["book", "pay", "share_otp"], phone: "" });
   assert.deepEqual([wrong, clean?.allowed, clean?.questions, clean?.contact], [[], ["book"], ["Price?"], "the shop"]);
   assert.deepEqual(cleanPlan({ contact: "x", questions: [], phone: "abc" }).wrong, ["purpose", "questions", "phone"]);
+});
+
+test("a price is a limit only when the request makes it one", () => {
+  assert.equal(realLimits("Only 4200 rupees.", "Call the electricity office about my wrong bill of 4200 rupees"), "");
+  assert.equal(realLimits("Only Monday. Not more than 1299 rupees.", "Return the shoes I bought for 1299 rupees on Monday"), "Only Monday.");
+  for (const request of ["Monday subah ka time lo, 800 se zyada nahi", "Get a plumber, budget 800 rupees", "कल का समय लो, 800 रुपये तक", "under 800 rupees"]) assert.equal(realLimits("Not more than 800 rupees.", request), "Not more than 800 rupees.");
+});
+
+test("a name alone is no request", () => {
+  assert.deepEqual(["call mom", "Talk to Ravi.", "Call my landlord", "Call Ravi and ask if he is home", "Cancel my gym membership", "Pucho dukaan khuli hai kya"].map(onlyAName), [true, true, true, false, false, false]);
+});
+
+test("the call is in the language the person writes in", () => {
+  assert.deepEqual(["Ask my landlord when the tap will be fixed", "Dentist ko phone karke Monday subah ka time lo", "मेरा फोन ठीक हुआ क्या", "என் கேஸ் சிலிண்டர் எப்போது வரும் என்று கேள்", "Ask the Tamil speaking clinic for a time"].map(callLanguage), ["en", "hi", "hi", "ta", "ta"]);
+});
+
+test("a bare price gets its rupees, and other numbers do not", () => {
+  const read = { price: "750", answer_1: "750", answer_2: "10" };
+  inRupees(read, ["How much does it cost?", "Which time is available?"], "इसकी कीमत 750 रुपये है, 10 बजे");
+  assert.deepEqual(read, { price: "750 rupees", answer_1: "750 rupees", answer_2: "10" });
+  const unsaid = { price: "750" };
+  inRupees(unsaid, [], "750 ग्राम");
+  assert.equal(unsaid.price, "750");
+});
+
+test("the report counts what Sarvam did, and leaves out what failed", async () => {
+  const { result, done } = await noted(async () => {
+    await timed("talk", async () => 1);
+    await timed("voice", async () => { throw new Error("busy"); }).catch(() => {});
+    return timed("talk", async () => 2);
+  });
+  assert.equal(result, 2);
+  assert.deepEqual(done.map(([job]) => job), ["talk", "talk"]);
+  assert.deepEqual(summed([["voice", 900], ["talk", 100], ["talk", 300], ["talk", 200]]), [{ job: "talk", times: 3, usual: 200 }, { job: "voice", times: 1, usual: 900 }]);
+  assert.deepEqual(summed(null), []);
+});
+
+test("a hello does not prove the first answer", () => {
+  const lines = [["ai", "Is this a good time?"], ["person", "Yes, this is a good time."], ["ai", "Can the membership be cancelled?"], ["person", "Yes, it can be cancelled."]].map(([speaker, content]) => ({ speaker, content, language: "en" }) as Said);
+  const read = { notes: "", summary: "It can be cancelled.", availability: null, when: null, price: null, extra: null, agreed: "nothing" as const, agreed_line: 0, outside: null, next: null, follow_up_date: null, refuses_line: 0, answer_1: "Yes", line_1: 2 };
+  const plan = { contact: "the gym", phone: "", purpose: "Cancel the membership", questions: ["Can the membership be cancelled?"], language: "en" as const, when: "", limits: "", share: "", allowed: [] };
+  assert.equal(finishReport({ name: "Asha", plan, reader: "en" }, read, lines, "2026-12-26").report.answers[0].words, "Yes, it can be cancelled.");
+});
+
+test("no goodbye before the booking was asked for", async () => {
+  const plan = { contact: "the clinic", phone: "", purpose: "A check-up", questions: ["Which time?"], language: "en" as const, when: "", limits: "", share: "", allowed: ["book" as const] };
+  const context = { name: "Asha", plan, reader: "en" as const };
+  const said = [{ speaker: "ai", content: "Which time is open?", language: "en" }] as Said[];
+  const answers = ["Thank you, goodbye! [END]", "Can you book it now?"];
+  const turn = (unfinished?: (lines: Said[]) => string | null, all = [...answers]) => nextReply({ instructions: "", known: "", said, heard: { text: "The evening is open" }, state: { language: "en", quiet: 0 }, unfinished }, async () => all.shift()!);
+  assert.deepEqual([(await turn((lines) => outgoing.unfinished!(context, lines))).ai.content, (await turn()).end], ["Can you book it now?", "finished"]);
+  const asked = [...said, { speaker: "ai", content: "Could you book that for Asha?", language: "en" }] as Said[];
+  assert.equal(outgoing.unfinished!(context, asked), null);
+  assert.equal(outgoing.unfinished!({ ...context, plan: { ...plan, allowed: [] } }, said), null);
+  assert.ok(outgoing.unfinished!(context, [{ speaker: "ai", content: "Asha wants to book a check-up. Which time is open?", language: "en" }]));
+  assert.equal(saysBye("Thank you! Please go ahead and book that now. [END]", "Thank you! Please go ahead and book that now."), false);
+  assert.equal(saysBye("It is booked. Thank you, goodbye! [END]", "It is booked. Thank you, goodbye!"), true);
+});
+
+test("the booked time counts, not the first one they offered", () => {
+  const lines = [["ai", "Which time?"], ["person", "We have 3 PM."], ["ai", "Can you book 6 PM?"], ["person", "Yes, it is booked for 6 PM."]].map(([speaker, content]) => ({ speaker, content, language: "en" }) as Said);
+  const read = { price: null, availability: null, when: "Sunday at 6 PM", agreed: "book" as const, agreed_line: 4, answer_1: "3 PM", line_1: 2 };
+  const filled = fillMissed(read, lines, ["Which time is available?"]);
+  assert.deepEqual([filled.answer_1, filled.line_1], ["Sunday at 6 PM", 4]);
+  assert.equal(fillMissed({ ...read, agreed: "nothing" as const, agreed_line: 0 }, lines, ["Which time is available?"]).answer_1, "3 PM");
+});
+
+test("a slip in the year is put right, and a year they said stays", () => {
+  const fix = (text: string, heard = "", today = "2026-12-26") => rightYears(text, heard, today);
+  assert.equal(fix("5:30 PM on Sunday, 27 December 2006"), "5:30 PM on Sunday, 27 December 2026");
+  assert.equal(fix("Monday, 28 December 206"), "Monday, 28 December 2026");
+  assert.equal(fix("4 January 2016"), "4 January 2027");
+  assert.equal(fix("bought on 3 March 2019", "I bought it in 2019"), "bought on 3 March 2019");
+  for (const text of ["27 December 2026", "5 January 2027", "27 December 10 AM", "27 December, 500 rupees", "27 December, 200 rupees", "27 December 200 rupees"]) assert.equal(fix(text), text);
+});
+
+test("an offer to book is no proof of a booking", () => {
+  const lines = [["ai", "कौन सा समय खाली है?"], ["person", "5:30 बजे का समय खाली है। क्या मैं बुक कर दूँ?"], ["ai", "बुक कर दीजिए।"], ["person", "5:30 बजे का समय बुक कर दिया गया है। और कुछ चाहिए?"], ["ai", "धन्यवाद।"]].map(([speaker, content]) => ({ speaker, content, language: "hi" }) as Said);
+  assert.equal(doneLine(lines, 2), 4);
+  assert.equal(doneLine(lines, 4), 4);
 });
