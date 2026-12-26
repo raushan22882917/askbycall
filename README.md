@@ -60,6 +60,7 @@ These are test calls. Rao Clinic and Asha are made up.
 - **Do It and Ring Me (Android app):** the AI makes a test call alone while you do something else. Your phone rings when it is done. You hear the result, ask about it and say what comes next. Your answer becomes a reminder or a new plan, and nothing is called until you start it.
 - **AI Receptionist:** the AI answers for you, asks who is calling and why, and takes a message.
 - **11 languages:** both assistants speak Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu. They follow the other person when they change language.
+- **Choose your AI's voice (Android app):** pick Female or Male after sign-up. All 11 languages have both voices, and the AI's words fit the voice, such as "कर रही हूँ" or "कर रहा हूँ". You can change it later in your profile.
 - **Translate Call:** the AI talks to the other person in their language. After the call you read every line in your own language too.
 - **Practice call:** the AI practises the call you avoid with you. You play the other side. This one is in Hindi or English, and also works on the website.
 - **Report:** a short summary, the answers in the other person's own words, and things to do. Details that do not match the words of the call are marked for you to check. A booking counts only when a second model agrees that the other person clearly said yes.
