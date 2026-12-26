@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { type ComponentRef, useRef, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Forward } from "@/components/Intro";
 import { colors, Notice, T } from "@/components/ui";
@@ -57,7 +57,7 @@ export default function Login() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === "ios" ? undefined : "height"}>
       <Image source={require("../../../assets/welcome-back.png")} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="stretch" accessible={false} />
       <ScrollView bounces={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingTop: edge.top + 4 }}>
         <Image source={require("../../../assets/waves.png")} style={{ position: "absolute", bottom: 0, width, height: 130 }} resizeMode="stretch" accessible={false} />
@@ -111,7 +111,7 @@ export default function Login() {
           <Image source={require("../../../assets/icon-back.png")} style={{ width: 20, height: 20 }} accessible={false} />
         </Pressable>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

@@ -1,4 +1,5 @@
 import * as SecureStore from "expo-secure-store";
+import Ring from "../../modules/ring";
 import SimCalls from "../../modules/simcalls";
 import { readProblem, type Line } from "./lines";
 
@@ -37,6 +38,7 @@ async function keep(value: string | null) {
   token = value;
   if (value) await SecureStore.setItemAsync(KEY, value, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
   else {
+    Ring?.turnOff();
     SimCalls?.forget(); // The next person on this phone must not see these calls.
     await SecureStore.deleteItemAsync(KEY);
   }

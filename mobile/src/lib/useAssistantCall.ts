@@ -2,7 +2,7 @@ import { File, Paths } from "expo-file-system";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Voice from "@modules/voice";
 import { explain, Problem } from "./api";
-import { finishTalk, startTalk, takeTurn, type Kind, type Turn } from "./assistant";
+import { WIRES, type Kind, type Turn } from "./assistant";
 import { makeEars } from "./ears";
 import type { Line } from "./lines";
 import { allowMicrophone, onLeave } from "./microphone";
@@ -56,7 +56,8 @@ export function useAssistantCall(onDone: (id: string) => void) {
     };
   }, [end]);
 
-  async function start(kind: Kind, task?: string) {
+  /** "back" is the AI telling the result of a finished call. `item` is the task, or that result. */
+  async function start(kind: Kind | "back", item?: string) {
     if (call.current) return;
     let over = () => {};
     const ended = new Promise<void>((done) => (over = done));
@@ -75,7 +76,7 @@ export function useAssistantCall(onDone: (id: string) => void) {
     try {
       await openVoice(); // Asked first, so a blocked microphone never uses up a call.
       setSpeaker(Voice.isSpeaker());
-      const first = await startTalk(kind, task);
+      const first = await (kind === "back" ? WIRES.back.start(item!) : WIRES.call.start(kind, item));
       id = first.id;
       const ears = makeEars();
       const began = Date.now();
@@ -105,7 +106,7 @@ export function useAssistantCall(onDone: (id: string) => void) {
       const send = async (what: { audio?: string; text?: string }) => {
         go("thinking");
         try {
-          const reply = await takeTurn(id, { turn, interrupted, ...what });
+          const reply = await WIRES[kind === "back" ? "back" : "call"].turn(id, { turn, interrupted, ...what });
           if (left) return;
           failed = 0;
           interrupted = false;
@@ -174,7 +175,7 @@ export function useAssistantCall(onDone: (id: string) => void) {
     if (id) {
       setPhase("reporting");
       // If this fails, the call's own page offers to try again.
-      await finishTalk(id).catch(() => {});
+      await WIRES[kind === "back" ? "back" : "call"].finish(id).catch(() => {});
     }
     call.current = null;
     setPhase("idle");

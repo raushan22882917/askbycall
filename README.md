@@ -57,6 +57,7 @@ These are test calls. Rao Clinic and Asha are made up.
 - **Watch your own call:** the same with a request you write yourself. The AI makes the plan, and you can change it before the call.
 - **What Sarvam did:** each report on the demo page lists the Sarvam models that worked in that call, with measured times.
 - **AI Caller:** say or type what you need. The AI writes a plan. You change it, choose what the AI may do, and approve it. If you asked for a booking, "Book or order" is already ticked, and you can take it out.
+- **Do It and Ring Me (Android app):** the AI makes a test call alone while you do something else. Your phone rings when it is done. You hear the result, ask about it and say what comes next. Your answer becomes a reminder or a new plan, and nothing is called until you start it.
 - **AI Receptionist:** the AI answers for you, asks who is calling and why, and takes a message.
 - **11 languages:** both assistants speak Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu. They follow the other person when they change language.
 - **Translate Call:** the AI talks to the other person in their language. After the call you read every line in your own language too.

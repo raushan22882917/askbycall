@@ -1,8 +1,10 @@
 import "server-only";
+import { after } from "next/server";
 import type { User } from "../session";
 import { isUuid } from "../validate";
+import { callbackTurn, closeCallback, finishCallback, getCallback, newRingKey, startCallback } from "./callbacks";
 import { deleteLead, getLead, listLeads, listMinutes, setStage } from "./leads";
-import { addReminder, addTask, approveTask, cancelTask, deleteSession, finishSession, getSession, getTask, hearRequest, overview, saveSettings, setReminder, startSession, startWatch, takeTurn, watchTask, watchTurn, writeMinutes } from "./sessions";
+import { addReminder, addTask, approveTask, cancelTask, deleteSession, finishSession, getSession, getTask, hearRequest, overview, runTask, saveSettings, setReminder, startSession, startWatch, takeTurn, watchTask, watchTurn, writeMinutes } from "./sessions";
 
 // What the two assistants can be asked to do. The phone app and the demo page use the same list.
 
@@ -29,6 +31,18 @@ export async function answer(request: Request, user: User, path: string[]) {
     case "GET tasks/:id": return found(await getTask(user, id));
     case "POST tasks/:id/approve": return reply(await approveTask(user, id, body.plan));
     case "POST tasks/:id/watch": return reply(await watchTask(user, id, body.plan));
+    case "POST tasks/:id/run": {
+      const run = await runTask(user, id, body.plan);
+      if (!("work" in run)) return reply(run);
+      after(run.work);
+      return reply({ id: run.id });
+    }
+    case "POST ring-key": return reply(await newRingKey(user));
+    case "GET callbacks/:id": return found(await getCallback(user, id));
+    case "POST callbacks/:id/start": return reply(await startCallback(user, id));
+    case "POST callbacks/:id/turn": return reply(await callbackTurn(user, id, body));
+    case "POST callbacks/:id/finish": return reply(await finishCallback(user, id));
+    case "POST callbacks/:id/close": return reply(await closeCallback(user, id));
     case "POST tasks/:id/cancel": return reply(await cancelTask(user, id));
     case "POST sessions": return reply(await startSession(user, body.kind === "outgoing" ? "outgoing" : "incoming", body.task));
     case "POST watch": return reply(await startWatch(user, body.scene));

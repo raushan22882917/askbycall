@@ -28,11 +28,18 @@ export type SessionDetail = {
 export type SessionRow = { id: string; kind: Kind; task_id?: string | null; started_at: string; contact: string | null; summary: string | null; urgency: IncomingReport["urgency"] | null; status: OutgoingReport["status"] | null; caller?: string | null; phone?: string | null; about?: string | null; seconds?: number | null; missed?: boolean };
 export type Reminder = { id: string; session_id: string; content: string; due_on: string | null; late: boolean | null };
 export type Counts = { incoming: number; outgoing: number; completed: number };
-export type Overview = { counts: Counts; leads?: { open: number; hot: number }; settings: { language: Language; note: string; handling?: Handling | null; status?: Status | null }; sessions: SessionRow[]; tasks: { id: string; request: string; status: string; contact: string; when?: string | null }[]; reminders: Reminder[] };
+export type Overview = { counts: Counts; leads?: { open: number; hot: number }; settings: { language: Language; note: string; handling?: Handling | null; status?: Status | null }; sessions: SessionRow[]; tasks: { id: string; request: string; status: string; contact: string; when?: string | null }[]; reminders: Reminder[]; callback?: Waiting | null };
 /** How the AI answers calls. `days` starts at 0 for Sunday, and the times look like 09:00. */
 export type Handling = {
   when: "always" | "unanswered" | "unavailable" | "schedule"; days: number[]; from: string; to: string;
   style: "friendly" | "formal" | "brief"; collect: ("name" | "reason" | "time" | "number")[]; reminders: boolean;
+};
+/** The AI has a result and wants to tell it. */
+export type Waiting = { id: string; contact: string | null; kind: Kind; summary: string };
+/** What the person decided in that talk. `words` are their own. A new call is only a plan, in `task`. */
+export type Callback = {
+  id: string; session: string; contact: string | null; summary: string; lines: SessionDetail["lines"];
+  answer: { wish: "nothing" | "call" | "remind"; note: string; words: string | null; due_on: string | null; task: string | null; reminded: boolean } | null;
 };
 export type TaskDetail = { id: string; request: string; plan: Plan; status: "draft" | "approved" | "cancelled"; sessions: { id: string; started_at: string; status: string | null }[] };
 
@@ -44,6 +51,17 @@ export const sendVoiceNote = async (audio: string) => (await assistant<{ text: s
 export const addTask = async (words: string, chosen: { when?: string; language?: Language; contact?: string; phone?: string }) => (await assistant<{ id: string }>("POST", "tasks", { request: words, ...chosen })).id;
 export const getTask = (id: string) => assistant<TaskDetail>("GET", `tasks/${id}`);
 export const approveTask = (id: string, plan: Plan) => assistant("POST", `tasks/${id}/approve`, { plan });
+/** The AI does the call alone, and rings the person when it is done. */
+export const runTask = (id: string, plan: Plan) => assistant<{ id: string }>("POST", `tasks/${id}/run`, { plan });
+export const newRingKey = async () => (await assistant<{ key: string }>("POST", "ring-key", {})).key;
+export const getCallback = (id: string) => assistant<Callback>("GET", `callbacks/${id}`);
+export const finishCallback = (id: string) => assistant<Callback>("POST", `callbacks/${id}/finish`, {});
+export const closeCallback = (id: string) => assistant("POST", `callbacks/${id}/close`, {});
+/** The talk itself works the same in both cases. */
+export const WIRES = {
+  call: { start: (kind: Kind, task?: string) => startTalk(kind, task), turn: (id: string, turn: Parameters<typeof takeTurn>[1]) => takeTurn(id, turn), finish: (id: string): Promise<unknown> => finishTalk(id) },
+  back: { start: (id: string) => assistant<Turn & { id: string }>("POST", `callbacks/${id}/start`, {}), turn: (id: string, turn: object) => assistant<Turn>("POST", `callbacks/${id}/turn`, turn), finish: (id: string): Promise<unknown> => finishCallback(id) },
+};
 export const cancelTask = (id: string) => assistant("POST", `tasks/${id}/cancel`, {});
 export const startTalk = (kind: Kind, task?: string) => assistant<Turn & { id: string }>("POST", "sessions", { kind, task });
 export const takeTurn = (id: string, turn: { turn: number; audio?: string; text?: string; interrupted?: boolean }) => assistant<Turn>("POST", `sessions/${id}/turn`, turn);

@@ -12,6 +12,9 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
   const { path } = await params;
   const [area, , action] = path;
 
+  // Ringing a phone needs the app and an account.
+  if (area === "callbacks" || area === "ring-key" || action === "run") return reply({ message: "Not found" }, 404);
+
   const cost = COSTS[`${request.method} ${[area, action].filter(Boolean).join("/")}`];
   const known = await currentGuest();
   if (!known && !(request.method === "POST" && path.length === 1)) return reply({ message: "This demo has ended. Please start again." }, 401);

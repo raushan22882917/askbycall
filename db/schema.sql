@@ -181,3 +181,27 @@ create table if not exists leads (
 );
 create index if not exists leads_user on leads (user_id, updated_at);
 alter table call_sessions add column if not exists lead_id uuid references leads (id) on delete set null;
+
+-- When a call is finished, the AI rings the person in the app, tells the result and writes down what they want next.
+create table if not exists call_backs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users (id) on delete cascade,
+  session_id uuid not null unique references call_sessions (id) on delete cascade,
+  language text not null,
+  lines jsonb not null default '[]',
+  turn int not null default 0,
+  quiet int not null default 0,
+  answer jsonb,
+  created_at timestamptz not null default now(),
+  started_at timestamptz,
+  ended_at timestamptz,
+  closed_at timestamptz
+);
+create index if not exists call_backs_user on call_backs (user_id, created_at);
+-- One key for each phone. It can only ask whether the AI is waiting to talk. Only its hash is kept.
+create table if not exists ring_keys (
+  key_hash text primary key,
+  user_id uuid not null references users (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+create index if not exists ring_keys_user on ring_keys (user_id, created_at);

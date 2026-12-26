@@ -4,6 +4,7 @@ import { AppState, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Vie
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { STATUS } from "@/components/Assistant";
 import { Icon, type IconName } from "@/components/Icon";
+import { ResultCard } from "@/components/ResultCard";
 import { StatusCard } from "@/components/StatusCard";
 import { BAR, colors, Notice, T, Waiting } from "@/components/ui";
 import { getCalls } from "@/lib/api";
@@ -73,6 +74,8 @@ function Dashboard() {
             <T size="title" maxFontSizeMultiplier={1.3} style={{ fontSize: 26, lineHeight: 34 }}>{hello}{me ? `, ${me.first_name}` : ""} 👋</T>
             <T maxFontSizeMultiplier={1.3} color={colors.text2} style={{ fontSize: 16, lineHeight: 22, maxWidth: 250 }}>Let AI handle your calls, so you can focus on what matters.</T>
           </View>
+
+          {all?.callback && <ResultCard key={all.callback.id} waiting={all.callback} />}
 
           <View style={{ flexDirection: "row", gap: 10 }}>
             <Helper art={require("../../../assets/robot-in.png")} title="AI Receptionist" text="Answers your calls when you’re busy or unavailable." tag="Incoming" tagIcon="in" tagColor={GREEN} color={colors.primary} action="Set Up" icon="gear" to="/assistant/incoming" back="linear-gradient(140deg, #cfe4fd 0%, #a9d0fc 100%)" />

@@ -34,7 +34,7 @@ function Tile({ icon, text, on, onPress }: { icon: IconName; text: string; on?: 
 }
 
 /** The running call. Until real calls start, the person plays the other side. */
-export function LiveCall({ call, kind, who, phone, about }: { call: ReturnType<typeof useAssistantCall>; kind: Kind; who: string; phone?: string; about: string }) {
+export function LiveCall({ call, kind, who, phone, about }: { call: ReturnType<typeof useAssistantCall>; kind: Kind | "back"; who: string; phone?: string; about: string }) {
   useKeepAwake();
   const page = useRef<ScrollViewInstance>(null);
   // On a small phone the robot is smaller, so the steps below it stay in view.
@@ -45,11 +45,13 @@ export function LiveCall({ call, kind, who, phone, about }: { call: ReturnType<t
   const [sent, setSent] = useState(0);
   const { live, end, phase, lines, muted, speaker } = call;
   const level = muted && phase === "listening" ? 0 : call.levels.at(-1) ?? 0;
-  const you = kind === "incoming" ? "Caller" : who;
+  const mine = kind === "back"; // The AI talks to the person themself, about a finished call.
+  const title = mine ? "Your AI Calls You" : "AI Calling";
+  const you = mine ? "You" : kind === "incoming" ? "Caller" : who;
 
   const back = () => {
     if (words) return setWords(false);
-    Alert.alert("End this call?", "The report is written from what was said so far.", [{ text: "Keep talking", style: "cancel" }, { text: "End call", style: "destructive", onPress: end }]);
+    Alert.alert("End this call?", mine ? "Your AI saves what you said so far." : "The report is written from what was said so far.", [{ text: "Keep talking", style: "cancel" }, { text: "End call", style: "destructive", onPress: end }]);
   };
   // The Android back button does the same as the arrow, so a call is never left running unseen.
   useEffect(() => {
@@ -66,7 +68,7 @@ export function LiveCall({ call, kind, who, phone, about }: { call: ReturnType<t
   const task = (
     <View accessible style={[box.card, look.task]}>
       <View style={box.badge}><Icon name={kind === "incoming" ? "note" : "calendar"} /></View>
-      <View style={{ flex: 1 }}><T size="strong">Task</T><T size="small" color={colors.text2} numberOfLines={4}>{about}</T></View>
+      <View style={{ flex: 1 }}><T size="strong">{mine ? "Finished call" : "Task"}</T><T size="small" color={colors.text2} numberOfLines={4}>{about}</T></View>
     </View>
   );
   const face = (
@@ -79,9 +81,9 @@ export function LiveCall({ call, kind, who, phone, about }: { call: ReturnType<t
 
   if (!live)
     return (
-      <Flow title="AI Calling" foot={null}>
+      <Flow title={title} foot={null}>
         {still}{face}
-        <View style={{ alignItems: "center", gap: 4 }}><T size="title">Writing the report</T><T color={colors.text2} style={look.middle}>Checking every detail against the words of the call.</T></View>
+        <View style={{ alignItems: "center", gap: 4 }}><T size="title">{mine ? "Saving your answer" : "Writing the report"}</T><T color={colors.text2} style={look.middle}>{mine ? "Writing down what you want next." : "Checking every detail against the words of the call."}</T></View>
         <Steps names={STEPS} at={2} />
         <View style={{ alignItems: "center" }}><Waiting /></View>
       </Flow>
@@ -109,7 +111,7 @@ export function LiveCall({ call, kind, who, phone, about }: { call: ReturnType<t
     );
 
   return (
-    <Flow page={page} title="AI Calling" onBack={back} foot={(
+    <Flow page={page} title={title} onBack={back} foot={(
       <>
         <Notice text={call.problem?.message} />
         <Pressable accessibilityRole="button" accessibilityLabel="End call" onPress={end} style={({ pressed }) => [look.end, pressed && { opacity: 0.85 }]}>
@@ -124,7 +126,7 @@ export function LiveCall({ call, kind, who, phone, about }: { call: ReturnType<t
       </>
     )}>
       {still}
-      <View style={look.pill}><Icon name={kind === "incoming" ? "in" : "out"} size={18} /><T size="strong" style={{ fontSize: 15 }}>{kind === "incoming" ? "Incoming test call" : "Outgoing test call"}</T></View>
+      <View style={look.pill}><Icon name={kind === "outgoing" ? "out" : "in"} size={18} /><T size="strong" style={{ fontSize: 15 }}>{mine ? "Call in the app" : kind === "incoming" ? "Incoming test call" : "Outgoing test call"}</T></View>
       {face}
       <View style={{ alignItems: "center", gap: 2 }}>
         <View style={look.pill}>
@@ -133,7 +135,7 @@ export function LiveCall({ call, kind, who, phone, about }: { call: ReturnType<t
         </View>
         <T size="title" style={look.middle}>{who}</T>
         {!!phone && <T color={colors.text2}>{phone}</T>}
-        <T size="small" color={colors.text2} style={look.middle}>{kind === "incoming" ? "You play the caller" : "No real phone rings. You play this person"}</T>
+        <T size="small" color={colors.text2} style={look.middle}>{mine ? "Ask about the call, or say what to do next" : kind === "incoming" ? "You play the caller" : "No real phone rings. You play this person"}</T>
       </View>
       {task}
       <Steps names={STEPS} at={phase === "connecting" ? 0 : 1} />

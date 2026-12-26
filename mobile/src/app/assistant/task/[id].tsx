@@ -1,15 +1,17 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, BackHandler, View, type ScrollViewInstance } from "react-native";
+import { Alert, BackHandler, Image, View, type ScrollViewInstance } from "react-native";
 import { Back, Trouble } from "@/components/Assistant";
 import { CallDetails, SOON, TASK_STEPS } from "@/components/CallDetails";
 import { box, Flow, Part, Steps, Toggle } from "@/components/Flow";
 import { Icon, type IconName } from "@/components/Icon";
 import { LiveCall } from "@/components/LiveCall";
 import { Forward } from "@/components/Intro";
-import { colors, Field, Notice, Page, Quiet, Rule, T, Waiting } from "@/components/ui";
+import { Button, colors, Field, Notice, Page, Quiet, Rule, T, Waiting } from "@/components/ui";
+import Ring from "../../../../modules/ring";
 import { explain, Problem } from "@/lib/api";
-import { approveTask, cancelTask, getTask, LANGUAGES, type Action, type Plan, type TaskDetail } from "@/lib/assistant";
+import { approveTask, cancelTask, getTask, LANGUAGES, runTask, type Action, type Plan, type TaskDetail } from "@/lib/assistant";
+import { letItRing } from "@/lib/ring";
 import { useAssistantCall } from "@/lib/useAssistantCall";
 
 const ACTIONS: [Action, string][] = [["book", "Book or order"], ["change", "Change a booking"], ["cancel", "Cancel a booking"]];
@@ -21,6 +23,7 @@ export default function Task() {
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(1); // The details were just written, so the script is first.
+  const [away, setAway] = useState<"" | "ring" | "home">(""); // The AI makes the call alone.
   const page = useRef<ScrollViewInstance>(null);
   const call = useAssistantCall(useCallback((talk: string) => router.replace({ pathname: "/assistant/talk/[id]", params: { id: talk } }), []));
 
@@ -41,6 +44,22 @@ export default function Task() {
 
   if (!idle) return <LiveCall call={call} kind="outgoing" who={plan?.contact ?? "The other person"} phone={plan?.phone} about={plan?.purpose ?? ""} />;
   if (!task || !plan) return <Page><Back />{problem ? <Notice text={problem.message} /> : <Waiting />}</Page>;
+
+  if (away)
+    return (
+      <Flow title="Your AI is on it" foot={<Forward text="Go to Home" arrow={false} onPress={() => router.replace("/")} />}>
+        <View style={{ alignItems: "center", gap: 12, paddingTop: 24 }}>
+          <Image source={require("../../../../assets/robot-round.png")} style={{ width: 148, height: 148, borderRadius: 74, borderWidth: 3, borderColor: colors.white }} accessible={false} />
+          <T size="title" style={{ textAlign: "center" }}>{away === "ring" ? "Put your phone down" : "You can leave now"}</T>
+          <T color={colors.text2} style={{ textAlign: "center" }}>{away === "ring" ? `Your AI talks to ${plan.contact} now. Your phone rings when it is done, and you tell it what to do next.` : `Your AI talks to ${plan.contact} now. The result waits on the home page.`}</T>
+        </View>
+        <View style={[box.card, { flexDirection: "row", gap: 12 }]}><Icon name="info" /><T style={{ flex: 1 }}>This is a test. A second AI plays {plan.contact}, so nothing real is booked.</T></View>
+        {away === "ring" && Ring && !Ring.canFill() && (
+          <View style={[box.card, { gap: 12 }]}><T>Your phone may not show the ringing screen while it is locked.</T><Button text="Allow it" onPress={() => Ring?.askFill()} /></View>
+        )}
+        {away === "home" && Ring && <Notice text="Notifications are off for AskByCall, so your phone cannot ring." />}
+      </Flow>
+    );
 
   const set = (part: Partial<Plan>) => setPlan({ ...plan, ...part });
   const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
@@ -67,6 +86,19 @@ export default function Task() {
     }
     setBusy(false);
   }
+  async function alone() {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const rings = await letItRing().catch(() => false); // Without it the result still waits on the home page.
+      await runTask(id, plan!);
+      if (rings) Ring?.watch();
+      setAway(rings ? "ring" : "home");
+    } catch (error) {
+      setProblem(explain(error));
+    }
+    setBusy(false);
+  }
   const askCancel = () =>
     Alert.alert("Delete this task?", "The AI will not make the call. The plan is removed.", [
       { text: "Keep it", style: "cancel" },
@@ -80,8 +112,9 @@ export default function Task() {
     <Flow page={page} title={["Task Details", "Call Script", "Review & Start Call"][step]} onBack={() => go(step - 1)} side={<Quiet text="Delete" label="Delete this task" color={colors.errorText} onPress={askCancel} style={{ paddingHorizontal: 0 }} />}
       foot={step < 2 ? <Forward text="Next" arrow={false} onPress={next} /> : (
         <>
-          <T size="small" color={colors.text2} style={{ textAlign: "center" }}>No real phone rings yet. You play {plan.contact}.</T>
-          <Forward text={busy ? "Starting" : "Start AI Call"} icon="call" arrow={false} disabled={busy} onPress={next} />
+          <Forward text={busy ? "Starting" : "Do It and Ring Me"} icon="bell" arrow={false} disabled={busy} onPress={() => void alone()} />
+          <Quiet text={`I play ${plan.contact} myself`} disabled={busy} onPress={next} />
+          <T size="small" color={colors.text2} style={{ textAlign: "center" }}>A test: a second AI plays the other side.</T>
         </>
       )}>
       <Steps names={TASK_STEPS} at={step} />

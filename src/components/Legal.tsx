@@ -11,7 +11,7 @@ export async function Legal({ title, parts }: { title: string; parts: readonly (
       <Header user={user} />
       <main className="wrap legal">
         <h1>{title}</h1>
-        <p className="meta">AskByCall, last changed on 25 December 2026</p>
+        <p className="meta">AskByCall, last changed on 26 December 2026</p>
         {parts.map(([heading, text]) => (
           <section key={heading}>
             <h2>{heading}</h2>

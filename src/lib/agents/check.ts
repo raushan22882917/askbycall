@@ -134,7 +134,8 @@ export function futureDate(value: string | null, today: string, heard: string) {
 
 /** Our label for the person in the script sometimes slips into a report. */
 export const noLabel = (text: string) =>
-  text.replace(/\b(?:[Tt]he )?OTHER\b(?: person\b)?/g, (_, at: number) => (/[\u0900-\u097f]/.test(text) ? "सामने वाले" : /(^|[.!?]\s+)$/.test(text.slice(0, at)) ? "The other person" : "the other person"));
+  text.replace(/\b(?:[Tt]he )?OTHER\b(?: person\b)?/g, (_, at: number) => (/[\u0900-\u097f]/.test(text) ? "सामने वाले" : /(^|[.!?]\s+)$/.test(text.slice(0, at)) ? "The other person" : "the other person"))
+    .replace(/(^|[।.!?]\s*)अन्य (?=(?:ने|को|से|का|की|के) )/g, "$1सामने वाले "); // The label, translated by the model.
 
 const MONTHS = "January February March April May June July August September October November December".split(" ");
 
@@ -147,6 +148,20 @@ export function rightYears(written: string, heard: string, today: string): strin
     return `${day}${away < -6 ? year + 1 : away > 6 ? year - 1 : year}`;
   });
 }
+const DAYS = "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split(" ");
+/** "Monday, 29 December" when Monday is the 28th. People say the weekday, and the model works out the date, so the weekday wins. */
+export function rightDays(written: string, today: string): string {
+  const start = Date.parse(`${today}T00:00:00Z`);
+  return written.replace(new RegExp(`\\b(${DAYS.join("|")})(,? )(\\d{1,2}) (${MONTHS.join("|")})( \\d{4})?\\b`, "g"), (whole, name, gap, date, month, wrote) => {
+    const year = Number(wrote ?? today.slice(0, 4));
+    // Without a year it may be early next year.
+    const right = (at: number) => new Date(Date.UTC(at, MONTHS.indexOf(month), Number(date))).getUTCDay() === DAYS.indexOf(name);
+    if (right(year) || (!wrote && right(year + 1))) return whole;
+    const near = Array.from({ length: 7 }, (_, i) => new Date(start + i * 86_400_000)).find((day) => day.getUTCDay() === DAYS.indexOf(name))!;
+    return `${name}${gap}${near.getUTCDate()} ${MONTHS[near.getUTCMonth()]}${wrote ? ` ${near.getUTCFullYear()}` : ""}`;
+  });
+}
+
 /** "2026-12-27T18:00:00" as people write it: "27 December 2026, 6 PM". */
 const plainDates = (text: string) =>
   text.replace(/\b(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?(?!\d)/g, (whole, year, month, day, hour, minute) => {

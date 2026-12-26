@@ -8,9 +8,10 @@ import { colors, Notice, Page, Rule, T, Waiting } from "@/components/ui";
 import { explain, logOut } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useOverview } from "@/lib/useOverview";
+import Ring from "../../../modules/ring";
 import SimCalls from "../../../modules/simcalls";
 
-const PER_DAY = 25; // The same number as on the server, in src/lib/agents/sessions.ts.
+const PER_DAY = 40; // The same number as on the server, in src/lib/agents/sessions.ts.
 const edit = () => router.push("/account/edit");
 
 export default function Profile() {
@@ -33,6 +34,7 @@ export default function Profile() {
     ["robot", "AI Receptionist Settings", { pathname: "/assistant/incoming", params: { change: "yes" } }],
     ["chat", "What Callers Hear Now", "/assistant/status", all?.settings.status?.text],
     ...(SimCalls?.isPossible() ? [["in", "Calls on Your SIM", "/assistant/simcalls", SimCalls.isOn() ? "On" : "Off"] as [IconName, string, Href, string]] : []),
+    ...(Ring ? [["bell", "Ring Me When Done", "/account/ring", Ring.isOn() ? "On" : "Off"] as [IconName, string, Href, string]] : []),
     ["translate", "Name & Language", "/account/edit"],
     ["shield", "Privacy & Security", "/account/privacy"],
     ["help", "Help & Support", "/account/help"],

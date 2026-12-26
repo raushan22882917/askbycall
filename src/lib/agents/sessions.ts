@@ -15,6 +15,7 @@ import { againstTheRules } from "./rules";
 import { isScene, OTHER_VOICE, OWN, playing, scenePlan, SCENES, writePart } from "./scenes";
 import { dictate, listen, speak, think } from "./speech";
 import { translate, withMeaning } from "./translate";
+import { ringAbout, waitingCallback } from "./callbacks";
 import { ACTIONS, type Agent, type Kind, type Plan, type Report, type Said } from "./types";
 import { noted, summed, type Done } from "./work";
 
@@ -25,15 +26,15 @@ const ALL_PER_DAY = 400; // for the whole app, so the cost has a ceiling
 const PLANS_PER_DAY = 40;
 const LONGEST = 5 * 60; // seconds
 const MOST_SOUND = 30 * 32_000; // Sarvam takes 30 seconds at once.
-const LOCK = 7002;
+export const LOCK = 7002;
 
 const GONE = { problem: "This is no longer here." };
 const FAILED = { problem: "The assistant could not answer. Please try again." };
 const AGENTS = { incoming, outgoing } as unknown as Record<Kind, Agent<unknown, Report>>;
 
-const log = (what: string, error: unknown) => console.error(`${what} failed:`, error instanceof Error ? error.message : "unknown error");
+export const log = (what: string, error: unknown) => console.error(`${what} failed:`, error instanceof Error ? error.message : "unknown error");
 
-async function overLimit(user: User, name: string, limit: number) {
+export async function overLimit(user: User, name: string, limit: number) {
   const key = `${name}:${user.id}`;
   await query("insert into auth_attempts (key) values ($1)", [key]);
   const [{ count }] = await query<{ count: number }>("select count(*)::int as count from auth_attempts where key = $1 and at > now() - interval '1 day'", [key]);
@@ -201,7 +202,7 @@ const forgetTask = (user: User, id: string) =>
 
 // ---- Conversations ----
 
-export async function startSession(user: User, kind: Kind, taskId?: unknown, scene?: string, part?: string) {
+export async function startSession(user: User, kind: Kind, taskId?: unknown, scene?: string, part?: string, /** Nobody listens, so nothing is voiced. */ alone = false) {
   let context: unknown;
   if (kind === "outgoing") {
     if (!isUuid(taskId)) return GONE;
@@ -210,7 +211,7 @@ export async function startSession(user: User, kind: Kind, taskId?: unknown, sce
     if (task.status !== "approved") return { problem: "Check and approve the plan first." };
     // The written permissions decide, not the plan's own copy.
     const allowed = await query<{ action: string }>("select action from call_permissions where task_id = $1 and user_id = $2 and decision = 'allowed'", [taskId, user.id]);
-    context = { name: user.first_name, reader: user.language, ...(scene && { scene, part }), plan: { ...task.plan, allowed: ACTIONS.filter((action) => allowed.some((row) => row.action === action)) } };
+    context = { name: user.first_name, reader: user.language, ...(scene && { scene, part }), ...(alone && { ring: true }), plan: { ...task.plan, allowed: ACTIONS.filter((action) => allowed.some((row) => row.action === action)) } };
   } else {
     context = { name: user.first_name, reader: user.language, ...(await getSettings(user)) };
   }
@@ -228,13 +229,13 @@ export async function startSession(user: User, kind: Kind, taskId?: unknown, sce
     return session;
   });
   if ("problem" in started) return started;
-  const { result: audio, done } = await noted(() => voiced(greeting, agent.voice, language));
+  const { result: audio, done } = await noted(async () => (alone ? null : voiced(greeting, agent.voice, language)));
   await noteWork(started.id, done);
   return { id: started.id, turn: 0, say: greeting, language, end: false, audio };
 }
 
 /** If the voice fails, the words still reach the screen. */
-async function voiced(text: string, voice: string, language: Language, always = false) {
+export async function voiced(text: string, voice: string, language: Language, always = false) {
   try {
     return (await speak(text, voice, language, always)).toString("base64");
   } catch (error) {
@@ -249,10 +250,17 @@ function readSound(audio: unknown) {
   return sound.length >= 6_400 ? sound.subarray(0, sound.length - (sound.length % 2)) : null; // Under 0.2 seconds is only a click.
 }
 
-type Session = { id: string; kind: Kind; context: unknown; language: Language; turn: number; quiet: number; age: number; started_at: string; ended_at: string | null; end_reason: string | null; task_id: string | null };
+/** What the person said: typed words, sound, or nothing. */
+export async function heardIn(input: Record<string, unknown>, language: Language): Promise<Heard> {
+  const sound = readSound(input.audio);
+  const typed = typeof input.text === "string" ? input.text.trim().slice(0, 1000) : "";
+  return typed ? { text: typed } : sound ? listen(sound, language) : { text: input.audio ? "" : null };
+}
+
+type Session = { real: boolean; id: string; kind: Kind; context: unknown; language: Language; turn: number; quiet: number; age: number; started_at: string; ended_at: string | null; end_reason: string | null; task_id: string | null };
 
 async function ownSession(user: User, id: string) {
-  const [session] = await query<Session>("select id, kind, task_id, context, language, turn, quiet, started_at, ended_at, end_reason, extract(epoch from now() - started_at)::int as age from call_sessions where id = $1 and user_id = $2", [id, user.id]);
+  const [session] = await query<Session>("select interaction_id is not null as real, id, kind, task_id, context, language, turn, quiet, started_at, ended_at, end_reason, extract(epoch from now() - started_at)::int as age from call_sessions where id = $1 and user_id = $2", [id, user.id]);
   return session;
 }
 const linesOf = (id: string) => query<Said>("select speaker, content, translation, language, cut from call_transcripts where session_id = $1 order by no", [id]);
@@ -262,23 +270,21 @@ const noteWork = (id: string, done: Done[]) =>
   done.length ? query("update call_sessions set context = jsonb_set(context, '{work}', coalesce(context->'work', '[]'::jsonb) || $2::jsonb) where id = $1", [id, JSON.stringify(done)]).catch((error) => log("Work note", error)) : null;
 
 /** One turn, with a note of what Sarvam did. */
-export async function takeTurn(user: User, id: string, input: Record<string, unknown>) {
-  const { result, done } = await noted(() => oneTurn(user, id, input));
+export async function takeTurn(user: User, id: string, input: Record<string, unknown>, alone = false) {
+  const { result, done } = await noted(() => oneTurn(user, id, input, alone));
   if (!("problem" in result)) await noteWork(id, done);
   return result;
 }
 
 /** One turn: ears, language, thoughts, voice. `input` has audio, text, or neither when it was silent. */
-async function oneTurn(user: User, id: string, input: Record<string, unknown>) {
+async function oneTurn(user: User, id: string, input: Record<string, unknown>, alone: boolean) {
   const session = await ownSession(user, id);
   if (!session) return GONE;
   if (session.ended_at) return { problem: "This conversation is over." };
   if (input.turn !== session.turn) return { problem: "This part was already answered." };
   const agent = AGENTS[session.kind];
   try {
-    const sound = readSound(input.audio);
-    const typed = typeof input.text === "string" ? input.text.trim().slice(0, 1000) : "";
-    const heard: Heard = typed ? { text: typed } : sound ? await listen(sound, session.language) : { text: input.audio ? "" : null };
+    const heard = await heardIn(input, session.language);
     const said = await linesOf(id);
     const interrupted = input.interrupted === true;
     if (interrupted && said.length) said[said.length - 1].cut = true;
@@ -288,7 +294,7 @@ async function oneTurn(user: User, id: string, input: Record<string, unknown>) {
       think,
       translate,
     );
-    const audio = await voiced(next.ai.content, agent.voice, next.state.language);
+    const audio = alone ? null : await voiced(next.ai.content, agent.voice, next.state.language);
     const saved = await oneAtATime(LOCK, async (run) => {
       const [mine] = await run("update call_sessions set turn = turn + 1, language = $3, quiet = $4, end_reason = $5, ended_at = case when $5::text is null then null else now() end where id = $1 and turn = $2 and ended_at is null returning id", [id, session.turn, next.state.language, next.state.quiet, next.end]);
       if (!mine) return false;
@@ -327,6 +333,50 @@ export async function watchTask(user: User, id: string, input: unknown) {
   }
 }
 
+/**
+ * The AI does the call by itself while the person does something else. A second AI plays the other side, because no real phone rings yet.
+ * `work` runs after the answer is sent. At the end the AI rings the person.
+ */
+export async function runTask(user: User, id: string, input: unknown): Promise<{ problem: string } | { wrong: unknown } | { id: string; work: () => Promise<void> }> {
+  const approved = await approveTask(user, id, input);
+  if (!("id" in approved)) return approved as { problem: string } | { wrong: unknown };
+  try {
+    const started = await startSession(user, "outgoing", id, OWN, await writePart(cleanPlan(input as Record<string, unknown>).plan!, todayInIndia()), true);
+    return "problem" in started ? started : { id: started.id, work: () => playOut(user, started.id) };
+  } catch (error) {
+    log("Other side", error);
+    return FAILED;
+  }
+}
+
+const MOST_TURNS = 24;
+async function playOut(user: User, id: string) {
+  let slips = 0;
+  for (let i = 0; i < MOST_TURNS && slips < 3; i++) {
+    const session = await ownSession(user, id);
+    if (!session || session.ended_at) break;
+    try {
+      const { result: line, done } = await noted(async () => otherLine(session, id));
+      if (!line) { slips++; continue; }
+      const next = await takeTurn(user, id, { turn: session.turn, text: line }, true);
+      await noteWork(id, done);
+      if ("problem" in next) slips++;
+      else if (next.end) break;
+    } catch (error) {
+      log("Call alone", error);
+      slips++;
+    }
+  }
+  // The person is told also when it went wrong, because they are waiting.
+  for (let i = 0; i < 3; i++) if (!("problem" in (await finishSession(user, id)))) return;
+}
+
+async function otherLine(session: Session, id: string) {
+  const talk = (await linesOf(id)).map((line) => ({ role: line.speaker === "ai" ? ("user" as const) : ("assistant" as const), content: line.content }));
+  const line = clean(await think(playing((session.context as { part: string }).part), talk));
+  return line && mustNotSay(line) !== "secret" ? line : null;
+}
+
 /** The next line of the second AI, and what our assistant answers. The assistant hears it like any other person. */
 export async function watchTurn(user: User, id: string, input: Record<string, unknown>) {
   const session = await ownSession(user, id);
@@ -335,9 +385,8 @@ export async function watchTurn(user: User, id: string, input: Record<string, un
   if (session.ended_at) return { problem: "This conversation is over." };
   if (input.turn !== session.turn) return { problem: "This part was already answered." };
   try {
-    const talk = (await linesOf(id)).map((line) => ({ role: line.speaker === "ai" ? ("user" as const) : ("assistant" as const), content: line.content }));
-    const { result: line, done } = await noted(async () => clean(await think(playing(part), talk)));
-    if (!line || mustNotSay(line) === "secret") return FAILED;
+    const { result: line, done } = await noted(() => otherLine(session, id));
+    if (!line) return FAILED;
     const [theirs, next] = await Promise.all([noted(() => voiced(line, OTHER_VOICE, session.language, true)), takeTurn(user, id, { turn: session.turn, text: line })]);
     if ("problem" in next) return next;
     await noteWork(id, [...done, ...theirs.done]);
@@ -376,6 +425,9 @@ export async function finishSession(user: User, id: string, reason?: unknown) {
         if (!keepWords) await run("delete from call_transcripts where session_id = $1", [id]);
         else if (found && found !== "later") await keep(run, found);
       });
+      // The person was not there, so the AI rings them: after a call it did alone, and after a real call to their AI number.
+      const { ring } = session.context as { ring?: boolean };
+      if (ring || (session.real && spoke && keepWords && !(report.kind === "incoming" && report.spam) && (await hasPhone(user)))) await ringAbout(user, id);
       if (found === "later") void extra!.then((more) => more && oneAtATime(LOCK, (run) => keep(run, more))).catch((error) => log("Late minutes", error));
     } catch (error) {
       log("Report", error);
@@ -384,6 +436,8 @@ export async function finishSession(user: User, id: string, reason?: unknown) {
   }
   return (await getSession(user, id)) ?? GONE;
 }
+
+const hasPhone = async (user: User) => (await query("select 1 from ring_keys where user_id = $1 limit 1", [user.id])).length > 0;
 
 /** Reading a price list or menu costs money, so it has its own limit. */
 const PAPERS_PER_DAY = 10;
@@ -495,7 +549,7 @@ export async function setReminder(user: User, id: string, done: boolean) {
 
 /** Everything for the assistants' own page. The two kinds of calls stay apart. */
 export async function overview(user: User) {
-  const [settings, sessions, tasks, reminders, [counts], [leads]] = await Promise.all([
+  const [settings, sessions, tasks, reminders, [counts], [leads], callback] = await Promise.all([
     getSettings(user),
     // Missed means that the AI spoke and nobody answered it.
     query(`select s.id, s.kind, s.task_id, s.started_at, s.context->'plan'->>'contact' as contact, e.summary, e.data->>'urgency' as urgency, e.data->>'status' as status,
@@ -510,6 +564,7 @@ export async function overview(user: User) {
       (select count(*)::int from outgoing_tasks where user_id = $1 and status <> 'cancelled') as outgoing,
       (select count(*)::int from call_sessions s join extracted_information e on e.session_id = s.id where s.user_id = $1 and coalesce(e.data->>'status', '') not in ('no_answer', 'not_done')) as completed`, [user.id]),
     query("select count(*)::int as open, count(*) filter (where data->>'interest' = 'hot')::int as hot from leads where user_id = $1 and stage in ('new', 'contacted')", [user.id]),
+    waitingCallback(user),
   ]);
-  return { settings, sessions, tasks, reminders, counts, leads };
+  return { settings, sessions, tasks, reminders, counts, leads, callback };
 }
