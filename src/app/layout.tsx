@@ -6,10 +6,12 @@ import "./globals.css";
 const anek = Anek_Devanagari({ subsets: ["latin", "devanagari"], axes: ["wdth"], variable: "--font-anek", display: "swap" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://askbycall.autobot360.com"), // For the picture that is shown with a shared link.
   title: { default: "AskByCall: finish the calls you keep avoiding", template: "%s | AskByCall" },
   description: "Tell AskByCall the phone call you keep avoiding. An AI does the talking in 11 languages and writes you a report. Try it without an account.",
   applicationName: "AskByCall",
   openGraph: { siteName: "AskByCall", title: "AskByCall: finish the calls you keep avoiding", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = { themeColor: "#f2f6fe" };

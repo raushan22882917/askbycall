@@ -1,11 +1,30 @@
 # AskByCall
 
+[![AskByCall: finish the calls you keep avoiding](docs/askbycall.png)](https://askbycall.autobot360.com)
+
 Tell it the phone call you keep putting off. You check the plan, the AI has the conversation in a test call, and you get a report. No real phone rings yet.
 
-**Live:** https://askbycall.autobot360.com
-**Watch a call or try it, without an account:** https://askbycall.autobot360.com/demo
-**Android test app:** https://askbycall.autobot360.com/download/askbycall.apk
+**Live:** https://askbycall.autobot360.com  
+**Watch a call or try it, without an account:** https://askbycall.autobot360.com/demo  
+**Demo video:** https://youtu.be/DJCzu2VfkSM  
+**Android test app:** https://askbycall.autobot360.com/download/askbycall.apk  
 **Track:** Stop Procrastinating, Sarvam Year-End Hackathon 2026
+
+## See it
+
+**1. Watch a call.** A second AI plays the clinic. AskByCall turns down 3 PM, because the limit was after 5 PM.
+
+[![A live test call between AskByCall and Rao Clinic, with every line written out](docs/watch-a-call.png)](https://askbycall.autobot360.com/demo)
+
+**2. Read the report.** The हो गया ("done") stamp appears only with the other person's own words as proof.
+
+<img src="docs/report.png" width="560" alt="The report of the same test call: booked for 6 PM for 500 rupees, with the clinic's own words underlined">
+
+**3. The same in the Android app.** Here we typed the clinic's answers.
+
+![Three screens of the Android test app: the plan, the live conversation and the call summary](docs/android-app.png)
+
+These are test calls. Rao Clinic and Asha are made up.
 
 ## What works today
 
