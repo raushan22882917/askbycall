@@ -10,6 +10,29 @@ Tell it the phone call you keep putting off. You check the plan, the AI has the 
 **Android test app:** https://askbycall.autobot360.com/download/askbycall.apk  
 **Track:** Stop Procrastinating, Sarvam Year-End Hackathon 2026
 
+**Jump to:** [Try it in 60 seconds](#try-it-in-60-seconds) · [What works today](#what-works-today) · [How it uses Sarvam](#how-it-uses-sarvam) · [Safety](#safety) · [Run it](#run-the-website-and-server)
+
+## The problem
+
+Book the check-up. Ask if the phone is repaired. Find out the price. These are short calls, and still easy to put off for days.
+
+A to-do app only reminds you of the call. AskByCall has the conversation, and shows you the other person's own words as proof.
+
+## Try it in 60 seconds
+
+No account, no app, nothing to install. Turn your sound on.
+
+1. Open **[the demo page](https://askbycall.autobot360.com/demo)**. "Watch a call" and "Book a check-up" are already chosen.
+2. Press **Watch this call**. AskByCall talks to Rao Clinic, played by a second AI. It is not a recording: both sides find their words live.
+3. Listen for the limit. Asha wants a time after 5 PM. The clinic offers 3 PM first, and AskByCall asks for a later time.
+4. Read the report. Look for the **हो गया** ("done") stamp, the clinic's own words under each answer, and the second check by Sarvam Prism.
+
+**Have two more minutes?**
+
+- **Hear it in Hindi:** choose **Ask a shop** or **Follow up on a repair**. The report is in English, with the Hindi words and their meaning.
+- **Try to trick it:** open **AI Caller**, pick an example, press **Make the plan**, then **Start and type**. You play the clinic. Offer a time outside the limits, or ask for an advance payment.
+- **Call the receptionist:** open **AI Receptionist** and say you have a parcel to deliver at 6 PM.
+
 ## See it
 
 **1. Watch a call.** A second AI plays the clinic. AskByCall turns down 3 PM, because the limit was after 5 PM.
@@ -45,18 +68,27 @@ Both assistants work in the browser on the Try it page, without an account, and 
 
 ## How it uses Sarvam
 
-| Product | Job | Code |
-|---|---|---|
-| Saaras (`saaras:v4`) | Turns speech into text and finds the language | `src/lib/agents/speech.ts` |
-| Sarvam 105B | Holds the talk (`sarvam-105b-conversations`), writes plans and reports (`sarvam-105b`) | `src/lib/agents`, `src/lib/sarvam.ts` |
-| Bulbul (`bulbul:v4-flash`) | The voice of the assistants | `src/lib/agents/speech.ts` |
-| Dictate | Turns a spoken request into clean text, without the ums and corrections | `src/lib/agents/speech.ts` |
-| Sarvam Prism (`sarvam-prism`) | The second opinion: is this booking really confirmed, is this a scam call, is someone in danger | `src/lib/agents/judge.ts` |
-| Document AI | Reads a price list or menu for the receptionist | `src/lib/agents/paper.ts` |
-| Token Factory (`gemma4`) | The backup when 105B is busy, so a call does not break off | `src/lib/sarvam.ts`, `src/lib/agents/speech.ts` |
-| Managed Agents | Picks what to do first from your open calls. Each session is deleted right after | `src/lib/planner.ts` |
-| Sarvam Translate (`sarvam-translate:v1`) | Shows each line in your language, and gives our safety checks the English of nine languages | `src/lib/agents/translate.ts` |
-| Voice Agents | The practice call | `src/components/usePracticeCall.ts` |
+Ten Sarvam products, each with a real job. The first four are at work in the calls you can watch.
+
+| Sarvam product | What it does here | Where you see it | Code |
+|---|---|---|---|
+| **Sarvam 105B** | Holds the conversation (`sarvam-105b-conversations`), and writes the plan and the report (`sarvam-105b`) | Every call | [`speech.ts`](src/lib/agents/speech.ts), [`outgoing.ts`](src/lib/agents/outgoing.ts) |
+| **Bulbul** (`bulbul:v4-flash`) | The voices of the assistants | Every call | [`speech.ts`](src/lib/agents/speech.ts) |
+| **Sarvam Translate** (`sarvam-translate:v1`) | Shows each line in your language, and gives our safety checks the English of nine languages | "It means" in the Hindi calls | [`translate.ts`](src/lib/agents/translate.ts) |
+| **Sarvam Prism** (`sarvam-prism`) | The second opinion: is this booking really confirmed, is this a scam call, is someone in danger | "Second check" in the report | [`judge.ts`](src/lib/agents/judge.ts) |
+| **Saaras** (`saaras:v4`) | Turns speech into text and finds the language | AI Caller and AI Receptionist, when you speak | [`speech.ts`](src/lib/agents/speech.ts) |
+| **Dictate** | Turns a spoken request into clean text, without the ums and corrections | The **Speak** button of AI Caller | [`speech.ts`](src/lib/agents/speech.ts) |
+| **Token Factory** (`gemma4`) | The backup when 105B is busy, so a call does not break off | Nowhere, if all goes well | [`sarvam.ts`](src/lib/sarvam.ts) |
+| **Document AI** | Reads a price list or menu from a photo or PDF | AI Receptionist, with an account | [`paper.ts`](src/lib/agents/paper.ts) |
+| **Managed Agents** | Picks what to do first from your open calls. Each session is deleted right after | Dashboard, with an account | [`planner.ts`](src/lib/planner.ts) |
+| **Voice Agents** | Practises the call with you | Practice call, with an account | [`usePracticeCall.ts`](src/components/usePracticeCall.ts) |
+
+**What happens in one call**
+
+1. **Plan.** 105B turns your request into questions, limits and permissions. Plain code checks it, and you approve it.
+2. **Talk.** Saaras listens, 105B answers, Bulbul speaks. Rules in code stop it from giving a code or password, making a promise, or saying it is a person.
+3. **Report.** 105B writes the answers and names the line that proves each one. Code compares every day, time and price with the words of the call.
+4. **Second opinion.** Prism reads only the lines around the booking. If it doubts the yes, nothing counts as booked.
 
 ## Safety
 

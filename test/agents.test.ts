@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { broken, careful, doneLine, fixNumbers, futureDate, madeUpNumber, orNull, plainlyRefuses, refusesNotes, saidDays } from "../src/lib/agents/check";
 import { nextReply, type Heard } from "../src/lib/agents/engine";
 import { followLanguage, LANGUAGES, languages, writtenIn } from "../src/lib/agents/language";
-import { cleanPlan, collected, copied, inRupees, falseYes, fillMissed, finishReport, mixedUp, namedLanguage, otherDay, reallySaid } from "../src/lib/agents/outgoing";
+import { cleanPlan, collected, copied, settled, hindiInEnglish, inRupees, falseYes, fillMissed, finishReport, mixedUp, namedLanguage, otherDay, reallySaid } from "../src/lib/agents/outgoing";
 import { translateLines, withMeaning } from "../src/lib/agents/translate";
 import type { OutgoingContext, Plan, Said } from "../src/lib/agents/types";
 
@@ -228,10 +228,24 @@ test("our own instructions never reach the report", () => {
   assert.equal(copied(null, rules, ""), false);
 });
 
+test("Hindi in English letters is noticed", () => {
+  assert.equal(hindiInEnglish("Yes, 5 kilo wali atthais rupaye ki thaili is in stock."), true);
+  assert.equal(hindiInEnglish("Yes, 5 kg atta is in stock at Aapki Dukaan."), false);
+  assert.equal(hindiInEnglish("Sharma ji ki Dukaan is open until 9 PM."), false);
+  assert.equal(hindiInEnglish(null), false);
+});
+
 test("an English report says rupees", () => {
   const read = { price: "260 रुपये", next: null, line_1: 4 };
   inRupees(read);
   assert.deepEqual(read, { price: "260 rupees", next: null, line_1: 4 });
+});
+
+test("a settled call has no next step", () => {
+  assert.equal(settled("Nothing to do.", false), null);
+  assert.equal(settled("Confirm the booked check-up with the clinic.", true), null);
+  assert.equal(settled("Confirm the time by Monday.", false), "Confirm the time by Monday.");
+  assert.equal(settled("Bring the old reports.", true), "Bring the old reports.");
 });
 
 test("a repaired phone is collected, not brought", () => {
@@ -239,6 +253,10 @@ test("a repaired phone is collected, not brought", () => {
   assert.equal(collected("Bring the phone on Monday at 4 PM.", said("It will be ready on Monday at 4 PM.")), "Collect the phone on Monday at 4 PM.");
   assert.equal(collected("Bring the old reports", said("It is ready. Please bring the old reports.")), "Bring the old reports");
   assert.equal(collected("Bring the old reports", said("आपकी रिपोर्ट तैयार है, पुरानी रिपोर्ट लेकर आइए।")), "Bring the old reports");
+  assert.equal(collected("Bring any old reports if needed.", said("The check-up is booked for 6 PM.")), null);
+  assert.equal(collected("Collect the receipt for the check-up.", said("The check-up is booked for 6 PM.")), null);
+  assert.equal(collected("Collect the phone on Monday.", said("यह सोमवार को तैयार हो जाएगा।")), "Collect the phone on Monday.");
+  assert.equal(collected("Call them on Monday.", said("Please call on Monday.")), "Call them on Monday.");
   assert.equal(collected(null, said("Yes.")), null);
 });
 

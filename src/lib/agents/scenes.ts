@@ -14,7 +14,7 @@ export const SCENES = {
   shop: {
     request: "Gupta Store se pucho 5 kg atta hai kya, aur kitne ka hai",
     plan: () => ({ contact: "Gupta Store", purpose: "Asha wants to know if 5 kg atta is in stock and what it costs", questions: ["Is 5 kg atta in stock?", "How much does it cost?", "Until what time is the shop open today?"], language: "hi", limits: "", allowed: [], reason: "Buying atta" }),
-    plays: "You run Gupta Store, a small grocery shop. You speak everyday Hindi, in Devanagari. The 5 kg bag of atta is in stock and costs 260 rupees. The shop is open until 9 at night.",
+    plays: "You run Gupta Store, a small grocery shop. You speak everyday Hindi, in Devanagari. The 5 kg bag of flour is in stock and costs 260 rupees. In Hindi flour is आटा, so you say: 5 किलो आटा. The shop is open until 9 at night.",
   },
   repair: {
     request: "City Mobile se pucho mera phone repair hua ya nahi",
