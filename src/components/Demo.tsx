@@ -5,8 +5,10 @@ import type { Language } from "@/lib/agents/language";
 import type { SceneName } from "@/lib/agents/scenes";
 import type { Action, IncomingReport, Kind, OutgoingReport, Plan } from "@/lib/agents/types";
 import type { Job } from "@/lib/agents/work";
+import { todayInIndia } from "@/lib/validate";
 import { CARRIED_TASK } from "./carried";
 import { ask, hearNote, makePlan, Refused, useAssistantTalk, type Said, type Talked } from "./useAssistantTalk";
+import { ReportActions } from "./ReportActions";
 import { useWatch, type Part } from "./useWatch";
 
 const SAMPLES = [
@@ -103,6 +105,7 @@ function Outcome({ talked, you, watched, madeUp, onAgain, onDeleted }: { talked:
           </div>
         )}
       </div>
+      <ReportActions id={talked.id} report={r} called={todayInIndia()} today={todayInIndia()} about={{ who: r.kind === "incoming" ? r.caller_name ?? r.organization ?? "A caller" : capital(you), test: true, played: watched }} />
       {madeUp && <p className="hint">Do not plan with these details. Nobody real was asked.</p>}
       {talked.work.length > 0 && (
         <section className="work">

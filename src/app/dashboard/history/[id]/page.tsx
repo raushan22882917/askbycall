@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deleteAnswered } from "@/app/actions";
+import { ReportActions } from "@/components/ReportActions";
 import { ReminderList } from "@/components/ReminderList";
 import { finishSession, getSession } from "@/lib/agents/sessions";
 import type { Report, Said } from "@/lib/agents/types";
 import { KINDS, length, type CallKind } from "@/lib/figures";
 import { query } from "@/lib/db";
 import { requireUser } from "@/lib/session";
-import { isUuid } from "@/lib/validate";
+import { isUuid, todayInIndia } from "@/lib/validate";
 
 export const metadata: Metadata = { title: "Call" };
 
@@ -18,8 +19,8 @@ const STATUS = { done: "Done", partly: "Partly done", not_done: "Not done", no_a
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   const { id } = await params;
-  const [found] = isUuid(id) ? await query<{ at: string; kind: CallKind; running: boolean }>(
-    `select to_char(started_at at time zone 'Asia/Kolkata', 'FMDD Mon YYYY, FMHH12:MI AM') as at, ended_at is null as running,
+  const [found] = isUuid(id) ? await query<{ at: string; day: string; kind: CallKind; running: boolean }>(
+    `select to_char(started_at at time zone 'Asia/Kolkata', 'FMDD Mon YYYY, FMHH12:MI AM') as at, to_char(started_at at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as day, ended_at is null as running,
             case when interaction_id is not null then 'phone' when kind = 'outgoing' then 'practice' else 'app' end as kind
        from call_sessions where id = $1 and user_id = $2`, [id, user.id]) : [];
   if (!found) notFound();
@@ -49,6 +50,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           {report.kind === "outgoing" && report.answers.length > 0 && <dl className="facts">{report.answers.map(({ question, answer }) => <div key={question}><dt dir="auto">{question}</dt><dd dir="auto">{answer ?? "Not answered"}</dd></div>)}</dl>}
           {report.kind === "incoming" && report.actions.length > 0 && <><h2>What to do</h2><ul className="steps">{report.actions.map((action) => <li key={action} dir="auto">{action}</li>)}</ul></>}
           {report.check.length > 0 && <p className="hint">Please check with them: {report.check.join(", ")}</p>}
+          {!("problem" in call) && <ReportActions id={id} report={report} called={found.day} today={todayInIndia()} about={{ who: (report.kind === "incoming" ? report.caller_name ?? report.organization : call.contact) ?? "A caller", test: found.kind !== "phone" }} />}
         </section>
       )}
       {!("problem" in call) && call.reminders.length > 0 && (

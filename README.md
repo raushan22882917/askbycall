@@ -62,6 +62,7 @@ These are test calls. Rao Clinic and Asha are made up.
 - **Translate Call:** the AI talks to the other person in their language. After the call you read every line in your own language too.
 - **Practice call:** the AI practises the call you avoid with you. You play the other side. This one is in Hindi or English, and also works on the website.
 - **Report:** a short summary, the answers in the other person's own words, and things to do. Details that do not match the words of the call are marked for you to check. A booking counts only when a second model agrees that the other person clearly said yes.
+- **Add to calendar and Share:** the report on the website puts the day and time in Google, Apple or Outlook calendar, or goes to someone as text. An entry says "Booked" only with proof, and "Test" for a test call.
 - **Sales and scam calls:** the AI Receptionist marks them, and makes no reminder or lead from them.
 - **Teach it with a photo:** the AI Receptionist reads your price list or menu from a photo or PDF. You check the text before it is saved.
 - **What should I do first?** An agent picks three from your open calls and reminders, with a first tiny step for each.

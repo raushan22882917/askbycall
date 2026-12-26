@@ -254,6 +254,10 @@ fieldset:disabled { opacity: 0.6; }
 .facts dt { color: var(--text-2); }
 .proof-box { display: grid; gap: 8px; margin-top: 20px; padding: 20px 20px 16px; border-radius: 8px; background: var(--bg-2); }
 .result .row { margin-top: 24px; }
+.report-acts { display: grid; gap: 16px; margin-top: 24px; }
+.report-acts .row { margin: 0; }
+.report-acts .which { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 10px; }
+.report-acts .hint:empty { display: none; }
 .talk-title { margin: 48px 0 8px; }
 
 @media (max-width: 900px) {
