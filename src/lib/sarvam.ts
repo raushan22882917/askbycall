@@ -10,6 +10,9 @@ export class Busy extends Error {}
 /** An open model that Sarvam runs in Token Factory. It steps in when 105B is busy or down, so a person is not left without an answer. */
 export const BACKUP = "gemma4";
 
+/** Most answers need under 800 tokens. Sometimes the model writes blank lines until it is cut off, so the first try is cut off early. The next tries have room for a long answer. */
+const USUAL = 1500;
+
 /**
  * Asks Sarvam 105B for an answer in a fixed shape. It is sometimes busy, and sometimes sends broken or blank answers,
  * so it is asked twice, and then the backup model once. A blank answer is never used. `again` means that our checks refused its last answer.
@@ -17,7 +20,7 @@ export const BACKUP = "gemma4";
 export async function ask<T>(name: string, properties: Record<string, unknown>, mustHave: (keyof T)[], system: string, user: string, again = false): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
-      const answer = await askOnce<T>(attempt === 3 ? BACKUP : "sarvam-105b", name, properties, system, user, attempt === 1 && !again ? 0.1 : 0.4); // A broken answer comes back the same when nothing changes.
+      const answer = await askOnce<T>(attempt === 3 ? BACKUP : "sarvam-105b", name, properties, system, user, attempt === 1 && !again ? 0.1 : 0.4, [USUAL, 2500, 4000][attempt - 1]); // A broken answer comes back the same when nothing changes.
       if (mustHave.some((key) => !String(answer[key] ?? "").trim())) throw new Error("Sarvam chat sent a blank answer");
       return answer;
     } catch (error) {
@@ -30,7 +33,7 @@ export async function ask<T>(name: string, properties: Record<string, unknown>, 
   }
 }
 
-async function askOnce<T>(model: string, name: string, properties: Record<string, unknown>, system: string, user: string, temperature: number): Promise<T> {
+async function askOnce<T>(model: string, name: string, properties: Record<string, unknown>, system: string, user: string, temperature: number, most: number): Promise<T> {
   const response = await fetch("https://api.sarvam.ai/v2/chat/completions", {
     method: "POST",
     signal: AbortSignal.timeout(15_000),
@@ -39,7 +42,7 @@ async function askOnce<T>(model: string, name: string, properties: Record<string
       model,
       temperature,
       ...(model !== BACKUP && { reasoning_effort: "medium" }),
-      max_tokens: 4000,
+      max_tokens: most,
       messages: [{ role: "system", content: system }, { role: "user", content: user }],
       response_format: {
         type: "json_schema",

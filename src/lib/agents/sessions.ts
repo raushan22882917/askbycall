@@ -318,6 +318,7 @@ export async function watchTurn(user: User, id: string, input: Record<string, un
   }
 }
 
+const REPORT_PATIENCE = 5000; // how long the report waits for the minutes, counted from the end of the call
 /** Ends the conversation and writes its report once. It can be asked again if the first try failed. */
 export async function finishSession(user: User, id: string, reason?: unknown) {
   const session = await ownSession(user, id);
@@ -329,19 +330,22 @@ export async function finishSession(user: User, id: string, reason?: unknown) {
     try {
       const lines = said.some((line) => line.speaker === "person") ? await withMeaning(said, user.language) : said;
       const spoke = lines.some((line) => line.speaker === "person");
-      // Both read the same words at the same time. Without the minutes, the report is still saved.
-      const [{ report, reminders, keepWords }, found] = await Promise.all([
-        spoke ? agent.report(session.context, lines, todayInIndia()) : { report: agent.nobody(session.context), reminders: [], keepWords: true },
-        spoke ? readMinutes(session, lines, 12) : null,
-      ]);
+      // Both read the same words at the same time. A call from the demo page shows no minutes and has no customer.
+      const extra = spoke && !(session.context as { scene?: unknown }).scene ? readMinutes(session, lines) : null;
+      const waited = new Promise<"later">((done) => setTimeout(done, REPORT_PATIENCE, "later"));
+      const { report, reminders, keepWords } = spoke ? await agent.report(session.context, lines, todayInIndia()) : { report: agent.nobody(session.context), reminders: [], keepWords: true };
+      // The person is waiting for the report, so slow minutes are saved after it.
+      const found = extra && keepWords ? await Promise.race([extra, waited]) : null;
+      const keep = (run: typeof query, more: Analysis) => saveMinutes(run, user, session, report.kind === "incoming" && report.spam ? { ...more, lead: null } : more);
       await oneAtATime(LOCK, async (run) => {
         const [first] = await run("insert into extracted_information (session_id, user_id, summary, data) select $1, $2, $3, $4 where exists (select 1 from call_sessions where id = $1) on conflict do nothing returning session_id", [id, user.id, report.summary, report]);
         if (!first) return;
         for (const [i, line] of lines.entries()) if (line.translation) await run("update call_transcripts set translation = $3 where session_id = $1 and no = $2", [id, i + 1, line.translation]);
         for (const { content, due_on } of reminders) await run("insert into follow_up_reminders (user_id, session_id, content, due_on) values ($1, $2, $3, $4)", [user.id, id, content.slice(0, 500), due_on]);
         if (!keepWords) await run("delete from call_transcripts where session_id = $1", [id]);
-        else if (found) await saveMinutes(run, user, session, report.kind === "incoming" && report.spam ? { ...found, lead: null } : found);
+        else if (found && found !== "later") await keep(run, found);
       });
+      if (found === "later") void extra!.then((more) => more && oneAtATime(LOCK, (run) => keep(run, more))).catch((error) => log("Late minutes", error));
     } catch (error) {
       log("Report", error);
       return { problem: "The report could not be written yet. Please try again." };
@@ -372,6 +376,9 @@ const readMinutes = (session: Session, lines: Said[], patience?: number) => {
 };
 
 async function saveMinutes(run: typeof query, user: User, session: Session, { minutes, lead }: Analysis) {
+  // The person may have deleted the call while its minutes were written. Then nothing of it is kept.
+  const [call] = await run<{ lead_id: string | null }>("select lead_id from call_sessions where id = $1 for update", [session.id]);
+  if (!call) return;
   // The report names what the person must do. It fills the gap when the minutes missed that.
   if (minutes && !minutes.tasks.some((task) => task.who === "you")) {
     const mine = await run<{ content: string; due_on: string | null }>("select content, to_char(due_on, 'YYYY-MM-DD') as due_on from follow_up_reminders where session_id = $1 order by created_at", [session.id]);
@@ -379,8 +386,7 @@ async function saveMinutes(run: typeof query, user: User, session: Session, { mi
   }
   if (minutes) await run("update extracted_information set minutes = $2 where session_id = $1 and minutes is null", [session.id, minutes]);
   const { plan, from } = session.context as { plan?: Plan; from?: string | null };
-  const [known] = await run("select 1 from call_sessions where id = $1 and lead_id is not null", [session.id]);
-  if (lead && !known) await keepLead(run, user.id, session.id, lead, plan?.phone || from || null);
+  if (lead && !call.lead_id) await keepLead(run, user.id, session.id, lead, plan?.phone || from || null);
 }
 
 const MINUTES_PER_DAY = 40;

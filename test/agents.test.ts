@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { broken, careful, doneLine, fixNumbers, futureDate, madeUpNumber, orNull, plainlyRefuses, refusesNotes, saidDays } from "../src/lib/agents/check";
 import { nextReply, type Heard } from "../src/lib/agents/engine";
 import { followLanguage, LANGUAGES, languages, writtenIn } from "../src/lib/agents/language";
-import { cleanPlan, finishReport, mixedUp, namedLanguage } from "../src/lib/agents/outgoing";
+import { cleanPlan, fillMissed, finishReport, mixedUp, namedLanguage, otherDay } from "../src/lib/agents/outgoing";
 import { translateLines, withMeaning } from "../src/lib/agents/translate";
 import type { OutgoingContext, Plan, Said } from "../src/lib/agents/types";
 
@@ -199,6 +199,40 @@ test("sees answers under the wrong question", () => {
   assert.equal(mixedUp(read, questions), 0);
   assert.equal(mixedUp({ ...read, answer_1: "6 PM is open", answer_2: null }, questions), 2);
   assert.equal(mixedUp({ price: null, availability: null, when: null, answer_1: null, answer_2: null }, questions), 0);
+});
+
+test("sees a wrong day in the headline, the details and the answers", () => {
+  const call: Said[] = [{ speaker: "ai", content: "Can you book it?", language: "en" }, { speaker: "person", content: "Yes, booked for tomorrow at 6 PM.", language: "en" }];
+  const wrong = (agreed: "book" | "nothing", summary: string, when: string | null, answer: string | null = null) => otherDay({ summary, when, agreed, agreed_line: 2 }, [answer], call, "2026-12-26");
+  assert.equal(wrong("nothing", "Open on Saturday, 26 December 2026 at 6 PM.", "Sunday, 27 December 2026 at 6 PM"), 1);
+  assert.equal(wrong("nothing", "Open tomorrow at 6 PM.", "Sunday, 27 December 2026 at 6 PM"), 0);
+  assert.equal(wrong("nothing", "The fee is 500 rupees.", "Sunday, 27 December at 6 PM"), 0);
+  // All of them agree with each other, but not with what was said.
+  assert.equal(wrong("book", "Booked for tomorrow, Saturday, 26 December at 6 PM.", "Saturday, 26 December 2026 at 6 PM", "Saturday, 26 December 2026 at 6 PM"), 3);
+  assert.equal(wrong("book", "Booked for Sunday, 27 December at 6 PM.", "Sunday, 27 December 2026 at 6 PM", "6 PM tomorrow"), 0);
+});
+
+test("fills an answer that was found but left empty", () => {
+  const questions = ["Which time is available tomorrow after 5 PM?", "How much is the fee?"];
+  const said = (...words: string[]): Said[] => words.map((content, i) => ({ speaker: i % 2 ? "person" : "ai", content, language: "en" }));
+  const call = said("Which time is available?", "5 PM is full, but 6 PM tomorrow is available.", "Can you book it?", "Booked for 6 PM. The fee is 500 rupees.");
+  const empty = { price: "500 rupees", availability: "6 PM tomorrow", when: "Sunday, 27 December 2026 at 6 PM", answer_1: null, answer_2: null, line_1: 0, line_2: 0 };
+  const filled = fillMissed(empty, call, questions);
+  assert.deepEqual([filled.answer_1, filled.line_1, filled.answer_2, filled.line_2], ["Sunday, 27 December 2026 at 6 PM", 4, "500 rupees", 4]);
+  // An answer to something else is replaced, and "after 5 PM" is only what the caller wished for.
+  const swapped = fillMissed({ ...empty, answer_1: "Yes, this is a good time.", answer_2: "6 PM tomorrow is available." }, call, questions);
+  assert.deepEqual([swapped.answer_1, swapped.answer_2], [empty.when, "500 rupees"]);
+  assert.equal(fillMissed({ ...empty, when: null, availability: "Tomorrow after 5 PM" }, call, questions).answer_1, null);
+  // What the model did answer stays.
+  assert.equal(fillMissed({ ...empty, answer_2: "Rs 500" }, call, questions).answer_2, "Rs 500");
+  assert.equal(fillMissed({ ...empty, answer_1: "6 PM tomorrow" }, call, questions).answer_1, "6 PM tomorrow");
+  // A right price keeps its words, but the quote under it must have that price.
+  const quote = (line: number) => { const { answer_2, line_2 } = fillMissed({ ...empty, answer_2: "The fee is 500 rupees", line_2: line }, call, questions); return [answer_2, line_2]; };
+  assert.deepEqual([quote(2), quote(3), quote(4)], [["The fee is 500 rupees", 4], ["The fee is 500 rupees", 3], ["The fee is 500 rupees", 4]]);
+  // Never from a "maybe", from words nobody said, or when two questions ask for a time.
+  assert.equal(fillMissed(empty, said("How much is the fee?", "Maybe 500 rupees, I am not sure."), questions).answer_2, null);
+  assert.equal(fillMissed({ ...empty, price: "900 rupees" }, call, questions).answer_2, null);
+  assert.equal(fillMissed(empty, call, ["Which day is open?", "What time do you close?"]).answer_1, null);
 });
 
 test("answers need a line from the other person, and strange numbers are marked", () => {

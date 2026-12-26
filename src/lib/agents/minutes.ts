@@ -97,11 +97,11 @@ const soon = <T>(work: Promise<T>, seconds: number) => {
   return Promise.race([work, new Promise<never>((_, stop) => { timer = setTimeout(() => stop(new Error("too slow")), seconds * 1000); })]).finally(() => clearTimeout(timer));
 };
 
-/** `patience` is how many seconds the minutes may take. Right after a call the person is waiting for the report. */
+/** `patience` is how many seconds the minutes and the lead may each take. */
 // With both voices mixed, nobody can prove who wants to buy, so a joined call never makes a lead.
 export async function analyse(lines: Said[], about: About, today: string, patience = 40): Promise<Analysis> {
   // One can fail without losing the other.
-  const [first, second] = await Promise.allSettled([soon(readMinutes(lines, about, today), patience), about.joined ? { lead: null } : readLead(lines, about, today)]);
+  const [first, second] = await Promise.allSettled([soon(readMinutes(lines, about, today), patience), about.joined ? { lead: null } : soon(readLead(lines, about, today), patience)]);
   if (first.status === "rejected") console.error("Minutes failed:", first.reason instanceof Error ? first.reason.message : "unknown");
   if (second.status === "rejected") console.error("Lead failed:", second.reason instanceof Error ? second.reason.message : "unknown");
   return { minutes: first.status === "fulfilled" ? first.value.minutes : null, lead: second.status === "fulfilled" ? second.value.lead : null };
