@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { broken, careful, doneLine, fixNumbers, futureDate, madeUpNumber, orNull, plainlyRefuses, refusesNotes, saidDays } from "../src/lib/agents/check";
 import { nextReply, type Heard } from "../src/lib/agents/engine";
 import { followLanguage, LANGUAGES, languages, writtenIn } from "../src/lib/agents/language";
-import { cleanPlan, collected, falseYes, fillMissed, finishReport, mixedUp, namedLanguage, otherDay, reallySaid } from "../src/lib/agents/outgoing";
+import { cleanPlan, collected, copied, inRupees, falseYes, fillMissed, finishReport, mixedUp, namedLanguage, otherDay, reallySaid } from "../src/lib/agents/outgoing";
 import { translateLines, withMeaning } from "../src/lib/agents/translate";
 import type { OutgoingContext, Plan, Said } from "../src/lib/agents/types";
 
@@ -217,6 +217,21 @@ test("a repaired phone is not a booking nobody allowed", () => {
   assert.equal(reallySaid("book", [], "I have booked it for you."), true);
   assert.equal(reallySaid("book", ["book"], "Done, see you at 6."), true);
   assert.equal(reallySaid("cancel", [], "Okay, it is cancelled."), true);
+});
+
+test("our own instructions never reach the report", () => {
+  const rules = 'next: a short order such as "Bring the old reports". Null if everything is settled, or if OTHER does not want more calls. summary: one or two short sentences.';
+  assert.equal(copied("Null if everything is settled, or if the other person does not want more calls.", rules, "The atta is 260 rupees."), true);
+  assert.equal(copied("Bring the old reports", rules, "The atta is 260 rupees."), true);
+  assert.equal(copied("Bring the old reports", rules, "Please bring your old reports."), false);
+  assert.equal(copied("The shop is open until 9 PM.", rules, "Open until 9."), false);
+  assert.equal(copied(null, rules, ""), false);
+});
+
+test("an English report says rupees", () => {
+  const read = { price: "260 रुपये", next: null, line_1: 4 };
+  inRupees(read);
+  assert.deepEqual(read, { price: "260 rupees", next: null, line_1: 4 });
 });
 
 test("a repaired phone is collected, not brought", () => {
