@@ -1,6 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
+import { AllowConnected } from "@/components/Allow";
 import { LiveCall } from "@/components/LiveCall";
 import { box } from "@/components/Flow";
 import { Go } from "@/components/Leads";
@@ -30,10 +31,12 @@ export default function Incoming() {
 
   if (call.phase !== "idle") return <LiveCall call={call} kind="incoming" who="Your AI Receptionist" about="It answers for you, asks who is calling and why, and writes down the message." />;
   const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  const gate = phone?.line.state === "ready" && <AllowConnected out="Go back" onOut={leave} />;
   if (all && (changing || !all.settings.handling))
-    return <ReceptionistSetup settings={all.settings} onLeave={changing ? () => setChanging(false) : leave} onDone={(settings) => { setAll({ ...all, settings }); setChanging(false); }} />;
+    return <>{gate}<ReceptionistSetup settings={all.settings} onLeave={changing ? () => setChanging(false) : leave} onDone={(settings) => { setAll({ ...all, settings }); setChanging(false); }} /></>;
   return (
     <Page>
+      {gate}
       <Back>{all && <Quiet text="Change" label="Change the setup" onPress={() => setChanging(true)} style={{ paddingHorizontal: 0 }} />}</Back>
       <T size="title">AI Receptionist</T>
       {!all ? (trouble ? <Notice text={trouble} /> : <Waiting />) : (

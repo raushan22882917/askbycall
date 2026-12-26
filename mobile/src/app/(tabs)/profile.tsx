@@ -89,7 +89,7 @@ export default function Profile() {
 }
 
 const look = StyleSheet.create({
-  wave: { position: "absolute", left: "33%", right: -20, top: 70, height: 110 },
+  wave: { position: "absolute", right: -20, top: 70, width: "73%", height: 110 },
   face: { width: 112, height: 112, borderRadius: 56, borderWidth: 4, borderColor: colors.white, alignItems: "center", justifyContent: "center", backgroundColor: "#d5e4fc", boxShadow: "0 6px 18px rgba(41, 68, 136, 0.16)" },
   pen: { position: "absolute", right: -6, bottom: -2, width: 36, height: 36, borderRadius: 18, borderWidth: 3, borderColor: colors.white, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary },
   plan: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 2, borderColor: colors.white },

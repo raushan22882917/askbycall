@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { Linking, View } from "react-native";
+import { AllowConnected } from "@/components/Allow";
 import { box, Flow, Toggle } from "@/components/Flow";
 import { Forward } from "@/components/Intro";
 import { Button, colors, Notice, T, Waiting } from "@/components/ui";
@@ -38,6 +39,7 @@ export default function Join() {
         <View style={[box.card, { gap: 14 }]}><T>Your AI needs its own number before it can join a call.</T><Button text="Connect a number" onPress={() => router.push("/assistant/number")} /></View>
       ) : (
         <>
+          <AllowConnected out="Go back" onOut={leave} />
           <T color={colors.text2}>Your AI joins the call you are in, takes notes, and writes the minutes afterwards.</T>
           <View style={[box.card, { gap: 14 }]}>
             {STEPS.map((step, i) => <View key={step} style={{ flexDirection: "row", gap: 10 }}><T size="strong" color={colors.primary}>{i + 1}</T><T style={{ flex: 1 }}>{step}</T></View>)}

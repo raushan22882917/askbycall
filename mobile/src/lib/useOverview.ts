@@ -1,6 +1,8 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { explain } from "./api";
+import { busyEnd } from "./simcalls";
+import SimCalls from "../../modules/simcalls";
 import { getOverview, type Overview } from "./assistant";
 
 /** Everything the assistants did, read again each time the page is opened or pulled down. */
@@ -10,6 +12,7 @@ export function useOverview() {
   const [pulling, setPulling] = useState(false);
   const load = useCallback(() => getOverview().then((found) => {
     setAll(found);
+    SimCalls?.setBusyUntil(busyEnd(found.settings.status)); // It may have been changed on the website.
     setTrouble("");
   }).catch((error) => setTrouble(explain(error).message)), []);
   useFocusEffect(useCallback(() => void load(), [load]));

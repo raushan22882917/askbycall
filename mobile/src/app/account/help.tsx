@@ -8,7 +8,7 @@ import { colors, Notice, Rule, T } from "@/components/ui";
 import { SERVER } from "@/lib/api";
 
 const ANSWERS = [
-  ["Someone called me, but the AI did not answer", "The AI answers only its own number, which is under My Number. To let it take calls to your SIM, switch on call forwarding for unanswered calls in your phone’s call settings, and enter that number."],
+  ["Someone called me, but the AI did not answer", "Open My Number and tap Turn on under Let AI answer my calls, then press call in your phone app. After that, tap Check. Use the SIM that people call. The phone network can sometimes lose a forwarded call."],
   ["Can the AI call a shop or clinic for me?", "Not on a real phone yet. In a task you play the other person, so you can see how the AI asks and what it reports."],
   ["Can the AI join a call I am in?", "Yes, if you have a number for your AI. Ask the other person first. Then open AI Receptionist, Add AI to a call, and merge the two calls in your phone app."],
   ["The AI did not hear me", "Allow the microphone for AskByCall in your phone’s settings, and speak close to the phone. You can also type your answer during a call."],

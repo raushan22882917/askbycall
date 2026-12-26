@@ -3,6 +3,7 @@ import { router, Stack, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { AllowFirst } from "@/components/Allow";
 import { colors } from "@/components/ui";
 import { SessionProvider, useSession } from "@/lib/session";
 
@@ -33,6 +34,7 @@ function Screens() {
     <>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+      {state === "in" && !outside && <AllowFirst />}
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { NativeModule, requireOptionalNativeModule } from "expo";
 
-/** Notes incoming calls on the phone's own SIM. Android only. Nothing is blocked, answered or recorded, and the list stays on the phone. */
+/** Notes incoming calls on the phone's own SIM. Android only. Calls are declined only while the person is busy and sends them to their AI. Nothing is answered or recorded, and the list stays on the phone. */
 declare class SimCallsModule extends NativeModule {
   isPossible(): boolean;
   isOn(): boolean;
@@ -9,7 +9,12 @@ declare class SimCallsModule extends NativeModule {
   turnOff(): void;
   /** Show a notice during a call that offers to add the AI. */
   setInvite(on: boolean): void;
-  /** JSON, newest first: [{ number, at }]. */
+  /** While the person is busy, the phone declines each call, so the phone company forwards it to the AI. */
+  isStraight(): boolean;
+  setStraight(on: boolean): void;
+  /** Milliseconds since 1970. 0 means free, -1 means busy until it is changed. */
+  setBusyUntil(until: number): void;
+  /** JSON, newest first: [{ number, at, sent }]. `sent` is true when the phone declined it for the AI. */
   read(): string;
   clear(): void;
   /** Clears the list and switches everything off. */

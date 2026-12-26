@@ -51,7 +51,7 @@ export default function OnYourSim() {
     <Flow title="Calls on your SIM" onBack={leave} foot={on && <Forward text="Add AI to a call" icon="plus" arrow={false} onPress={() => router.push("/assistant/join")} />}>
       <View style={[box.card, { gap: 8 }]}>
         <Toggle text="Note who calls my SIM" on={on} onChange={(wanted) => void turn(wanted)} />
-        <T size="small" color={colors.text2}>Android asks you to choose AskByCall as the caller ID and spam app. It only notes the number and time. It does not block, answer or record calls, and the list stays on this phone.</T>
+        <T size="small" color={colors.text2}>Android asks you to choose AskByCall as the caller ID and spam app. It only notes the number and time. It does not answer or record calls, and the list stays on this phone. It declines calls only while you are busy and chose to send them to your AI.</T>
         <Notice text={note} />
       </View>
       {on && !contacts && (
@@ -69,12 +69,12 @@ export default function OnYourSim() {
 function Row({ call, session }: { call: SimCall; session?: SessionRow }) {
   const who = call.number ?? "Hidden number", when = recently(new Date(call.at).toISOString());
   return (
-    <Pressable accessibilityRole={session ? "button" : undefined} accessibilityLabel={`${who}. ${when}. ${session ? "AI took it" : "Rang on your phone"}`} disabled={!session} onPress={() => session && router.push({ pathname: "/assistant/details/[id]", params: { id: session.id } })} style={({ pressed }) => [box.card, { flexDirection: "row", alignItems: "center", gap: 12 }, pressed && { opacity: 0.8 }]}>
+    <Pressable accessibilityRole={session ? "button" : undefined} accessibilityLabel={`${who}. ${when}. ${session ? "AI took it" : call.sent ? "Sent to your AI" : "Rang on your phone"}`} disabled={!session} onPress={() => session && router.push({ pathname: "/assistant/details/[id]", params: { id: session.id } })} style={({ pressed }) => [box.card, { flexDirection: "row", alignItems: "center", gap: 12 }, pressed && { opacity: 0.8 }]}>
       <View style={box.badge}><Icon name="in" /></View>
       <View style={{ flex: 1, gap: 4 }}>
         <T size="strong">{who}</T>
         <T size="small" color={colors.text2}>{when}</T>
-        <View style={{ flexDirection: "row" }}>{session ? <Pill text="AI took it" icon="check" color="#0f7a4c" back="#d3f2e5" /> : <Pill text="Rang on your phone" icon="call" color="#1a56c4" back="#d5e6fd" />}</View>
+        <View style={{ flexDirection: "row" }}>{session ? <Pill text="AI took it" icon="check" color="#0f7a4c" back="#d3f2e5" /> : call.sent ? <Pill text="Sent to your AI" icon="follow" color="#1a56c4" back="#d5e6fd" /> : <Pill text="Rang on your phone" icon="call" color="#1a56c4" back="#d5e6fd" />}</View>
       </View>
       {session && <Icon name="chevron" size={18} color={colors.text2} />}
     </Pressable>

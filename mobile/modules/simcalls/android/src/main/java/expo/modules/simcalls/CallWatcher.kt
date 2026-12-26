@@ -23,11 +23,17 @@ internal class CallList(context: Context) {
   /** The person has an AI number, so the AI can be added to a call. */
   var invite get() = store.getBoolean("invite", false); set(value) = store.edit().putBoolean("invite", value).apply()
 
+  /** The person wants calls to skip the phone while they are busy. Only useful when their phone company forwards declined calls to the AI. */
+  var straight get() = store.getBoolean("straight", false); set(value) = store.edit().putBoolean("straight", value).apply()
+  /** The time their busy message ends. 0 when they are free. */
+  var busyUntil get() = store.getLong("busyUntil", 0); set(value) = store.edit().putLong("busyUntil", value).apply()
+  fun sendsToAi(now: Long) = on && straight && now < busyUntil
+
   fun read(): String = store.getString("calls", null) ?: "[]"
 
-  fun add(number: String?, now: Long) = synchronized(CallList::class.java) {
+  fun add(number: String?, now: Long, sent: Boolean) = synchronized(CallList::class.java) {
     val old = runCatching { JSONArray(read()) }.getOrDefault(JSONArray())
-    val calls = JSONArray().put(JSONObject().put("number", number ?: JSONObject.NULL).put("at", now))
+    val calls = JSONArray().put(JSONObject().put("number", number ?: JSONObject.NULL).put("at", now).put("sent", sent))
     for (i in 0 until minOf(old.length(), MOST - 1)) old.optJSONObject(i)?.takeIf { now - it.optLong("at") < KEPT }?.let(calls::put)
     store.edit().putString("calls", calls.toString()).commit()
   }
@@ -36,15 +42,21 @@ internal class CallList(context: Context) {
   fun forget() = store.edit().clear().apply()
 }
 
-/** Android tells the chosen app about each incoming call before it rings. Every call is let through: nothing is blocked, answered or recorded. */
+/**
+ * Android tells the chosen app about each incoming call before it rings. Calls are let through, except while the person is busy and
+ * chose to send them to their AI: then the phone declines them, and the phone company forwards them. Nothing is answered or recorded here.
+ */
 class CallWatcher : CallScreeningService() {
   override fun onScreenCall(call: Call.Details) {
     if (Build.VERSION.SDK_INT < 29 || call.callDirection != Call.Details.DIRECTION_INCOMING) return
-    respondToCall(call, CallResponse.Builder().build())
     val list = CallList(this)
+    val now = System.currentTimeMillis()
+    val send = list.sendsToAi(now)
+    // A declined call counts as "busy" for the phone company. It stays in the phone's own call list.
+    respondToCall(call, CallResponse.Builder().apply { if (send) setDisallowCall(true).setRejectCall(true) }.build())
     if (!list.on) return
-    list.add(call.handle?.schemeSpecificPart?.takeIf { it.isNotBlank() }, System.currentTimeMillis())
-    if (list.invite) runCatching { invite() }
+    list.add(call.handle?.schemeSpecificPart?.takeIf { it.isNotBlank() }, now, send)
+    if (list.invite && !send) runCatching { invite() }
   }
 
   private fun invite() {

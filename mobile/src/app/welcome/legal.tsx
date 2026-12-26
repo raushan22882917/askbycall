@@ -19,7 +19,7 @@ const PAGES = {
     parts: [
       ["What we save", "Your first name, email, calls, plans, the text of practice and assistant calls, their results and reminders. Your password is saved only in a scrambled form that we cannot read. If you log in with Google, we get only your name, email and Google account number, never your Google password."],
       ["Your recordings", "The sound of a practice call is saved only on your phone. We do not keep it on our server. The sound of a talk with an assistant is not saved at all, only the words."],
-      ["If you switch on Calls on your SIM", "Android tells the app the number and time of each incoming call. The app keeps this list for 30 days on your phone only, and removes it when you log out. It does not block, answer or record these calls."],
+      ["If you switch on Calls on your SIM", "Android tells the app the number and time of each incoming call. The app keeps this list for 30 days on your phone only, and removes it when you log out. It does not answer or record them. It declines them only while you are busy and chose to send them to your AI."],
       ["Who helps us", "Sarvam AI writes the plans and results, and runs the voice in practice and assistant calls. It receives your request, your plan and your voice during the call."],
       ["Who can see your calls", "Other users cannot see your calls. The owner of AskByCall runs the server and can open saved text when it is needed to fix a problem."],
       ["Deleting", "Deleting a call removes its plan, text, result and recording. Deleting your account in Profile, Privacy & Security removes everything we saved about you on our server, and the recordings on this phone."],

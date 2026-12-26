@@ -33,8 +33,8 @@ export default async function Receptionist() {
               <p className="line-number">{line.number}</p>
               <ol className="steps">
                 <li>Call this number from any phone and talk to your AI.</li>
-                <li>On your own phone, open the call settings and find call forwarding.</li>
-                <li>Under “when unanswered”, enter the number above. Your callers still dial your own number.</li>
+                <li>In the Android app, open Profile, then My Number, and tap Turn on under “Let AI answer my calls”.</li>
+                <li>Press call in your phone app. Now the calls you decline or miss go to your AI. Your callers still dial your own number.</li>
               </ol>
               <p className="hint">Your phone company may charge for forwarded calls. Before you disconnect here, switch the forwarding off.</p>
               <form action={disconnectLine}><button className="textbutton danger">Disconnect this number</button></form>

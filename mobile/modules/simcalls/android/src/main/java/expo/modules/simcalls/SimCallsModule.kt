@@ -26,6 +26,10 @@ class SimCallsModule : Module() {
     Function("clear") { CallList(context).clear() }
     Function("forget") { CallList(context).forget() }
     Function("setInvite") { on: Boolean -> CallList(context).invite = on }
+    Function("isStraight") { CallList(context).straight }
+    Function("setStraight") { on: Boolean -> CallList(context).straight = on }
+    // Milliseconds. 0 means free, and a negative number means busy without an end.
+    Function("setBusyUntil") { until: Double -> CallList(context).busyUntil = if (until < 0) Long.MAX_VALUE else until.toLong() }
     Function("turnOff") { CallList(context).on = false }
 
     // Android asks the person itself. The answer is true when they chose this app.
