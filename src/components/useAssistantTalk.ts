@@ -37,7 +37,7 @@ export const makePlan = async (request: string, language: string) => {
   return { id, plan: ((await response.json()) as { plan: Plan }).plan };
 };
 
-const words = (error: unknown) => (error instanceof Refused || error instanceof SoundProblem ? error.message : "Something went wrong. Please try again.");
+export const words = (error: unknown) => (error instanceof Refused || error instanceof SoundProblem ? error.message : "Something went wrong. Please try again.");
 
 /** Words for the request box. It stops by itself when the person stops talking. Stop keeps what was already said. */
 export async function hearNote(onReady: (stop: () => void) => void) {

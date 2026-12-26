@@ -25,9 +25,9 @@ export default async function Home() {
         <section className="wrap hero">
           <div className="hero-copy">
             <h1><span className="app-name">AskByCall</span> Finish the calls you keep avoiding</h1>
-            <p className="lead">Say who to call and what to ask. The AI does the talking in 11 languages, then shows you the answer in the other person’s own words.</p>
+            <p className="lead">Say who to call and what to ask. In a test call the AI does the talking, in 11 languages, and shows you the answer in the other person’s own words.</p>
             <AskBox signedIn={!!user} />
-            <p className="hint">No account needed to try. No real phone rings yet: you play the other person.</p>
+            <p className="hint">No account needed. No real phone rings yet: you <Link href="/demo">watch a test call</Link>, or play the other person.</p>
             {apk && <p className="get-app"><a className="button light" href="/download/askbycall.apk" download>Download the Android test app</a><span className="hint">{Math.round(apk / 1_000_000)} MB, not from Google Play</span></p>}
           </div>
           <figure className="sample">
@@ -54,7 +54,7 @@ export default async function Home() {
           <h2>What AskByCall does</h2>
           <div>
             <p>AskByCall is an app for people who put off phone calls. You say who to call and what to ask. The AI writes a short plan, and you decide what it may do.</p>
-            <p>Two AI assistants do the talking. One calls and asks your questions. The other answers for you and takes a message. You can <Link href="/demo">try both here</Link> or in the Android test app. You play the other person, and get every word, a report and reminders. No real phone rings today.</p>
+            <p>Two AI assistants do the talking. One asks your questions. The other answers for you and takes a message. You can <Link href="/demo">watch a call or try both here</Link>, or use the Android test app. You play the other person, and get every word, a report and reminders. No real phone rings today.</p>
             <p>You need an account only for the app and to save your calls. If you log in with Google, AskByCall uses your name and email only to create your account and log you in. Read our <Link href="/privacy">Privacy Policy</Link> and <Link href="/terms">Terms of Service</Link>.</p>
           </div>
         </section>

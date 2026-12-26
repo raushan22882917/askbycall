@@ -12,12 +12,12 @@ export const BACKUP = "gemma4";
 
 /**
  * Asks Sarvam 105B for an answer in a fixed shape. It is sometimes busy, and sometimes sends broken or blank answers,
- * so it is asked twice, and then the backup model once. A blank answer is never used.
+ * so it is asked twice, and then the backup model once. A blank answer is never used. `again` means that our checks refused its last answer.
  */
-export async function ask<T>(name: string, properties: Record<string, unknown>, mustHave: (keyof T)[], system: string, user: string): Promise<T> {
+export async function ask<T>(name: string, properties: Record<string, unknown>, mustHave: (keyof T)[], system: string, user: string, again = false): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
-      const answer = await askOnce<T>(attempt === 3 ? BACKUP : "sarvam-105b", name, properties, system, user, attempt === 1 ? 0.1 : 0.4); // A broken answer comes back the same when nothing changes.
+      const answer = await askOnce<T>(attempt === 3 ? BACKUP : "sarvam-105b", name, properties, system, user, attempt === 1 && !again ? 0.1 : 0.4); // A broken answer comes back the same when nothing changes.
       if (mustHave.some((key) => !String(answer[key] ?? "").trim())) throw new Error("Sarvam chat sent a blank answer");
       return answer;
     } catch (error) {

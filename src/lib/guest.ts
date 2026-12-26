@@ -29,8 +29,8 @@ export async function newGuest(): Promise<User> {
   return guest;
 }
 
-/** What one network, and all visitors together, may use in a day. Sarvam's credits are shared by everybody. */
-const LIMITS: Record<string, [mine: number, everyone: number]> = { guest: [20, 400], plan: [25, 300], voice: [25, 300], talk: [12, 100], turn: [360, 3000], report: [30, 250] };
+/** What one network, and all visitors together, may use in a day. Sarvam's credits are shared by everybody. People in one office or on one phone network look like one, so theirs is not small. */
+const LIMITS: Record<string, [mine: number, everyone: number]> = { guest: [60, 600], plan: [60, 400], voice: [60, 400], talk: [40, 300], turn: [900, 7000], report: [80, 500] };
 
 /** Counted apart from the talks themselves, so deleting a talk does not give it back. */
 export async function demoFull(what: keyof typeof LIMITS) {

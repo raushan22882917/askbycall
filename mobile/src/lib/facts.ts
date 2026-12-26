@@ -6,7 +6,7 @@ type Report = IncomingReport | OutgoingReport;
 export type Fact = [icon: IconName, name: string, value: string];
 
 export const DID = { book: "Booked, in their words", change: "Changed, in their words", cancel: "Cancelled, in their words" };
-export const booking = (report: OutgoingReport) => (report.agreed ? DID[report.agreed.action] : "Nothing was booked or changed");
+export const booking = (report: OutgoingReport) => (report.agreed ? DID[report.agreed.action] : report.unasked ? "They did this without your permission" : "No confirmed booking");
 
 /** What the AI found in the call. Only what was said is here, so some calls have few facts. */
 export function facts(r: Report): Fact[] {

@@ -16,7 +16,7 @@ export type IncomingReport = {
 };
 export type OutgoingReport = {
   kind: "outgoing"; status: "done" | "partly" | "not_done" | "no_answer"; summary: string; answers: { question: string; answer: string | null; words: string | null }[];
-  availability: string | null; when: string | null; price: string | null; extra: string | null; agreed: { action: Action; words: string; sure?: number } | null;
+  availability: string | null; when: string | null; price: string | null; extra: string | null; agreed: { action: Action; words: string; sure?: number } | null; unasked?: { action: Action; words: string };
   next: string | null; follow_up_date: string | null; needs_you: string | null; check: string[];
 };
 

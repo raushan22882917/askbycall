@@ -2,7 +2,7 @@ import "server-only";
 import type { User } from "../session";
 import { isUuid } from "../validate";
 import { deleteLead, getLead, listLeads, listMinutes, setStage } from "./leads";
-import { addReminder, addTask, approveTask, cancelTask, deleteSession, finishSession, getSession, getTask, hearRequest, overview, saveSettings, setReminder, startSession, takeTurn, writeMinutes } from "./sessions";
+import { addReminder, addTask, approveTask, cancelTask, deleteSession, finishSession, getSession, getTask, hearRequest, overview, saveSettings, setReminder, startSession, startWatch, takeTurn, watchTurn, writeMinutes } from "./sessions";
 
 // What the two assistants can be asked to do. The phone app and the demo page use the same list.
 
@@ -30,6 +30,8 @@ export async function answer(request: Request, user: User, path: string[]) {
     case "POST tasks/:id/approve": return reply(await approveTask(user, id, body.plan));
     case "POST tasks/:id/cancel": return reply(await cancelTask(user, id));
     case "POST sessions": return reply(await startSession(user, body.kind === "outgoing" ? "outgoing" : "incoming", body.task));
+    case "POST watch": return reply(await startWatch(user, body.scene));
+    case "POST sessions/:id/watch": return reply(await watchTurn(user, id, body));
     case "GET sessions/:id": return found(await getSession(user, id));
     case "POST sessions/:id/turn": return reply(await takeTurn(user, id, body));
     case "POST sessions/:id/finish": return reply(await finishSession(user, id, body.reason));

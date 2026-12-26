@@ -294,8 +294,8 @@ textarea.one-line { min-height: 48px; }
 .demo .lead { margin-top: 8px; }
 .demo .plan { margin-top: 24px; }
 .demo .result-head h2, .demo .answers strong { font-weight: 600; }
-.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 32px; }
-.modes button { display: grid; gap: 4px; padding: 20px 24px 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); text-align: left; transition: border-color var(--ease), background-color var(--ease); }
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 32px; }
+.modes button { display: grid; align-content: start; gap: 4px; padding: 20px 24px 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); text-align: left; transition: border-color var(--ease), background-color var(--ease); }
 .modes button:hover { border-color: var(--secondary); }
 .modes strong { font-size: 1.25rem; font-weight: 600; }
 .modes span { color: var(--text-2); }
@@ -309,6 +309,13 @@ textarea.one-line { min-height: 48px; }
 .checks label { display: flex; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--border); }
 .checks input { flex: none; width: 20px; min-height: 20px; height: 20px; accent-color: var(--primary); }
 .checks .hint { margin-top: 12px; }
+.scenes { gap: 8px; }
+.scenes legend { margin-bottom: 12px; font-weight: 500; }
+.scenes label { display: flex; align-items: center; gap: 16px; min-height: 48px; padding: 16px 16px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); transition: border-color var(--ease); }
+.scenes label:hover, .scenes label:has(:checked) { border-color: var(--primary); }
+.scenes input { flex: none; width: 20px; min-height: 20px; height: 20px; accent-color: var(--primary); }
+.scenes label > span { display: grid; gap: 4px; }
+.scenes strong { font-weight: 600; }
 .back-button { justify-self: start; margin-left: -12px; }
 .say { display: grid; margin-bottom: 24px; }
 .say label { font-weight: 500; }

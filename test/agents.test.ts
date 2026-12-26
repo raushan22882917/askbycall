@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { careful, fixNumbers, futureDate, madeUpNumber, orNull, plainlyRefuses, refusesNotes, saidDays } from "../src/lib/agents/check";
+import { broken, careful, doneLine, fixNumbers, futureDate, madeUpNumber, orNull, plainlyRefuses, refusesNotes, saidDays } from "../src/lib/agents/check";
 import { nextReply, type Heard } from "../src/lib/agents/engine";
 import { followLanguage, LANGUAGES, languages, writtenIn } from "../src/lib/agents/language";
-import { cleanPlan, finishReport } from "../src/lib/agents/outgoing";
+import { cleanPlan, finishReport, mixedUp, namedLanguage } from "../src/lib/agents/outgoing";
 import { translateLines, withMeaning } from "../src/lib/agents/translate";
 import type { OutgoingContext, Plan, Said } from "../src/lib/agents/types";
 
@@ -156,11 +156,49 @@ const finish = (allowed: Plan["allowed"], change: object = {}) => finishReport(p
 test("a booking counts only with permission and with their own clear words", () => {
   assert.deepEqual(finish(["book"]).agreed, { action: "book", words: clinic[5].content });
   assert.equal(finish(["book"]).status, "done");
-  for (const report of [finish([]), finish(["cancel"]), finish(["book"], { agreed_line: 0 }), finish(["book"], { agreed_line: 5 }), finish(["book"], { agreed_line: 8 })]) {
-    assert.equal(report.agreed, null);
-    assert.equal(report.status, "partly");
-    assert.match(report.summary, /nothing was booked/);
+  // They booked it on their own. The person must hear that, and it is not a success.
+  for (const report of [finish([]), finish(["cancel"])]) {
+    assert.deepEqual([report.agreed, report.status, report.unasked], [null, "partly", { action: "book", words: clinic[5].content }]);
+    assert.match(report.summary, /made a booking, but you had not allowed one/);
   }
+  for (const report of [finish(["book"], { agreed_line: 0 }), finish(["book"], { agreed_line: 5 }), finish(["book"], { agreed_line: 8 })]) {
+    assert.equal(report.agreed, null);
+    assert.equal(report.unasked, undefined);
+    assert.equal(report.status, "partly");
+    assert.match(report.summary, /not certain that anything was booked/);
+  }
+});
+
+test("no field names, JSON or computer dates reach a report", () => {
+  for (const text of ['Available {"when": "Sunday, 27 December 2026 at 6 PM", "price": "500 rupees", "extra": null}', "When nothing", "when: 26 December 2026, 7 PM, price: 2400 rupees, extra: bring the box", "today at 7 p. JSON, 26 December 2026", "6 PM, null", "null", "nothing"])
+    assert.equal(orNull(text), null, text);
+  for (const text of ["500 rupees", "Sunday, 27 December 2026 at 6 PM", "The price is 500 rupees", "Open 10:30 to 18:00", "Say when: any day after 5 PM works", "कल शाम 6 बजे"])
+    assert.equal(broken(text), false, text);
+  assert.deepEqual(["2026-12-27T18:00:00", "2026-12-28", "Ready on 2026-12-28 09:30", "price: 500 rupees"].map(orNull), ["27 December 2026, 6 PM", "28 December 2026", "Ready on 28 December 2026, 9:30 AM", "500 rupees"]);
+  const report = finish([], { agreed: "nothing", answer_1: '{"price": "600 rupees"}', availability: "2026-12-26T17:30:00", when: 'when: 5:30 PM, price: 600 rupees', summary: "summary: The fee is 600 rupees.", next: "Ask Asha about the 5:30 PM slot" });
+  assert.equal(report.answers[0].answer, clinic[3].content);
+  assert.deepEqual([report.availability, report.when, report.summary, report.next, report.check], ["26 December 2026, 5:30 PM", null, "The fee is 600 rupees.", "Decide about the 5:30 PM slot", []]);
+});
+
+test("finds the line that says it is done, and never shows a wrong day", () => {
+  const say = (...words: string[]): Said[] => words.map((content, i) => ({ speaker: i % 2 ? "person" : "ai", content, language: "en" }));
+  assert.equal(doneLine(say("Hello", "6 PM is free, the fee is 500", "Can you book it?", "Yes, booked for 6 PM", "Right?", "Yes"), 2), 4);
+  assert.equal(doneLine(say("Hello", "5 PM is fully booked", "And later?", "6 PM is free"), 4), 4);
+  assert.equal(doneLine(say("Hello", "हाँ, 6 बजे", "बुक कर दीजिए", "ठीक है, बुक कर दिया"), 2), 4);
+  const report = finish([], { agreed: "nothing", when: "Thursday, 31 December at 5:30 PM", next: "Ask Asha to confirm the time" });
+  assert.deepEqual([report.when, report.next, report.check], [null, "Confirm the time", []]);
+  assert.equal(finish([], {}).unasked?.action, "book");
+});
+
+test("a language named plainly in the request is used", () => {
+  assert.deepEqual(["Ask the Tamil speaking clinic for a time", "The supplier who speaks English", "Ask the shop in Bengali if it is open", "Ask for a book in Hindi and one in Tamil", "Ask for the price of a Tamil book"].map(namedLanguage), ["ta", "en", "bn", null, null]);
+});
+
+test("sees answers under the wrong question", () => {
+  const { questions } = plan([]).plan;
+  assert.equal(mixedUp(read, questions), 0);
+  assert.equal(mixedUp({ ...read, answer_1: "6 PM is open", answer_2: null }, questions), 2);
+  assert.equal(mixedUp({ price: null, availability: null, when: null, answer_1: null, answer_2: null }, questions), 0);
 });
 
 test("answers need a line from the other person, and strange numbers are marked", () => {

@@ -16,7 +16,7 @@ const MOST_LINES = 44;
 
 /** Only what should be spoken: no markers, notes, lists or speaker names. */
 export const clean = (raw: string) =>
-  raw.replace(/\[[^\]]*\]|[*_#`{}]/g, " ").replace(/^\s*(AI|Assistant|Caller)\s*:\s*/i, "").replace(/\s+/g, " ").trim().slice(0, 600);
+  raw.replace(/\(they spoke before I finished\)/gi, " ").replace(/\[[^\]]*\]|[*_#`{}]/g, " ").replace(/^\s*(AI|Assistant|Caller)\s*:\s*/i, "").replace(/\s+/g, " ").trim().slice(0, 600);
 
 /** Over only if the assistant says so, and is not waiting for an answer. */
 const saysBye = (raw: string, content: string) => /\[\s*END\s*\]/i.test(raw) && !/\?\s*$/.test(content);

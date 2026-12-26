@@ -52,7 +52,7 @@ export function proveMinutes(raw: RawMinutes, lines: Said[], today: string): { m
       const reply = lines[item.line - 1].speaker === "ai" ? meaningOn(lines, item.line + 1) : null;
       if (!reply || unsure(reply) || noAnswer(reply)) minutes.open.push(value);
     }
-    else if (part !== "decision") minutes.tasks.push({ text: value, who: part === "your_task" ? "you" : "them", due_on: futureDate(orNull(item.due), today, heard) ?? (named.length === 1 ? named[0] : null) });
+    else if (part !== "decision") minutes.tasks.push({ text: value, who: part === "your_task" ? "you" : "them", due_on: futureDate(item.due, today, heard) ?? (named.length === 1 ? named[0] : null) });
     // A decision needs a clear yes from the other person. "Maybe" is still open.
     else if (words && !unsure(meaningOn(lines, item.line)!)) {
       // "Four days. Do you want to order now?" decides nothing, but it is worth knowing.

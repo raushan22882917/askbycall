@@ -73,11 +73,19 @@ export function wordsOn(lines: Said[], number: number) {
 export const meaningOn = (lines: Said[], number: number) => (wordsOn(lines, number) === null ? null : allWords([lines[number - 1]]));
 export const unsure = (words: string) => UNSURE.test(plain(words));
 
+const SAID_DONE = /(?<!fully |already |all )\b(booked|confirmed|done|scheduled|reserved|placed|changed|moved|rescheduled|cancell?ed)\b|बुक (हो|कर)|पक्क|कन्फ|कंफ|हो (गई|गया|गयी)|कर (दी|दिया|दूँ|ली)|बदल|रद्द/i;
+/** The line that proves a booking. The model sometimes points at the offer before it, so then the last line that says it is done is taken. */
+export function doneLine(lines: Said[], number: number) {
+  const proves = (at: number) => { const words = meaningOn(lines, at); return !!words && SAID_DONE.test(words) && !unsure(words); };
+  if (proves(number)) return number;
+  return lines.map((_, i) => i + 1).findLast(proves) ?? number;
+}
+
 /** Asks up to three times while the answer has mistakes that the code can see, and keeps the best one. */
-export async function careful<T>(read: () => Promise<T>, mistakes: (answer: T) => number) {
-  let best = await read();
+export async function careful<T>(read: (again: boolean) => Promise<T>, mistakes: (answer: T) => number) {
+  let best = await read(false);
   for (let again = 0; again < 2 && mistakes(best); again++) {
-    const next = await read().catch(() => best);
+    const next = await read(true).catch(() => best);
     if (mistakes(next) < mistakes(best)) best = next;
   }
   return best;
@@ -122,14 +130,30 @@ export function futureDate(value: string | null, today: string, heard: string) {
   return days >= 0 && days <= 366 && said ? value : null;
 }
 
-/** Models like to write "none" or "not mentioned" instead of leaving a field empty. */
 /** Our label for the person in the script sometimes slips into a report. */
 export const noLabel = (text: string) =>
   text.replace(/\b(?:[Tt]he )?OTHER\b(?: person\b)?/g, (_, at: number) => (/[\u0900-\u097f]/.test(text) ? "सामने वाले" : /(^|[.!?]\s+)$/.test(text.slice(0, at)) ? "The other person" : "the other person"));
 
+const MONTHS = "January February March April May June July August September October November December".split(" ");
+/** "2026-12-27T18:00:00" as people write it: "27 December 2026, 6 PM". */
+const plainDates = (text: string) =>
+  text.replace(/\b(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?(?!\d)/g, (whole, year, month, day, hour, minute) => {
+    if (!MONTHS[month - 1]) return whole;
+    const time = hour && `, ${hour % 12 || 12}${minute === "00" ? "" : `:${minute}`} ${hour < 12 ? "AM" : "PM"}`;
+    return `${Number(day)} ${MONTHS[month - 1]} ${year}${time ?? ""}`;
+  });
+
+const FIELD = "(?:when|price|extra|availability|available|summary|next|outside|amount|message|reason|agreed)";
+const OWN_NAME = new RegExp(`^["']?${FIELD}["']?\\s*[:=]\\s*`, "i");
+/** Models sometimes write the names of our fields, or half of their JSON, into an answer. Nobody should have to read that. */
+export const broken = (text: string | null | undefined) =>
+  !!text && (/[{}]|"\s*:|\\[nu"]|\bJSON\b|\b(null|undefined)\b/.test(text) || new RegExp(`(^|[,;.{(]\\s*)["']?${FIELD}["']?\\s*[:=]`, "i").test(text.replace(OWN_NAME, "")) || new RegExp(`^${FIELD} (nothing|none|null)[.]?$`, "i").test(text.trim()));
+
+/** The text of a field, or null. Models like to write "none" or "not mentioned" instead of leaving it empty. */
 export function orNull(value: string | null | undefined) {
-  const text = value && noLabel(value.trim());
-  return !text || /^(null|none|n\/?a|nil|unknown|-+|not (mentioned|given|said|provided|specified|available|applicable).*|no .{0,20}(mentioned|given|provided).*|नहीं बताया.*|कोई नहीं)[.।]?$/i.test(text) ? null : text;
+  if (broken(value)) return null;
+  const text = value && plainDates(noLabel(value.trim().replace(OWN_NAME, "")));
+  return !text || /^(null|none|nothing|n\/?a|nil|unknown|-+|not (mentioned|given|said|provided|specified|available|applicable).*|no .{0,20}(mentioned|given|provided).*|नहीं बताया.*|कोई नहीं)[.।]?$/i.test(text) ? null : text;
 }
 
 /** The same, with the English of the lines that have it. */

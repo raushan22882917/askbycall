@@ -1,25 +1,26 @@
 # AskByCall
 
-Tell it the phone call you keep putting off. You check the plan, the AI has the conversation, and you get a report.
+Tell it the phone call you keep putting off. You check the plan, the AI has the conversation in a test call, and you get a report. No real phone rings yet.
 
 **Live:** https://askbycall.autobot360.com
-**Try it without an account:** https://askbycall.autobot360.com/demo
+**Watch a call or try it, without an account:** https://askbycall.autobot360.com/demo
 **Android test app:** https://askbycall.autobot360.com/download/askbycall.apk
 **Track:** Stop Procrastinating, Sarvam Year-End Hackathon 2026
 
 ## What works today
 
-- **AI Caller:** say or type what you need. The AI writes a plan. You change it, choose what the AI may do, and approve it.
+- **Watch a call:** on the demo page you listen to a live test call. A second AI plays the clinic or the shop, and says so. At the end you get the real report.
+- **AI Caller:** say or type what you need. The AI writes a plan. You change it, choose what the AI may do, and approve it. If you asked for a booking, "Book or order" is already ticked, and you can take it out.
 - **AI Receptionist:** the AI answers for you, asks who is calling and why, and takes a message.
 - **11 languages:** both assistants speak Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu. They follow the other person when they change language.
 - **Translate Call:** the AI talks to the other person in their language. After the call you read every line in your own language too.
-- **Practice call:** the AI makes the call you avoid, and you play the other side. This one is in Hindi or English, and also works on the website.
+- **Practice call:** the AI practises the call you avoid with you. You play the other side. This one is in Hindi or English, and also works on the website.
 - **Report:** a short summary, the answers in the other person's own words, and things to do. Details that do not match the words of the call are marked for you to check. A booking counts only when a second model agrees that the other person clearly said yes.
 - **Sales and scam calls:** the AI Receptionist marks them, and makes no reminder or lead from them.
 - **Teach it with a photo:** the AI Receptionist reads your price list or menu from a photo or PDF. You check the text before it is saved.
 - **What should I do first?** An agent picks three from your open calls and reminders, with a first tiny step for each.
 
-**No real phone rings yet.** You test both assistants by playing the other person.
+**No real phone rings yet.** You watch a test call, or test both assistants by playing the other person.
 
 Both assistants work in the browser on the Try it page, without an account, and in the Android app (`mobile/`). The website also has accounts, the call list and the practice call.
 

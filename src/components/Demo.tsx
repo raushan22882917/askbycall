@@ -2,14 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Language } from "@/lib/agents/language";
+import type { SceneName } from "@/lib/agents/scenes";
 import type { Action, IncomingReport, Kind, OutgoingReport, Plan } from "@/lib/agents/types";
 import { CARRIED_TASK } from "./carried";
 import { ask, hearNote, makePlan, Refused, useAssistantTalk, type Said, type Talked } from "./useAssistantTalk";
+import { useWatch } from "./useWatch";
 
 const SAMPLES = [
-  "Ask Rao Clinic for a check-up tomorrow after 5 PM, and the fee",
+  "Book a check-up at Rao Clinic tomorrow after 5 PM, and ask the fee",
   "Gupta Store se pucho 5 kg atta hai kya, aur kitne ka hai",
   "City Mobile se pucho mera phone repair hua ya nahi",
+];
+const SCENES: { key: SceneName; place: string; title: string; about: string }[] = [
+  { key: "clinic", place: "Rao Clinic", title: "Book a check-up", about: "Tomorrow after 5 PM. The AI may book it. In English" },
+  { key: "shop", place: "Gupta Store", title: "Ask a shop", about: "Is 5 kg atta in stock, and the price. In Hindi" },
+  { key: "repair", place: "City Mobile", title: "Follow up on a repair", about: "Is the phone ready, and the cost. In Hindi" },
 ];
 const FIELDS: { key: "contact" | "purpose" | "limits" | "share"; label: string; hint?: string; max: number }[] = [
   { key: "contact", label: "Who to call", max: 80 },
@@ -47,7 +54,7 @@ const Facts = ({ rows }: { rows: [string, string | null][] }) => (
   <dl className="facts">{rows.map(([name, value]) => value && <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
 );
 
-function Outcome({ talked, you, onAgain, onDeleted }: { talked: Talked; you: string; onAgain: () => void; onDeleted: () => void }) {
+function Outcome({ talked, you, watched, onAgain, onDeleted }: { talked: Talked; you: string; watched: boolean; onAgain: () => void; onDeleted: () => void }) {
   const { report: r, lines } = talked;
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,7 +76,7 @@ function Outcome({ talked, you, onAgain, onDeleted }: { talked: Talked; you: str
         <div className="result-head">
           <h2 className={`state ${look}`}>{label}</h2>
           {r.kind === "outgoing" && r.status === "done" && r.agreed && !r.check.length && <p className="stamp small" lang="hi">हो गया</p>}
-          <p className="meta">{r.kind === "incoming" ? "Message from a test call" : "Report of a test call"}</p>
+          <p className="meta">{r.kind === "incoming" ? "Message from a test call" : "Report of a test call"}{watched && ". A second AI played the other person"}</p>
         </div>
         <p className="answer">{r.summary}</p>
         {r.kind === "incoming" && r.spam && <p className="why">This looks like a sales or scam call, so no reminder was made.</p>}
@@ -100,8 +107,8 @@ function Answers({ r, meaning }: { r: OutgoingReport; meaning: (words: string) =
   return (
     <>
       <div className="proof-box">
-        <p className="meta">{r.agreed ? DID[r.agreed.action] : "Nothing was booked or changed"}</p>
-        {r.agreed ? <p><span className="proof" dir="auto">{r.agreed.words}</span></p> : <p>{r.status === "no_answer" ? "Nobody spoke." : "The AI only asked questions."}</p>}
+        <p className="meta">{r.agreed ? DID[r.agreed.action] : r.unasked ? "They did this without your permission" : "No confirmed booking"}</p>
+        {r.agreed ? <p><span className="proof" dir="auto">{r.agreed.words}</span></p> : r.unasked ? <p dir="auto">{r.unasked.words}</p> : <p>{r.status === "no_answer" ? "Nobody spoke." : "A booking is shown here only after a clear yes."}</p>}
         {r.agreed && meaning(r.agreed.words) && <p>{meaning(r.agreed.words)}</p>}
         {r.agreed?.sure !== undefined && <p className="meta">Second check by Sarvam Prism: {r.agreed.sure}% sure that this is a clear yes</p>}
       </div>
@@ -121,7 +128,9 @@ function Answers({ r, meaning }: { r: OutgoingReport; meaning: (words: string) =
 }
 
 export function Demo({ languages, name }: { languages: [Language, string][]; name: string }) {
-  const [kind, setKind] = useState<Kind>("outgoing");
+  const [mode, setMode] = useState<"watch" | Kind>("watch");
+  const kind: Kind = mode === "incoming" ? "incoming" : "outgoing";
+  const [scene, setScene] = useState<SceneName>("clinic");
   const [language, setLanguage] = useState<Language>("en");
   const [request, setRequest] = useState("");
   const [note, setNote] = useState("");
@@ -139,13 +148,17 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
   const show = () => requestAnimationFrame(() => { top.current?.scrollIntoView({ block: "start" }); top.current?.focus({ preventScroll: true }); });
   const talk = useAssistantTalk((result) => { setTalked(result); show(); });
   const { phase, lines, seconds } = talk;
-  const you = kind === "incoming" ? "The caller" : task?.plan.contact || "The other person";
+  const watch = useWatch((result) => { setTalked(result); show(); });
+  const place = SCENES.find((one) => one.key === scene)!.place;
+  const you = mode === "watch" ? place : kind === "incoming" ? "The caller" : task?.plan.contact || "The other person";
 
   // Words typed on the home page come along.
   useEffect(() => {
     try {
       const carried = sessionStorage.getItem(CARRIED_TASK);
-      if (carried) setRequest(carried);
+      if (!carried) return () => stop.current();
+      setRequest(carried);
+      setMode("outgoing");
     } catch {
       // Storage can be turned off.
     }
@@ -217,7 +230,7 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
       {hint && <p className="hint" id={`d-${key}-note`}>{hint}</p>}
     </div>
   );
-  const alert = (problem || talk.problem) && <p className="notice" role="alert">{problem || talk.problem}</p>;
+  const alert = (problem || talk.problem || watch.problem) && <p className="notice" role="alert">{problem || talk.problem || watch.problem}</p>;
   const starts = (
     <div className="row wraps">
       <button type="button" className="button" onClick={() => begin(true)}>Start and speak</button>
@@ -243,8 +256,29 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
     </aside>
   );
 
+  const listening = (
+    <aside className="how">
+      <h2>You only listen</h2>
+      <p>AskByCall calls for {name}, a made-up person. A second AI plays the clinic or the shop, with a man’s voice. No real phone rings.</p>
+      <p>The talk is not recorded in advance. Both sides find their words live, so every call is a little different. It takes one to two minutes.</p>
+      <p className="hint">Turn your sound on. You can also read every line. At the end you get the same report as in the app.</p>
+    </aside>
+  );
+
   let view;
-  if (phase in PHASES)
+  if (watch.state !== "idle" && watch.state !== "reporting" && watch.state !== "unreported")
+    view = (
+      <section className="call" aria-label="Test call">
+        <div className="call-panel">
+          <p className="call-place">AskByCall talks to {place}</p>
+          <p className="call-state" role="status">{watch.state === "ai" ? "AskByCall speaks" : watch.state === "person" ? `${place} speaks` : watch.state === "waiting" ? "Thinking" : "Connecting"}</p>
+          <p className="call-place">A second AI plays {place}. No real phone rings.</p>
+          <button className="button hang-up" onClick={watch.stop}>End and see the report</button>
+        </div>
+        <div className="call-words"><Words lines={[...watch.lines].reverse()} you={place} /></div>
+      </section>
+    );
+  else if (phase in PHASES)
     view = (
       <section className="call" aria-label="Test call">
         <div className="call-panel">
@@ -266,17 +300,19 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
         </div>
       </section>
     );
-  else if (phase !== "idle")
+  else if (phase !== "idle" || watch.state !== "idle") {
+    const writing = phase === "reporting" || watch.state === "reporting";
+    const heard = mode === "watch" ? watch.lines : lines;
     view = (
       <section className="checking">
-        <h2>{phase === "reporting" ? "Writing the report" : "The report is not ready"}</h2>
-        {phase === "reporting" ? <p className="lead" role="status">Checking every detail against the words of the call.</p> : (
-          <>{alert}<div className="row"><button className="button" onClick={talk.report}>Try again</button><button className="textbutton" onClick={() => location.reload()}>Start over</button></div></>
+        <h2>{writing ? "Writing the report" : "The report is not ready"}</h2>
+        {writing ? <p className="lead" role="status">Checking every detail against the words of the call.</p> : (
+          <>{alert}<div className="row"><button className="button" onClick={mode === "watch" ? watch.report : talk.report}>Try again</button><button className="textbutton" onClick={() => location.reload()}>Start over</button></div></>
         )}
-        {lines.length > 0 && <Words lines={lines} you={you} />}
+        {heard.length > 0 && <Words lines={heard} you={you} />}
       </section>
     );
-  else if (talked) view = <Outcome talked={talked} you={you} onAgain={again} onDeleted={() => { again(); setGone(true); }} />;
+  } else if (talked) view = <Outcome talked={talked} you={you} watched={mode === "watch"} onAgain={again} onDeleted={() => { again(); setGone(true); }} />;
   else if (kind === "outgoing" && task)
     view = (
       <div className="plan">
@@ -310,11 +346,29 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
     view = (
       <>
         <div className="modes" role="group" aria-label="Choose an assistant">
-          {([["outgoing", "AI Caller", "It calls for you and asks your questions"], ["incoming", "AI Receptionist", "It answers for you and takes a message"]] as const).map(([key, title, about]) => (
-            <button key={key} type="button" aria-pressed={kind === key} disabled={!!busy} onClick={() => { setKind(key); setProblem(""); }}><strong>{title}</strong><span>{about}</span></button>
+          {([["watch", "Watch a call", "You only listen. Two AIs talk, live"], ["outgoing", "AI Caller", "It asks your questions. You play the other person"], ["incoming", "AI Receptionist", "It takes a message. You play the caller"]] as const).map(([key, title, about]) => (
+            <button key={key} type="button" aria-pressed={mode === key} disabled={!!busy} onClick={() => { setMode(key); setProblem(""); }}><strong>{title}</strong><span>{about}</span></button>
           ))}
         </div>
-        <div className="plan">
+        {mode === "watch" ? (
+          <div className="plan">
+            <form onSubmit={(event) => { event.preventDefault(); setGone(false); setProblem(""); watch.start(scene); show(); }}>
+              {gone && <p className="hint" role="status">The talk was deleted</p>}
+              <fieldset className="scenes">
+                <legend>Which call do you want to hear?</legend>
+                {SCENES.map(({ key, place, title, about }) => (
+                  <label key={key}>
+                    <input type="radio" name="scene" checked={scene === key} onChange={() => setScene(key)} />
+                    <span><strong>{title}</strong><span className="meta">{place}. {about}</span></span>
+                  </label>
+                ))}
+              </fieldset>
+              {alert}
+              <div className="row wraps"><button className="button">Watch this call</button></div>
+            </form>
+            {listening}
+          </div>
+        ) : <div className="plan">
           <form onSubmit={(event) => { event.preventDefault(); if (kind === "outgoing") plan(); }} noValidate>
             {gone && <p className="hint" role="status">The talk was deleted</p>}
             {kind === "outgoing" ? (
@@ -349,7 +403,7 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
             )}
           </form>
           {how}
-        </div>
+        </div>}
       </>
     );
 

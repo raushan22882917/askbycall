@@ -38,7 +38,7 @@ test("a booking the second reader doubts is not a booking", () => {
   const doubted = finishReport(context, read, lines, "2026-12-26", 0.2).report;
   assert.equal(doubted.agreed, null);
   assert.equal(doubted.status, "partly");
-  assert.match(doubted.summary, /nothing was booked/);
+  assert.match(doubted.summary, /not certain that anything was booked/);
 });
 
 test("the backup model answers when 105B is busy", async () => {

@@ -8,7 +8,7 @@ import { currentUser } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "Try it now",
-  description: "Talk to the two AskByCall assistants in your browser, in 11 languages. No account needed.",
+  description: "Watch a test call, or talk to the two AskByCall assistants in your browser, in 11 languages. No account needed.",
 };
 
 export default async function Page() {
@@ -17,8 +17,8 @@ export default async function Page() {
     <>
       <Header user={user} />
       <main className="wrap practice demo">
-        <h1>Try both assistants now</h1>
-        <p className="lead">You play the other person on the phone. No account needed, and no real phone rings.</p>
+        <h1>Watch a call, or try it yourself</h1>
+        <p className="lead">No account needed, and no real phone rings. In every call you see what was said and what was found out.</p>
         <Demo name={DEMO_NAME} languages={(Object.keys(LANGUAGES) as Language[]).map((key) => [key, LANGUAGES[key].name.split(",")[0]])} />
       </main>
       <Footer />

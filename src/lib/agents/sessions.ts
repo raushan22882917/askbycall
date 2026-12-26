@@ -2,7 +2,7 @@ import "server-only";
 import { oneAtATime, query } from "../db";
 import type { User } from "../session";
 import { cleanRequest, isUuid, todayInIndia } from "../validate";
-import { nextReply, type Heard } from "./engine";
+import { clean, nextReply, type Heard } from "./engine";
 import { secretIn, withoutSecrets } from "./guard";
 import { activeStatus, cleanHandling, MOST_STATUS, untilAfter, type Handling, type Status } from "./handling";
 import { incoming } from "./incoming";
@@ -12,14 +12,15 @@ import { analyse, type Analysis } from "./minutes";
 import { cleanPlan, draftPlan, outgoing } from "./outgoing";
 import { cleanPaper, openPaper, readPaper } from "./paper";
 import { againstTheRules } from "./rules";
+import { isScene, OTHER_VOICE, playing, scenePlan, SCENES } from "./scenes";
 import { dictate, listen, speak, think } from "./speech";
 import { translate, withMeaning } from "./translate";
 import { ACTIONS, type Agent, type Kind, type Plan, type Report, type Said } from "./types";
 
 // Connects the two assistants to the database. Everything is found by the person's own id.
 
-const PER_DAY = 25; // conversations for each person
-const ALL_PER_DAY = 150; // for the whole app, so the cost has a ceiling
+const PER_DAY = 40; // conversations for each person
+const ALL_PER_DAY = 400; // for the whole app, so the cost has a ceiling
 const PLANS_PER_DAY = 40;
 const LONGEST = 5 * 60; // seconds
 const MOST_SOUND = 30 * 32_000; // Sarvam takes 30 seconds at once.
@@ -197,7 +198,7 @@ const forgetTask = (user: User, id: string) =>
 
 // ---- Conversations ----
 
-export async function startSession(user: User, kind: Kind, taskId?: unknown) {
+export async function startSession(user: User, kind: Kind, taskId?: unknown, scene?: string) {
   let context: unknown;
   if (kind === "outgoing") {
     if (!isUuid(taskId)) return GONE;
@@ -206,7 +207,7 @@ export async function startSession(user: User, kind: Kind, taskId?: unknown) {
     if (task.status !== "approved") return { problem: "Check and approve the plan first." };
     // The written permissions decide, not the plan's own copy.
     const allowed = await query<{ action: string }>("select action from call_permissions where task_id = $1 and user_id = $2 and decision = 'allowed'", [taskId, user.id]);
-    context = { name: user.first_name, reader: user.language, plan: { ...task.plan, allowed: ACTIONS.filter((action) => allowed.some((row) => row.action === action)) } };
+    context = { name: user.first_name, reader: user.language, ...(scene && { scene }), plan: { ...task.plan, allowed: ACTIONS.filter((action) => allowed.some((row) => row.action === action)) } };
   } else {
     context = { name: user.first_name, reader: user.language, ...(await getSettings(user)) };
   }
@@ -285,6 +286,34 @@ export async function takeTurn(user: User, id: string, input: Record<string, unk
     return { turn: session.turn + 1, heard: next.person?.content ?? null, say: next.ai.content, language: next.state.language, end: !!next.end, audio };
   } catch (error) {
     log("Turn", error);
+    return FAILED;
+  }
+}
+
+/** A call to watch: the plan is ready, and a second AI plays the other person. */
+export async function startWatch(user: User, scene: unknown) {
+  if (!isScene(scene)) return GONE;
+  const plan = scenePlan(scene, todayInIndia(), user.first_name);
+  const [task] = await query<{ id: string }>("insert into outgoing_tasks (user_id, request, plan) values ($1, $2, $3) returning id", [user.id, SCENES[scene].request, plan]);
+  await approveTask(user, task.id, plan);
+  return startSession(user, "outgoing", task.id, scene);
+}
+
+/** The next line of the second AI, and what our assistant answers. The assistant hears it like any other person. */
+export async function watchTurn(user: User, id: string, input: Record<string, unknown>) {
+  const session = await ownSession(user, id);
+  const scene = (session?.context as { scene?: unknown } | undefined)?.scene;
+  if (!session || !isScene(scene)) return GONE;
+  if (session.ended_at) return { problem: "This conversation is over." };
+  if (input.turn !== session.turn) return { problem: "This part was already answered." };
+  try {
+    const talk = (await linesOf(id)).map((line) => ({ role: line.speaker === "ai" ? ("user" as const) : ("assistant" as const), content: line.content }));
+    const line = clean(await think(playing(scene), talk));
+    if (!line) return FAILED;
+    const [theirs, next] = await Promise.all([voiced(line, OTHER_VOICE, session.language), takeTurn(user, id, { turn: session.turn, text: line })]);
+    return "problem" in next ? next : { ...next, theirs };
+  } catch (error) {
+    log("Watched turn", error);
     return FAILED;
   }
 }
