@@ -4,7 +4,7 @@ import SimCalls from "../../modules/simcalls";
 import { readProblem, type Line } from "./lines";
 
 export type AiVoice = "female" | "male";
-export type Person = { id: string; email: string; first_name: string; language: "hi" | "en"; google: boolean; /** Null until they choose. */ ai_voice?: AiVoice | null; /** False until the setup is done. An older server does not send it. */ set_up?: boolean };
+export type Person = { id: string; email: string; first_name: string; language: "hi" | "en"; google: boolean; /** Null until they choose. */ ai_voice?: AiVoice | null; /** False until the setup is done. An older server does not send it. */ set_up?: boolean; /** The SIM that people call. The number is not checked with a code. */ sim?: { phone: string; name: string } | null };
 export type Status = "done" | "not_sure" | "not_done";
 export type CallRow = { id: string; request: string; age: number; status: Status | null };
 export type Card = { place: string; goal: string; questions: string; limits: string; details: string };
@@ -96,6 +96,7 @@ export const noteConversation = (practice: string, conversation: string) => app(
 export const finishPractice = (practice: string) => app<{ result: Result; lines: Line[] }>("POST", `practice/${practice}/finish`, {});
 export const saveSettings = (name: string, language: string, voice?: AiVoice) => app("POST", "settings", { name, language, voice });
 /** The setup is not shown again. */
+export const saveSim = ({ phone, name }: { phone: string; name: string }) => app<{ sim: { phone: string; name: string } }>("POST", "sim", { phone, name });
 export const finishSetup = () => app("POST", "setup-done", {});
 export const chooseVoice = (voice: AiVoice) => app("POST", "voice", { voice });
 export async function logOut() {

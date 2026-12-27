@@ -3,6 +3,7 @@ import { query } from "../db";
 import { callerDigits } from "../router";
 import { ask, choice } from "../sarvam";
 import type { User } from "../session";
+import { busyWords, cleanBusy, type BusyCalendar } from "./busy";
 import { CATEGORIES, cleanFact, MOST_FACT, MOST_FACTS, MOST_TOLD, PERMISSIONS, SOURCES, suggest, toldTo, trueFacts, type Category, type Fact } from "./facts";
 import { secretIn, withoutSecrets } from "./guard";
 import { againstTheRules } from "./rules";
@@ -16,11 +17,32 @@ const MOST_CONTACTS = 50;
 const FACT = "id, category, content, source, permission, verification, updated_at";
 
 export async function getKnowledge(user: User) {
-  const [facts, contacts] = await Promise.all([
+  const [facts, contacts, calendar] = await Promise.all([
     query<Fact>(`select ${FACT} from knowledge_facts where user_id = $1 order by verification = 'pending' desc, created_at desc, id`, [user.id]),
     query<{ id: string; name: string; phone: string }>("select id, name, phone from trusted_contacts where user_id = $1 order by name, id", [user.id]),
+    getCalendar(user),
   ]);
-  return { facts, contacts };
+  return { facts, contacts, calendar: calendar && { permission: calendar.permission, synced_at: calendar.synced_at } };
+}
+
+const getCalendar = async (user: User) => (await query<{ calendar: BusyCalendar | null }>("select calendar from ai_agent_settings where user_id = $1", [user.id]))[0]?.calendar ?? null;
+
+/** Saves the busy times. Without "permission" it only brings newer times, and does nothing if the calendar is not connected. */
+export async function saveCalendar(user: User, input: { busy: unknown; permission: unknown }) {
+  const busy = cleanBusy(input.busy);
+  if (!busy) return { problem: "Your calendar could not be read. Please try again." };
+  const times = { busy, synced_at: new Date().toISOString() };
+  if (input.permission === undefined) await query("update ai_agent_settings set calendar = calendar || $2::jsonb where user_id = $1 and calendar is not null", [user.id, JSON.stringify(times)]);
+  else {
+    if (input.permission !== "public" && input.permission !== "trusted") return { problem: "Please choose who may hear it." };
+    await query("insert into ai_agent_settings (user_id, language, calendar) values ($1, $2, $3) on conflict (user_id) do update set calendar = $3, updated_at = now()", [user.id, user.language, JSON.stringify({ ...times, permission: input.permission })]);
+  }
+  return getKnowledge(user);
+}
+
+export async function deleteCalendar(user: User) {
+  await query("update ai_agent_settings set calendar = null where user_id = $1", [user.id]);
+  return getKnowledge(user);
 }
 
 const sort = (text: string) =>
@@ -114,12 +136,13 @@ export async function deleteContact(user: User, id: string) {
 /** The settings for one call. Without a caller's number, the caller is a stranger. */
 export async function settingsFor(user: User, caller?: string | null) {
   const phone = callerDigits(caller);
-  const [settings, facts, known] = await Promise.all([
+  const [settings, facts, known, calendar] = await Promise.all([
     getSettings(user),
     query<Fact>(`select ${FACT} from knowledge_facts where user_id = $1 and verification = 'verified' order by created_at`, [user.id]),
     phone ? query("select 1 from trusted_contacts where user_id = $1 and phone = $2", [user.id, phone]) : [],
+    getCalendar(user),
   ]);
   const told = toldTo(facts, known.length > 0);
   const both = (...parts: string[]) => parts.filter(Boolean).join("\n");
-  return { ...settings, knowledge: both(settings.knowledge, told.knowledge), wishes: both(settings.wishes, told.wishes) };
+  return { ...settings, knowledge: both(settings.knowledge, told.knowledge, busyWords(calendar, known.length > 0)), wishes: both(settings.wishes, told.wishes) };
 }

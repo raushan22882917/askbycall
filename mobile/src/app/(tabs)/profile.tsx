@@ -32,6 +32,7 @@ export default function Profile() {
 
   const rows: [IconName, string, Href, string?][] = [
     ["call", "My Calls", "/assistant/number", SimCalls?.isForwarded() ? "On" : undefined],
+    ...(SimCalls ? [["sim", "My SIM", "/account/sim", me?.sim?.name.split(",")[0] || undefined] as [IconName, string, Href, string?]] : []),
     ["note", "Knowledge Base", "/assistant/knowledge"],
     ["robot", "AI Receptionist Settings", { pathname: "/assistant/incoming", params: { change: "yes" } }],
     ["chat", "What Callers Hear Now", "/assistant/status", all?.settings.status?.text],

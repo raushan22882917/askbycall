@@ -3,7 +3,7 @@ import { query } from "./db";
 import { readGoogleProof, type GooglePerson } from "./google";
 import { loginBlocked, loginSucceeded, signupBlocked } from "./limits";
 import { checkPassword, hashPassword } from "./password";
-import { readPhoneProof } from "./phone-login";
+import { cleanPhone, readPhoneProof } from "./phone-login";
 import { cleanEmail, cleanName, cleanRequest, cleanWaitingSince, passwordProblem, todayInIndia } from "./validate";
 
 // The rules for accounts and calls, shared by the website and the Android app.
@@ -125,6 +125,15 @@ export async function chooseVoice(userId: string, value: unknown): Promise<Refus
   if (!voice) return { message: "Please choose Female or Male." };
   await query("update users set ai_voice = $1 where id = $2", [voice, userId]);
   return {};
+}
+
+/** Keeps the number that people call. It is not proven, so it is saved apart from users.phone, which decides whose call it is. */
+export async function saveSim(userId: string, phone: unknown, name: unknown) {
+  const number = cleanPhone(phone);
+  if (!number) return { message: "Enter a 10 digit mobile number." };
+  const sim = { phone: number, name: typeof name === "string" ? name.replace(/[<>{}\s]+/g, " ").trim().slice(0, 60) : "" };
+  await query("update users set sim_phone = $1, sim_name = $2 where id = $3", [sim.phone, sim.name, userId]);
+  return { sim };
 }
 
 /** Deletes the account and everything in it. Sessions, calls and results go with it. The person proves it is them again first. */

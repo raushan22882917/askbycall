@@ -6,6 +6,7 @@ import { STATUS } from "@/components/Assistant";
 import { box, Group } from "@/components/Flow";
 import { Icon, type IconName } from "@/components/Icon";
 import { ResultCard } from "@/components/ResultCard";
+import { ForwardCard } from "@/components/ForwardCard";
 import { StatusCard } from "@/components/StatusCard";
 import { Press, Rise } from "@/components/Motion";
 import { Skeleton } from "@/components/Skeleton";
@@ -81,9 +82,11 @@ function Dashboard() {
           {all?.callback && <ResultCard key={all.callback.id} waiting={all.callback} />}
 
           <Rise at={1} style={{ flexDirection: "row", gap: 12 }}>
-            <Helper art={require("../../../assets/robot-in.png")} title="AI Receptionist" text="Answers your calls when you’re busy or unavailable." tag="Incoming" tagIcon="in" tagColor={GREEN} color={colors.primary} action="Set Up" icon="gear" to="/assistant/incoming" back="linear-gradient(140deg, #cfe4fd 0%, #a9d0fc 100%)" />
+            <Helper art={require("../../../assets/robot-in.png")} title="AI Receptionist" text="Answers your calls when you’re busy or unavailable." tag="Incoming" tagIcon="in" tagColor={GREEN} color={colors.primary} action="Open" icon="robot" to="/assistant/incoming" back="linear-gradient(140deg, #cfe4fd 0%, #a9d0fc 100%)" />
             <Helper art={require("../../../assets/robot-out.png")} title="AI Caller" text="Makes calls on your behalf to get things done." tag="Outgoing" tagIcon="out" tagColor={PURPLE} color={PURPLE} action="Create a Task" icon="plus" to="/assistant/outgoing" back="linear-gradient(140deg, #e6defc 0%, #bfc3fb 100%)" />
           </Rise>
+
+          <ForwardCard />
 
           {all?.settings.status !== undefined && <Rise at={2}><StatusCard status={all.settings.status} /></Rise>}
 
@@ -119,7 +122,7 @@ function Dashboard() {
             <T size="heading">Recent Activity</T>
             <Notice text={trouble} />
             {!all ? !trouble && <Skeleton /> : all.sessions.length ? <Group>{all.sessions.slice(0, 3).map((row) => <Recent key={row.id} row={row} />)}</Group> : (
-              <View style={[look.recent, { padding: 16 }]}><T color={colors.text2} style={{ flex: 1 }}>No calls yet. Tap Set Up and start a test call to see your first report here.</T></View>
+              <View style={[look.recent, { padding: 16 }]}><T color={colors.text2} style={{ flex: 1 }}>No calls yet. Open AI Receptionist and start a test call to see your first report here.</T></View>
             )}
           </Rise>
         </View>

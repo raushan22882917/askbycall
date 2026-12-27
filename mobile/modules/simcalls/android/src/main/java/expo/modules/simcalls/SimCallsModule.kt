@@ -53,14 +53,21 @@ class SimCallsModule : Module() {
     Function("isForwarded") { CallList(context).forwarded }
     Function("setForwarded") { on: Boolean -> CallList(context).forwarded = on }
     Function("sims") {
-      // The name comes from the SIM itself. Asking Telecom for it needs one more permission, READ_PHONE_NUMBERS.
-      val cards = if (may(Manifest.permission.READ_PHONE_STATE)) runCatching { context.getSystemService(SubscriptionManager::class.java).activeSubscriptionInfoList }.getOrNull().orEmpty() else emptyList()
+      val manager = context.getSystemService(SubscriptionManager::class.java)
+      val cards = if (may(Manifest.permission.READ_PHONE_STATE)) runCatching { manager.activeSubscriptionInfoList }.getOrNull().orEmpty() else emptyList()
       sims().mapIndexed { i, sim ->
         val number = if (Build.VERSION.SDK_INT >= 30) runCatching { context.getSystemService(TelephonyManager::class.java).getSubscriptionId(sim) }.getOrNull() else sim.id.toIntOrNull()
         val card = cards.find { it.subscriptionId == number }
-        mapOf("id" to sim.id, "name" to "SIM ${(card?.simSlotIndex ?: i) + 1}${card?.carrierName?.takeIf { it.isNotBlank() }?.let { ", $it" } ?: ""}")
+        val slot = (card?.simSlotIndex ?: i) + 1
+        val carrier = card?.carrierName?.toString()?.trim().orEmpty()
+        // Many SIMs do not know their own number. Then it is empty.
+        @Suppress("DEPRECATION")
+        val own = if (card != null && may(Manifest.permission.READ_PHONE_NUMBERS)) runCatching { if (Build.VERSION.SDK_INT >= 33) manager.getPhoneNumber(card.subscriptionId) else card.number }.getOrNull().orEmpty() else ""
+        mapOf("id" to sim.id, "slot" to slot, "carrier" to carrier, "number" to own, "name" to if (carrier.isEmpty()) "SIM $slot" else "SIM $slot, $carrier")
       }
     }
+    Function("chosenSim") { CallList(context).sim }
+    Function("setChosenSim") { id: String -> CallList(context).sim = id }
     // The phone sends the code to the phone company and shows its answer. The person does not need to press call again.
     Function("dialCode") { code: String, sim: String ->
       val activity = appContext.currentActivity

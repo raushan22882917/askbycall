@@ -64,14 +64,14 @@ export function Quiet({ text, onPress, disabled, label, style, color = colors.pr
   );
 }
 
-export function Field({ label, hint, error, style, children, before, value, onChangeText, ...input }: TextInputProps & { label: string; hint?: string; error?: string; children?: ReactNode; before?: ReactNode }) {
+export function Field({ label, hint, error, style, children, before, box, value, onChangeText, ...input }: TextInputProps & { label: string; hint?: string; error?: string; children?: ReactNode; before?: ReactNode; box?: ViewStyle }) {
   // Text the person typed is never written back into the box: that drops letters when they arrive fast.
   const [typed, setTyped] = useState<string>();
   // Autocorrect is off because it turns Hindi written in English letters into other words.
   return (
     <View style={{ gap: 6 }}>
       <T size="strong">{label}</T>
-      <View style={[look.field, { borderColor: error ? colors.error : colors.border, backgroundColor: input.editable === false ? colors.bg2 : colors.input }]}>
+      <View style={[look.field, { borderColor: error ? colors.error : colors.border, backgroundColor: input.editable === false ? colors.bg2 : colors.input }, box, !!error && { borderColor: colors.error }]}>
         {before}
         <TextInput accessibilityLabel={label} accessibilityHint={error ?? hint} placeholderTextColor={colors.muted} maxFontSizeMultiplier={1.6} autoCorrect={false} spellCheck={false} {...input}
           value={value === typed ? undefined : value} onChangeText={(text) => { setTyped(text); onChangeText?.(text); }}

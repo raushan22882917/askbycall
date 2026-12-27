@@ -1,6 +1,6 @@
 import { NativeModule, requireOptionalNativeModule } from "expo";
 
-export type Sim = { id: string; name: string };
+export type Sim = { id: string; name: string; slot: number; carrier: string; /** Empty when the SIM does not know it. */ number: string };
 
 /** Notes incoming calls on the phone's own SIM. Android only. Calls are declined only while the person is busy and sends them to their AI. Nothing is answered or recorded, and the list stays on the phone. With the shared AI number, our server is told who is ringing. */
 declare class SimCallsModule extends NativeModule {
@@ -25,6 +25,9 @@ declare class SimCallsModule extends NativeModule {
   setForwarded(on: boolean): void;
   /** Needs the phone permission. */
   sims(): Sim[];
+  /** The SIM that people call. Empty until the person chooses. */
+  chosenSim(): string;
+  setChosenSim(id: string): void;
   /** Sends a forwarding code to the phone company. Any other number is refused. */
   dialCode(code: string, sim: string): boolean;
   /** Android shows the contacts, and the app gets only the one that is tapped. */

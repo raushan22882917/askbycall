@@ -1,20 +1,19 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { useEffect, useRef, useState } from "react";
-import { BackHandler, Image, Platform, Pressable, StyleSheet, View, type ScrollViewInstance } from "react-native";
+import { useEffect, useState } from "react";
+import { BackHandler, Platform, Pressable, StyleSheet, View } from "react-native";
 import { explain } from "@/lib/api";
 import { LANGUAGES, saveAssistant, type Handling, type Overview } from "@/lib/assistant";
 import { Choice, LanguageChoice } from "./Assistant";
-import { box, Flow, Part, Steps, Toggle } from "./Flow";
+import { box, Flow, Part, Toggle } from "./Flow";
 import { Icon, type IconName } from "./Icon";
 import { Forward } from "./Intro";
 import { Press } from "./Motion";
 import { Button, colors, Field, Notice, T } from "./ui";
 
 type Settings = Overview["settings"];
+export type Answers = Pick<Settings, "language" | "note"> & { handling: Handling };
 const NORMAL: Handling = { when: "always", days: [1, 2, 3, 4, 5], from: "09:00", to: "18:00", style: "friendly", collect: ["name", "reason", "time", "number"], reminders: true };
 
-const STEPS = ["Availability", "Call Handling", "Confirmation"];
-const BENEFITS: [IconName, string][] = [["call", "Answers\nfor you"], ["note", "Writes down\nthe details"], ["bell", "Reminds you\nwhat to do"]];
 const WHEN: [Handling["when"], IconName, string, string][] = [
   ["always", "calendar", "Always", "The AI answers every call"],
   ["unanswered", "ban", "When I don’t answer", "The AI takes the call after you miss it"],
@@ -41,141 +40,100 @@ export function inWords({ language, note, handling }: Settings): [string, string
   ];
 }
 
-export function ReceptionistSetup({ settings, onDone, onLeave }: { settings: Settings; onDone: (saved: Settings) => void; onLeave: () => void }) {
-  const page = useRef<ScrollViewInstance>(null);
-  const [step, setStep] = useState(0);
-  const [language, setLanguage] = useState(settings.language);
-  const [note, setNote] = useState(settings.note);
-  const [handling, setHandling] = useState<Handling>(settings.handling ?? NORMAL);
+export const asAnswers = ({ language, note, handling }: Settings): Answers => ({ language, note, handling: handling ?? NORMAL });
+/** What must be corrected before saving, or an empty text. */
+export const wrongTimes = ({ handling: { when, days, from, to } }: Answers) => (when !== "schedule" ? "" : !days.length ? "Choose at least one day." : from === to ? "Choose two different times." : "");
+
+/** How the AI answers callers. Used in the first setup and in the settings. */
+export function AnswerChoices({ value, onChange }: { value: Answers; onChange: (value: Answers) => void }) {
+  const { language, note, handling } = value;
   const [picking, setPicking] = useState<"from" | "to" | null>(null);
+  const set = (part: Partial<Handling>) => onChange({ ...value, handling: { ...handling, ...part } });
+  const flip = <V,>(list: V[], one: V) => (list.includes(one) ? list.filter((item) => item !== one) : [...list, one]);
+  return (
+    <>
+      <T size="heading">When should the AI answer?</T>
+      <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
+        {WHEN.map(([key, icon, title, text]) => {
+          const on = handling.when === key;
+          return (
+            <Press key={key} accessibilityRole="radio" accessibilityLabel={`${title}. ${text}`} accessibilityState={{ checked: on }} onPress={() => { setPicking(null); set({ when: key }); }} style={[box.card, look.option, on && { borderColor: colors.primary }]}>
+              <View style={box.badge}><Icon name={icon} /></View>
+              <View style={{ flex: 1 }}><T size="strong">{title}</T><T size="small" color={colors.text2}>{text}</T></View>
+              <View style={[look.radio, on && { borderColor: colors.primary }]}>{on && <View style={look.dot} />}</View>
+            </Press>
+          );
+        })}
+      </View>
+      {handling.when === "schedule" && (
+        <View style={[box.card, { gap: 14 }]}>
+          <View style={{ flexDirection: "row", gap: 4 }}>
+            {[1, 2, 3, 4, 5, 6, 0].map((day) => {
+              const on = handling.days.includes(day);
+              return (
+                <Pressable key={day} accessibilityRole="checkbox" accessibilityLabel={DAYS[day]} accessibilityState={{ checked: on }} onPress={() => set({ days: flip(handling.days, day).sort() })} style={[look.day, on && { backgroundColor: colors.primary, borderColor: colors.primary }]}>
+                  <T size="strong" maxFontSizeMultiplier={1.1} color={on ? colors.white : colors.text} style={{ fontSize: 14 }}>{DAYS[day].slice(0, 2)}</T>
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            {(["from", "to"] as const).map((end) => (
+              <Button key={end} text={`${end === "from" ? "From" : "To"} ${show(handling[end])}`} onPress={() => setPicking(picking === end ? null : end)} color={colors.bg2} on={colors.text} style={{ flex: 1, paddingHorizontal: 8 }} />
+            ))}
+          </View>
+          {picking && (
+            <DateTimePicker key={picking} value={asDate(handling[picking])} mode="time" display={Platform.OS === "ios" ? "spinner" : "default"} accentColor={colors.primary} themeVariant="light"
+              onValueChange={(_, date) => { set({ [picking]: asTime(date) }); if (Platform.OS !== "ios") setPicking(null); }} onDismiss={() => setPicking(null)} />
+          )}
+        </View>
+      )}
+      <T size="small" color={colors.text2}>Your phone decides which calls reach the AI.</T>
+      <Part icon="chat" title="Conversation style">
+        <Choice label="How it speaks" value={handling.style} options={STYLES} onChange={(style) => set({ style })} />
+        <LanguageChoice label="First language" value={language} onChange={(to) => onChange({ ...value, language: to })} />
+        <T size="small" color={colors.text2}>It changes to the caller’s language by itself.</T>
+      </Part>
+      <Part icon="note" title="What it asks">
+        <View>
+          {COLLECT.map(([key, text]) => <Toggle key={key} text={text} on={handling.collect.includes(key)} onChange={() => set({ collect: flip(handling.collect, key) })} />)}
+        </View>
+        <Field label="What it may tell callers" hint="Leave this empty to keep everything private" placeholder="I am free after 6 PM" value={note} onChangeText={(to) => onChange({ ...value, note: to })} maxLength={400} multiline />
+      </Part>
+      <Part icon="bolt" title="After the call">
+        <Toggle text="Add reminders for things to do" on={handling.reminders} onChange={(reminders) => set({ reminders })} />
+        <T size="small" color={colors.text2}>The summary is always written. The AI never pays, books or promises anything for you.</T>
+      </Part>
+    </>
+  );
+}
+
+/** Only for changes. The first choice is made in the setup after signing up. */
+export function ReceptionistSettings({ settings, onDone, onLeave }: { settings: Settings; onDone: (saved: Answers) => void; onLeave: () => void }) {
+  const [value, setValue] = useState(() => asAnswers(settings));
   const [trouble, setTrouble] = useState("");
   const [busy, setBusy] = useState(false);
-  const set = (part: Partial<Handling>) => { setTrouble(""); setHandling((now) => ({ ...now, ...part })); };
-  const flip = <V,>(list: V[], one: V) => (list.includes(one) ? list.filter((item) => item !== one) : [...list, one]);
-
-  function go(to: number) {
-    setTrouble("");
-    setPicking(null);
-    if (to < 0) return onLeave();
-    setStep(to);
-    page.current?.scrollTo({ y: 0, animated: false });
-  }
-  // The Android back button goes one step back, not out of the setup.
   useEffect(() => {
-    if (!step) return;
-    const back = BackHandler.addEventListener("hardwareBackPress", () => { setPicking(null); setStep(step - 1); return true; });
+    const back = BackHandler.addEventListener("hardwareBackPress", () => { onLeave(); return true; });
     return () => back.remove();
-  }, [step]);
+  }, [onLeave]);
 
-  async function next() {
-    if (step === 0 && handling.when === "schedule" && (!handling.days.length || handling.from === handling.to)) return setTrouble(handling.days.length ? "Choose two different times." : "Choose at least one day.");
-    if (step < 2) return go(step + 1);
+  async function save() {
+    const wrong = wrongTimes(value);
+    if (wrong) return setTrouble(wrong);
     setBusy(true);
     setTrouble("");
     try {
-      await saveAssistant(language, note, handling);
-      onDone({ language, note, handling });
+      await saveAssistant(value.language, value.note, value.handling);
+      onDone(value);
     } catch (error) {
       setTrouble(explain(error).message);
       setBusy(false);
     }
   }
-
   return (
-    <Flow page={page} title={step === 0 ? "" : "AI Receptionist"} onBack={() => go(step - 1)} foot={<Forward text={busy ? "Saving" : step === 2 ? "Save" : "Continue"} onPress={next} disabled={busy} arrow={step < 2} />}>
-      {step === 0 && (
-        <>
-          <View style={look.hero}>
-            <Image source={require("../../assets/setup-back.png")} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="stretch" accessible={false} />
-            <Image source={require("../../assets/robot-in.png")} style={{ width: 200, height: 140 }} accessible={false} />
-          </View>
-          <View style={{ gap: 4 }}>
-            <T size="title" style={look.middle}>AI Receptionist</T>
-            <T color={colors.text2} style={look.middle}>It says it is your AI assistant, asks who is calling and why, and writes it down for you.</T>
-          </View>
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            {BENEFITS.map(([icon, text]) => (
-              <View key={text} accessible accessibilityLabel={text.replace("\n", " ")} style={{ flex: 1, alignItems: "center", gap: 6 }}>
-                <View style={box.badge}><Icon name={icon} /></View>
-                <T size="small" maxFontSizeMultiplier={1.2} style={{ textAlign: "center", fontSize: 14, lineHeight: 18 }}>{text}</T>
-              </View>
-            ))}
-          </View>
-        </>
-      )}
-
-      <Steps names={STEPS} at={step} />
-
-      {step === 0 && (
-        <>
-          <T size="heading">When should the AI answer?</T>
-          <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
-            {WHEN.map(([key, icon, title, text]) => {
-              const on = handling.when === key;
-              return (
-                <Press key={key} accessibilityRole="radio" accessibilityLabel={`${title}. ${text}`} accessibilityState={{ checked: on }} onPress={() => { setPicking(null); set({ when: key }); }} style={[box.card, look.option, on && { borderColor: colors.primary }]}>
-                  <View style={box.badge}><Icon name={icon} /></View>
-                  <View style={{ flex: 1 }}><T size="strong">{title}</T><T size="small" color={colors.text2}>{text}</T></View>
-                  <View style={[look.radio, on && { borderColor: colors.primary }]}>{on && <View style={look.dot} />}</View>
-                </Press>
-              );
-            })}
-          </View>
-          {handling.when === "schedule" && (
-            <View style={[box.card, { gap: 14 }]}>
-              <View style={{ flexDirection: "row", gap: 4 }}>
-                {[1, 2, 3, 4, 5, 6, 0].map((day) => {
-                  const on = handling.days.includes(day);
-                  return (
-                    <Pressable key={day} accessibilityRole="checkbox" accessibilityLabel={DAYS[day]} accessibilityState={{ checked: on }} onPress={() => set({ days: flip(handling.days, day).sort() })} style={[look.day, on && { backgroundColor: colors.primary, borderColor: colors.primary }]}>
-                      <T size="strong" maxFontSizeMultiplier={1.1} color={on ? colors.white : colors.text} style={{ fontSize: 14 }}>{DAYS[day].slice(0, 2)}</T>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <View style={{ flexDirection: "row", gap: 10 }}>
-                {(["from", "to"] as const).map((end) => (
-                  <Button key={end} text={`${end === "from" ? "From" : "To"} ${show(handling[end])}`} onPress={() => setPicking(picking === end ? null : end)} color={colors.bg2} on={colors.text} style={{ flex: 1, paddingHorizontal: 8 }} />
-                ))}
-              </View>
-              {picking && (
-                <DateTimePicker key={picking} value={asDate(handling[picking])} mode="time" display={Platform.OS === "ios" ? "spinner" : "default"} accentColor={colors.primary} themeVariant="light"
-                  onValueChange={(_, date) => { set({ [picking]: asTime(date) }); if (Platform.OS !== "ios") setPicking(null); }} onDismiss={() => setPicking(null)} />
-              )}
-            </View>
-          )}
-          <T size="small" color={colors.text2}>Your phone decides which calls reach the AI. After this setup, open Your number to connect one, or start a test call at any time.</T>
-        </>
-      )}
-
-      {step === 1 && (
-        <>
-          <Part icon="chat" title="Conversation style">
-            <Choice label="How it speaks" value={handling.style} options={STYLES} onChange={(style) => set({ style })} />
-            <LanguageChoice label="First language" value={language} onChange={setLanguage} />
-            <T size="small" color={colors.text2}>It changes to the caller’s language by itself.</T>
-          </Part>
-          <Part icon="note" title="What it asks">
-            <View>
-              {COLLECT.map(([key, text]) => <Toggle key={key} text={text} on={handling.collect.includes(key)} onChange={() => set({ collect: flip(handling.collect, key) })} />)}
-            </View>
-            <Field label="What it may tell callers" hint="Leave this empty to keep everything private" placeholder="I am free after 6 PM" value={note} onChangeText={setNote} maxLength={400} multiline />
-          </Part>
-          <Part icon="bolt" title="After the call">
-            <Toggle text="Add reminders for things to do" on={handling.reminders} onChange={(reminders) => set({ reminders })} />
-            <T size="small" color={colors.text2}>The summary is always written. The AI never pays, books or promises anything for you.</T>
-          </Part>
-        </>
-      )}
-
-      {step === 2 && (
-        <>
-          <T size="heading">Is this right?</T>
-          <View style={box.card}><Chosen settings={{ language, note, handling }} /></View>
-          <T color={colors.text2}>The AI always says that it is an AI. Only the words of a call are saved, not the sound, and you can delete them.</T>
-        </>
-      )}
-      <Notice text={trouble} />
+    <Flow title="AI Receptionist" onBack={onLeave} foot={<><Notice text={trouble} /><Forward text={busy ? "Saving" : "Save"} onPress={() => void save()} disabled={busy} arrow={false} /></>}>
+      <AnswerChoices value={value} onChange={(next) => { setTrouble(""); setValue(next); }} />
     </Flow>
   );
 }
@@ -187,8 +145,6 @@ export const Chosen = ({ settings }: { settings: Settings }) => (
 );
 
 const look = StyleSheet.create({
-  hero: { height: 160, marginHorizontal: -16, marginTop: -12, alignItems: "center", justifyContent: "center" },
-  middle: { textAlign: "center" },
   option: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderWidth: 1.5, borderColor: "transparent" },
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
   dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.primary },

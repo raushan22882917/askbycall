@@ -3,10 +3,12 @@ import { router, Stack, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { AppState } from "react-native";
 import { AllowFirst } from "@/components/Allow";
 import { ChooseVoice } from "@/components/ChooseVoice";
 import { Onboarding } from "@/components/Onboarding";
 import { colors } from "@/components/ui";
+import { keepCalendarFresh } from "@/lib/calendar";
 import { SessionProvider, useSession } from "@/lib/session";
 
 SplashScreen.preventAutoHideAsync();
@@ -21,6 +23,13 @@ function Screens() {
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
+
+  useEffect(() => {
+    if (state !== "in") return;
+    void keepCalendarFresh();
+    const front = AppState.addEventListener("change", (now) => { if (now === "active") void keepCalendarFresh(); });
+    return () => front.remove();
+  }, [state]);
 
   // Logged-out people see only these screens, and logged-in people never do.
   // Expo's Stack.Protected is not used: it changes the page without a focus event, so the new page stays empty.

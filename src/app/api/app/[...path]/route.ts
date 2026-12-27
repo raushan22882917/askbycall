@@ -1,5 +1,5 @@
 import { finishPractice, noteConversation, prepareCard, startPractice } from "@/lib/practice";
-import { changeSettings, checkLogin, chooseVoice, connectPhone, createAccount, enterWithGoogle, enterWithPhone, removeAccount, saveTask } from "@/lib/accounts";
+import { changeSettings, saveSim, checkLogin, chooseVoice, connectPhone, createAccount, enterWithGoogle, enterWithPhone, removeAccount, saveTask } from "@/lib/accounts";
 import { getSettings, saveKnowledge, saveStatus } from "@/lib/agents/sessions";
 import { query } from "@/lib/db";
 import { askForLine, expectJoin, leaveLine, myLine } from "@/lib/lines";
@@ -12,7 +12,7 @@ type Body = Record<string, unknown>;
 const reply = (body: object, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 const person = async (id: string) =>
-  (await query<User>("select id, email, phone, first_name, language, ai_voice, google_id is not null as google, setup_at is not null as set_up from users where id = $1", [id]))[0];
+  (await query<User>("select id, email, phone, first_name, language, ai_voice, google_id is not null as google, setup_at is not null as set_up, case when sim_phone is null then null else json_build_object('phone', sim_phone, 'name', coalesce(sim_name, '')) end as sim from users where id = $1", [id]))[0];
 
 async function enter(account: Awaited<ReturnType<typeof checkLogin>>) {
   return "id" in account ? { token: await newToken(account.id), user: await person(account.id) } : account;
@@ -94,6 +94,8 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
     case "POST setup-done":
       await query("update users set setup_at = coalesce(setup_at, now()) where id = $1", [user.id]);
       return reply({});
+    case "POST sim":
+      return reply(await saveSim(user.id, body.phone, body.name));
     case "POST voice":
       return reply(await chooseVoice(user.id, body.voice));
     case "POST connect-phone":

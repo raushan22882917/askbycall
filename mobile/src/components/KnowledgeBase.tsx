@@ -7,6 +7,7 @@ import { addContact, addKnowledge, CATEGORIES, deleteContact, deleteFact, getKno
 import { useVoiceNote } from "@/lib/useVoiceNote";
 import SimCalls from "../../modules/simcalls";
 import { Choice } from "./Assistant";
+import { CalendarLink } from "./CalendarLink";
 import { box } from "./Flow";
 import { Icon } from "./Icon";
 import { Press } from "./Motion";
@@ -98,7 +99,7 @@ export function KnowledgeBase({ onChange }: { onChange?: (all: Knowledge) => voi
           return (
             <View key={key} style={[box.card, { gap: 10 }]}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Icon name={icon} /><T size="strong" style={{ flex: 1 }}>{title}</T></View>
-              {!facts.length && <T size="small" color={colors.text2}>{hint}</T>}
+              {!facts.length && !(key === "schedule" && all.calendar) && <T size="small" color={colors.text2}>{hint}</T>}
               {facts.map((fact) => open === fact.id ? <Edit key={fact.id} fact={fact} busy={!!busy} onSave={save} onDelete={() => remove(fact)} onClose={() => setOpen(null)} /> : (
                 <Press key={fact.id} accessibilityRole="button" accessibilityHint="Opens it to change or delete" onPress={() => setOpen(fact.id)} style={{ minHeight: 48, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 10 }}>
                   <View style={{ flex: 1 }}>
@@ -108,6 +109,7 @@ export function KnowledgeBase({ onChange }: { onChange?: (all: Knowledge) => voi
                   <Icon name="edit" size={18} color={colors.text2} />
                 </Press>
               ))}
+              {key === "schedule" && <CalendarLink link={all.calendar} busy={!!busy} run={run} />}
               {key === "people" && (
                 <View style={{ gap: 4 }}>
                   {all.contacts.map(({ id, name, phone }) => (

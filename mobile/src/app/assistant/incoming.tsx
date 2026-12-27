@@ -9,7 +9,7 @@ import { NumberCard } from "@/components/NumberCard";
 import { StatusCard } from "@/components/StatusCard";
 import { Back, Trouble } from "@/components/Assistant";
 import { History } from "@/components/CallCard";
-import { Chosen, ReceptionistSetup } from "@/components/ReceptionistSetup";
+import { Chosen, ReceptionistSettings } from "@/components/ReceptionistSetup";
 import { Button, colors, Notice, Page, Quiet, Rule, T, Waiting } from "@/components/ui";
 import { explain } from "@/lib/api";
 import SimCalls from "../../../modules/simcalls";
@@ -32,12 +32,12 @@ export default function Incoming() {
   if (call.phase !== "idle") return <LiveCall call={call} kind="incoming" who="Your AI Receptionist" about="It answers for you, asks who is calling and why, and writes down the message." />;
   const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const gate = phone?.line.state === "ready" && !phone.line.shared && <AllowConnected out="Go back" onOut={leave} />;
-  if (all && (changing || !all.settings.handling))
-    return <>{gate}<ReceptionistSetup settings={all.settings} onLeave={changing ? () => setChanging(false) : leave} onDone={(settings) => { setAll({ ...all, settings }); setChanging(false); }} /></>;
+  if (all && changing)
+    return <>{gate}<ReceptionistSettings settings={all.settings} onLeave={change === "yes" ? leave : () => setChanging(false)} onDone={(settings) => { setAll({ ...all, settings: { ...all.settings, ...settings } }); setChanging(false); }} /></>;
   return (
     <Page>
       {gate}
-      <Back>{all && <Quiet text="Change" label="Change the setup" onPress={() => setChanging(true)} style={{ paddingHorizontal: 0 }} />}</Back>
+      <Back>{all && <Quiet text="Change" label="Change the settings" onPress={() => setChanging(true)} style={{ paddingHorizontal: 0 }} />}</Back>
       <T size="title">AI Receptionist</T>
       {!all ? (trouble ? <Notice text={trouble} /> : <Waiting />) : (
         <>

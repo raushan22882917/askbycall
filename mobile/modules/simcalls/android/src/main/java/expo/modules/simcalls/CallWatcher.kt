@@ -30,6 +30,8 @@ internal class CallList(context: Context) {
   var straight get() = store.getBoolean("straight", false); set(value) = store.edit().putBoolean("straight", value).apply()
   /** The person said that their phone company forwards missed calls to the AI. */
   var forwarded get() = store.getBoolean("forwarded", false); set(value) = store.edit().putBoolean("forwarded", value).apply()
+  /** The SIM that people call, as Android names it. Empty until the person chooses. */
+  var sim get() = store.getString("sim", null) ?: ""; set(value) = store.edit().putString("sim", value).apply()
   /** The time their busy message ends. 0 when they are free. */
   var busyUntil get() = store.getLong("busyUntil", 0); set(value) = store.edit().putLong("busyUntil", value).apply()
   /** Where to tell who is ringing, and the key for it. Set only when the person lets the shared AI number answer their calls. */

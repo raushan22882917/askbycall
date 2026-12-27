@@ -7,10 +7,11 @@ import { box, Flow, Part, Steps, Toggle } from "@/components/Flow";
 import { Icon, type IconName } from "@/components/Icon";
 import { LiveCall } from "@/components/LiveCall";
 import { Forward } from "@/components/Intro";
+import { ResultCard } from "@/components/ResultCard";
 import { Button, colors, Field, Notice, Page, Quiet, Rule, T, Waiting } from "@/components/ui";
 import Ring from "../../../../modules/ring";
 import { explain, Problem } from "@/lib/api";
-import { approveTask, cancelTask, getTask, LANGUAGES, runTask, type Action, type Plan, type TaskDetail } from "@/lib/assistant";
+import { approveTask, cancelTask, getOverview, getTask, LANGUAGES, runTask, type Action, type Plan, type TaskDetail, type Waiting as Result } from "@/lib/assistant";
 import { letItRing } from "@/lib/ring";
 import { useAssistantCall } from "@/lib/useAssistantCall";
 
@@ -24,6 +25,7 @@ export default function Task() {
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(1); // The details were just written, so the script is first.
   const [away, setAway] = useState<"" | "ring" | "home">(""); // The AI makes the call alone.
+  const [result, setResult] = useState<Result | null>(null);
   const page = useRef<ScrollViewInstance>(null);
   const call = useAssistantCall(useCallback((talk: string) => router.replace({ pathname: "/assistant/talk/[id]", params: { id: talk } }), []));
 
@@ -33,6 +35,14 @@ export default function Task() {
       setPlan(found.plan);
     }).catch((error) => setProblem(explain(error)));
   }, [id]);
+
+  // The ring can be missed, so this page also looks for the result.
+  const contact = plan?.contact;
+  useEffect(() => {
+    if (!away || result) return;
+    const look = setInterval(() => void getOverview().then(({ callback }) => { if (callback?.kind === "outgoing" && callback.contact === contact) setResult(callback); }).catch(() => {}), 8000);
+    return () => clearInterval(look);
+  }, [away, result, contact]);
 
   const idle = call.phase === "idle";
   // The Android back button goes one step back first.
@@ -47,14 +57,17 @@ export default function Task() {
 
   if (away)
     return (
-      <Flow title="Your AI is on it" foot={<Forward text="Go to Home" arrow={false} onPress={() => router.replace("/")} />}>
+      <Flow title={result ? "Your AI is done" : "Your AI is on it"} foot={<Forward text="Go to Home" arrow={false} onPress={() => router.replace("/")} />}>
         <View style={{ alignItems: "center", gap: 12, paddingTop: 24 }}>
           <Image source={require("../../../../assets/robot-round.png")} style={{ width: 148, height: 148, borderRadius: 74, borderWidth: 3, borderColor: colors.white }} accessible={false} />
-          <T size="title" style={{ textAlign: "center" }}>{away === "ring" ? "Put your phone down" : "You can leave now"}</T>
-          <T color={colors.text2} style={{ textAlign: "center" }}>{away === "ring" ? `Your AI talks to ${plan.contact} now. Your phone rings when it is done, and you tell it what to do next.` : `Your AI talks to ${plan.contact} now. The result waits on the home page.`}</T>
+          {!result && <>
+            <T size="title" style={{ textAlign: "center" }}>{away === "ring" ? "Put your phone down" : "You can leave now"}</T>
+            <T color={colors.text2} style={{ textAlign: "center" }}>{away === "ring" ? `Your AI talks to ${plan.contact} now. Your phone rings when it is done, and you tell it what to do next.` : `Your AI talks to ${plan.contact} now. The result waits on the home page.`}</T>
+          </>}
         </View>
+        {result && <ResultCard waiting={result} />}
         <View style={[box.card, { flexDirection: "row", gap: 12 }]}><Icon name="info" /><T style={{ flex: 1 }}>This is a test. A second AI plays {plan.contact}, so nothing real is booked.</T></View>
-        {away === "ring" && Ring && !Ring.canFill() && (
+        {!result && away === "ring" && Ring && !Ring.canFill() && (
           <View style={[box.card, { gap: 12 }]}><T>Your phone may not show the ringing screen while it is locked.</T><Button text="Allow it" onPress={() => Ring?.askFill()} /></View>
         )}
         {away === "home" && Ring && <Notice text="Notifications are off for AskByCall, so your phone cannot ring." />}
