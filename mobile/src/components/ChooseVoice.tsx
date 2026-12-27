@@ -15,7 +15,7 @@ const VOICES = [
 ] as const;
 
 /** Two cards. A tap chooses the voice and lets you hear it. */
-export function VoiceCards({ value, onChange, big }: { big?: boolean; value: AiVoice | null; onChange: (voice: AiVoice) => void }) {
+export function VoiceCards({ value, onChange, big, missing }: { big?: boolean; /** Nothing was chosen, but it must be. */ missing?: boolean; value: AiVoice | null; onChange: (voice: AiVoice) => void }) {
   const female = useAudioPlayer(require("../../assets/voice-female.m4a"));
   const male = useAudioPlayer(require("../../assets/voice-male.m4a"));
   const pick = (voice: AiVoice) => {
@@ -30,7 +30,7 @@ export function VoiceCards({ value, onChange, big }: { big?: boolean; value: AiV
         const on = key === value;
         return (
           <Press key={key} accessibilityRole="radio" accessibilityLabel={`${name} voice. Tap to hear it`} accessibilityState={{ checked: on }} onPress={() => pick(key)}
-            style={[look.card, { experimental_backgroundImage: back }, big && { gap: 14, paddingTop: 44 }, on && { borderColor: colors.primary }]}>
+            style={[look.card, { experimental_backgroundImage: back }, big && { gap: 14, paddingTop: 44 }, missing && { borderColor: colors.error }, on && { borderColor: colors.primary }]}>
             {on && <View style={look.tick}><Icon name="tick" size={16} color={colors.white} /></View>}
             <Image source={art} style={big ? { width: 130, height: 91 } : { width: 114, height: 80 }} accessible={false} />
             <T size="heading" maxFontSizeMultiplier={1.2}>{name}</T>

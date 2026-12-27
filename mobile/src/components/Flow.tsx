@@ -57,8 +57,8 @@ export const Part = ({ icon, title, children }: { icon: IconName; title: string;
 );
 
 /** One of a few choices, with an icon and what it means. */
-export const Option = ({ icon, title, text, on, onPress }: { icon: IconName; title: string; text: string; on: boolean; onPress: () => void }) => (
-  <Press accessibilityRole="radio" accessibilityLabel={`${title}. ${text}`} accessibilityState={{ checked: on }} onPress={onPress} style={[box.card, look.option, on && look.chosen]}>
+export const Option = ({ icon, title, text, on, missing, onPress }: { /** Nothing was chosen, but it must be. */ missing?: boolean; icon: IconName; title: string; text: string; on: boolean; onPress: () => void }) => (
+  <Press accessibilityRole="radio" accessibilityLabel={`${title}. ${text}`} accessibilityState={{ checked: on }} onPress={onPress} style={[box.card, look.option, missing && { borderColor: colors.error }, on && look.chosen]}>
     <View style={[box.badge, on && { backgroundColor: colors.white }]}><Icon name={icon} /></View>
     <View style={{ flex: 1 }}><T size="strong">{title}</T><T size="small" color={colors.text2}>{text}</T></View>
     <View style={[look.radio, on && { borderColor: colors.primary }]}>{on && <View style={look.dot} />}</View>

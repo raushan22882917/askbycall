@@ -60,7 +60,7 @@ const setter = ({ value, onChange }: Editing) => (part: Partial<Handling>) => on
 const flip = <V,>(list: V[], one: V) => (list.includes(one) ? list.filter((item) => item !== one) : [...list, one]);
 
 /** What the AI is used for. It chooses the first questions. */
-export function KindChoice(props: Editing) {
+export function KindChoice(props: Editing & { missing?: boolean }) {
   const { person, questions = [] } = props.value.handling, set = setter(props);
   // The questions of the old kind go, and what the person wrote stays.
   const become = (to: Person) => {
@@ -68,7 +68,7 @@ export function KindChoice(props: Editing) {
     const own = questions.filter((one) => !Object.values(SUGGESTED).some((list) => list.includes(one)));
     set({ person: to, questions: [...SUGGESTED[to].slice(0, MOST_QUESTIONS - own.length), ...own] });
   };
-  return <View accessibilityRole="radiogroup" style={{ gap: 8 }}>{PEOPLE.map(([key, name]) => <Option key={key} icon={KINDS[key][0]} title={name} text={KINDS[key][1]} on={person === key} onPress={() => become(key)} />)}</View>;
+  return <View accessibilityRole="radiogroup" style={{ gap: 8 }}>{PEOPLE.map(([key, name]) => <Option key={key} icon={KINDS[key][0]} title={name} text={KINDS[key][1]} missing={props.missing} on={person === key} onPress={() => become(key)} />)}</View>;
 }
 
 export function WhenChoice(props: Editing) {

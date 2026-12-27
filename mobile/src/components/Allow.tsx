@@ -8,14 +8,14 @@ import { useSession } from "@/lib/session";
 import SimCalls from "../../modules/simcalls";
 import { Icon, type IconName } from "./Icon";
 import { Forward } from "./Intro";
-import { colors, Notice, Quiet, T } from "./ui";
+import { colors, Must, Notice, Quiet, T } from "./ui";
 
 type Need = { icon: IconName; name: string; why: string; has: () => Promise<boolean>; ask: () => Promise<boolean>; settings: () => Promise<unknown> };
 
 const NOTICES = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
 const CONTACTS = PermissionsAndroid.PERMISSIONS.READ_CONTACTS;
 const microphone: Need = {
-  icon: "mic", name: "Microphone", why: "The AI hears you only during a call that you start in the app.",
+  icon: "mic", name: "Microphone", why: "The AI hears you only when you tap to speak, or during a call that you start in the app.",
   has: async () => (await getRecordingPermissionsAsync()).granted, ask: allowMicrophone, settings: () => Linking.openSettings(),
 };
 const simCalls: Need = {
@@ -76,9 +76,12 @@ export function useNeeds(needs: Need[]) {
 export const Needs = ({ needs, has, refused, cards }: { needs: Need[]; has: boolean[] | null; refused: Need | null; cards?: boolean }) => (
   <View style={{ gap: cards ? 10 : 16 }}>
     {has && needs.map((need, i) => (
-      <View key={need.name} accessible accessibilityLabel={`${need.name}, ${has[i] ? "allowed" : "not allowed yet"}. ${need.why}`} style={[{ flexDirection: "row", gap: 12 }, cards && look.card, cards && has[i] && { alignItems: "center" }]}>
+      <View key={need.name} accessible accessibilityLabel={`${need.name}, ${cards && !has[i] ? (need === microphone ? "required, " : "optional, ") : ""}${has[i] ? "allowed" : "not allowed yet"}. ${need.why}`} style={[{ flexDirection: "row", gap: 12 }, cards && look.card, cards && has[i] && { alignItems: "center" }]}>
         <View style={[look.icon, has[i] && { backgroundColor: "#d3f2e5" }]}><Icon name={has[i] ? "tick" : need.icon} size={22} color={has[i] ? "#0f7a4c" : colors.primary} /></View>
-        <View style={{ flex: 1 }}><T size="strong">{need.name}</T><T size="small" color={colors.text2}>{has[i] ? "Allowed" : need.why}</T></View>
+        <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 8 }}><T size="strong">{need.name}</T>{cards && !has[i] && <Must yes={need === microphone} />}</View>
+          <T size="small" color={colors.text2}>{has[i] ? "Allowed" : need.why}</T>
+        </View>
       </View>
     ))}
     <Notice text={refused && `${refused.name} is not allowed yet. Open your phone’s settings and allow it for AskByCall.`} />

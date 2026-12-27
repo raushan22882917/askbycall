@@ -19,15 +19,15 @@ import { Talk, Topic, useKnowledge, Waits } from "./KnowledgeBase";
 import { AfterChoice, AskChoice, asAnswers, inWords, KindChoice, SharingChoice, SpeakChoice, WhenChoice, wrongTimes, type Answers } from "./ReceptionistSetup";
 import { SetupPage } from "./SetupPage";
 import { SimPicker } from "./SimPicker";
-import { Button, colors, Field, Notice, Quiet, T, Waiting } from "./ui";
+import { Button, colors, Field, Must, Notice, Quiet, T, Waiting } from "./ui";
 
 const STEPS = ["Use", "About you", "Knowledge Base", "Preferences", "Your phone"], TOPICS = CATEGORIES.map(([, title]) => title);
 const TALKING = 2, PREFERENCES = 3, PHONE = 4; // Where these pages are.
 const TEXT = [
-  { art: require("../../assets/robot-out.png"), title: "Let’s Personalize Your AI", text: "Tell us how you want to use AskByCall. Your AI then asks callers the right questions." },
+  { art: require("../../assets/robot-out.png"), must: true, title: "Let’s Personalize Your AI", text: "Tell us how you want to use AskByCall. Your AI then asks callers the right questions." },
   { title: "Your Basic Information", text: "This helps your AI introduce itself and speak for you on calls." },
-  { title: "Tell Your AI About You", text: "Just talk. Your AI writes it down, and you check it. You can also do this later." },
-  { title: "Permissions & Preferences", text: "These settings suit most people. Change what you like, or just continue." },
+  { must: false, title: "Tell Your AI About You", text: "Just talk. Your AI writes it down, and you check it. You can also do this later." },
+  { must: false, title: "Permissions & Preferences", text: "These settings suit most people. Change what you like, or just continue." },
   { title: "Connect Your Phone", text: "You keep your own number. Your AI takes the calls you miss." },
 ];
 /** The same as a form, for people who like to write. */
@@ -39,6 +39,8 @@ const SETTING: Record<string, string> = { Answers: "When it answers", Asks: "Wha
 /** A long list in short: the first two, and how many more. */
 const inShort = (words: string, many: number) => (many > 3 ? `${words.split(", ").slice(0, 2).join(", ")} and ${many - 2} more` : words);
 const BLUE = "#16429a"; // Dark enough to read on the waves.
+
+const Wrong = ({ text }: { text: string }) => <View accessibilityRole="alert" accessibilityLiveRegion="polite"><T size="strong" color={colors.errorText}>{text}</T></View>;
 
 /** A finished part of the last step. */
 const Done = ({ icon, title, text, onChange }: { icon: IconName; title: string; text: string; onChange?: () => void }) => (
@@ -67,6 +69,7 @@ export function Onboarding() {
   const [picking, setPicking] = useState(!me?.sim); // The SIM is not chosen yet, or is being changed.
   const [name, setName] = useState(me?.first_name ?? "");
   const [nameError, setNameError] = useState("");
+  const [missing, setMissing] = useState<"kind" | "voice" | null>(null); // Shown in red after a tap on Continue.
   const [answers, setAnswers] = useState<Answers | null>(null);
   const [rings, setRings] = useState(() => !!Ring?.isOn());
   const known = useKnowledge(answers?.handling.person);
@@ -88,8 +91,8 @@ export function Onboarding() {
     setOpen(null);
     page.current?.scrollTo({ y: 0, animated: false });
   }
-  /** The number box is under the SIMs, so on a small phone it may be out of sight. */
-  const showNumber = () => setTimeout(() => page.current?.scrollToEnd({ animated: true }), 120);
+  /** What must be filled in is at the end of the page, and may be out of sight. */
+  const showEnd = () => setTimeout(() => page.current?.scrollToEnd({ animated: true }), 120);
   async function run(work: () => Promise<void>) {
     setBusy(true);
     setNote("");
@@ -102,14 +105,16 @@ export function Onboarding() {
   }
   const keep = async () => { if (answers) await saveAssistant(answers.language, answers.note, answers.handling); };
   const saveKind = () => {
-    if (!answers?.handling.person) return setNote("Choose one to go on. You can change it later.");
+    if (!answers?.handling.person) { setMissing("kind"); page.current?.scrollTo({ y: 0 }); return; }
     void run(async () => { await keep(); go(1); });
   };
   const saveBasics = () => {
     const mine = name.replace(/\s+/g, " ").trim();
     if (!me || !answers) return;
-    if (!mine) { setNameError("Enter your name."); page.current?.scrollTo({ y: 0 }); return; }
-    if (!voice) return setNote("Choose a voice for your AI.");
+    if (!mine) setNameError("Enter your name.");
+    if (!voice) setMissing("voice");
+    if (!mine) return page.current?.scrollTo({ y: 0 });
+    if (!voice) return showEnd(); // The voices are at the end of the page.
     void run(async () => {
       await saveSettings(mine, me.language, voice);
       await keep();
@@ -131,7 +136,7 @@ export function Onboarding() {
     if (!me || !sim) return;
     if (!tenDigits(sim.phone)) {
       setSimError("Enter a 10 digit mobile number.");
-      showNumber();
+      showEnd();
       return;
     }
     void run(async () => {
@@ -155,7 +160,7 @@ export function Onboarding() {
   const out = () => void logOut().then(() => leave()).catch(() => leave());
 
   const microphone = !!allow.has?.[0], allowed = !!allow.has?.every(Boolean);
-  const change = (next: Answers) => { setNote(""); setAnswers(next); };
+  const change = (next: Answers) => { setNote(""); setMissing(null); setAnswers(next); };
   const wait = busy ? "Please wait" : "";
   const edit = answers && { value: answers, onChange: change };
   const loading = note ? <Button text="Try again" onPress={() => { setNote(""); load(); }} /> : <Waiting />;
@@ -175,7 +180,7 @@ export function Onboarding() {
     ],
     () => [<Forward key="prefs" text={wait || "Continue"} disabled={busy || !answers} onPress={savePreferences} />],
     () => {
-      if (!allowed) return [<Forward key="allow" text={allow.asking ? "Please wait" : allow.refused ? "Open settings" : "Allow"} arrow={false} disabled={allow.asking || !allow.has} onPress={() => void allow.ask()} />, allow.refused && microphone && later];
+      if (!allowed) return [<Forward key="allow" text={allow.asking ? "Please wait" : allow.refused ? "Open settings" : "Allow"} arrow={false} disabled={allow.asking || !allow.has} onPress={() => void allow.ask()} />, microphone && later];
       if (picking) return [<Forward key="sim" text={wait || "Save"} arrow={false} disabled={!sim || busy} onPress={keepSim} />, later];
       if (connected || line?.state === "asked") return [finishing];
       return [asking ? <Forward key="ask" text={wait || "Ask for real calls"} arrow={false} disabled={busy} onPress={() => void run(async () => setLine(await askForNumber()))} /> : finishing, asking && later];
@@ -184,12 +189,12 @@ export function Onboarding() {
 
   return (
     <Modal animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => (step ? back() : BackHandler.exitApp())}>
-      <SetupPage page={page} step={hand ?? step} names={hand === null ? STEPS : TOPICS} side={side} {...(hand === null ? TEXT[step] : BY_HAND[hand])} onBack={step && !known.busy ? back : undefined} onNext={next} onLeave={step ? undefined : askOut} note={<Notice text={note || (step === TALKING && known.note)} />} foot={foot} under={under}>
-        {step === 0 && (edit ? <KindChoice {...edit} /> : loading)}
+      <SetupPage page={page} step={hand ?? step} names={hand === null ? STEPS : TOPICS} side={side} must={step === PHONE && microphone ? false : undefined} {...(hand === null ? TEXT[step] : BY_HAND[hand])} onBack={step && !known.busy ? back : undefined} onNext={next} onLeave={step ? undefined : askOut} note={<Notice text={note || (step === TALKING && known.note)} />} foot={foot} under={under}>
+        {step === 0 && (edit ? <>{missing === "kind" && <Wrong text="Choose one to go on. You can change it later." />}<KindChoice {...edit} missing={missing === "kind"} /></> : loading)}
         {step === 1 && (!edit ? loading : (
           <>
             <Part icon="person" title="About you">
-              <Field label="Your name" error={nameError} autoComplete="name-given" maxLength={40} value={name} onChangeText={(to) => { setName(to); setNameError(""); }} />
+              <Field label="Your name" must error={nameError} autoComplete="name-given" maxLength={40} value={name} onChangeText={(to) => { setName(to); setNameError(""); }} />
               <View style={{ gap: 6 }}>
                 <T size="strong">How your AI introduces you</T>
                 <View style={{ padding: 14, borderRadius: 16, backgroundColor: colors.bg2 }}><T>{`Hello! I’m the AI assistant for ${name.trim() || "you"}. ${name.trim() || "The person you called"} is not available right now, so I will write down your message.`}</T></View>
@@ -198,8 +203,9 @@ export function Onboarding() {
             </Part>
             <SpeakChoice {...edit} />
             <View style={{ gap: 12 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Icon name="speaker" /><T size="heading">Voice of your AI</T></View>
-              <VoiceCards value={voice} onChange={(to) => { setNote(""); setVoice(to); }} />
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Icon name="speaker" /><T size="heading" style={{ flex: 1 }}>Voice of your AI</T><Must yes /></View>
+              <VoiceCards value={voice} missing={missing === "voice"} onChange={(to) => { setNote(""); setMissing(null); setVoice(to); }} />
+              {missing === "voice" && <Wrong text="Choose a voice for your AI." />}
             </View>
           </>
         ))}
@@ -229,7 +235,7 @@ export function Onboarding() {
         {step === PHONE && (
           <>
             {!allowed ? <Needs cards needs={needs} {...allow} /> : <Done icon="shield" title="Phone permissions" text="All allowed" />}
-            {allowed && (picking ? <SimPicker centered value={sim} error={simError} onChange={(next) => { if (next.id !== sim?.id) showNumber(); setSim(next); setSimError(""); }} />
+            {allowed && (picking ? <SimPicker centered value={sim} error={simError} onChange={(next) => { if (next.id !== sim?.id) showEnd(); setSim(next); setSimError(""); }} />
               : <Done icon="sim" title={me?.sim?.name || "Your number"} text={me?.sim ? `+91 ${tenDigits(me.sim.phone) ?? ""}` : ""} onChange={() => setPicking(true)} />)}
             {allowed && !picking && (!line ? loading : line.state === "ready" ? <ConnectCalls number={line.number} shared={!!line.shared} onChange={setConnected} /> : (
               <View style={[box.card, { gap: 10 }]}>
