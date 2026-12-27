@@ -78,7 +78,7 @@ export default function Tasks() {
         <>
           {show !== "follow" && (shown.length ? (
             <Rise key={show} style={{ gap: 12 }}>
-              {show === "scheduled" && <T size="small" color={colors.text2}>The AI never calls by itself. Open a task and tap Start AI Call when you are ready.</T>}
+              {show === "scheduled" && <T size="small" color={colors.text2}>The AI calls only after you say yes on the Review page.</T>}
               {shown.map((row) => <TaskCard key={row.key} row={row} onMore={() => more(row)} />)}
             </Rise>
           ) : <View style={box.card}><T color={colors.text2}>{EMPTY[show]}</T></View>)}
