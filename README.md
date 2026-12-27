@@ -5,13 +5,12 @@
 Tell it the phone call you keep putting off. You check the plan, the AI has the conversation in a test call, and you get a report. Real calls to your contacts are new and in early testing.
 
 **Live:** https://askbycall.autobot360.com  
-**Watch a call or try it, without an account:** https://askbycall.autobot360.com/demo  
 **Demo video:** https://youtu.be/DJCzu2VfkSM  
 **Demo video in Hindi (narrator dubbed with Sarvam Content Studio):** https://youtu.be/iEveBhF5RGI  
 **Android test app:** https://askbycall.autobot360.com/download/askbycall.apk  
 **Track:** Stop Procrastinating, Sarvam Year-End Hackathon 2026
 
-**Jump to:** [Try it in 60 seconds](#try-it-in-60-seconds) · [What works today](#what-works-today) · [How it uses Sarvam](#how-it-uses-sarvam) · [Safety](#safety) · [Run it](#run-the-website-and-server)
+**Jump to:** [Try it on your phone](#try-it-on-your-phone) · [What works today](#what-works-today) · [How it uses Sarvam](#how-it-uses-sarvam) · [Safety](#safety) · [Run it](#run-the-website-and-server)
 
 ## The problem
 
@@ -19,28 +18,21 @@ Book the check-up. Ask if the phone is repaired. Find out the price. These are s
 
 A to-do app only reminds you of the call. AskByCall has the conversation, and shows you the other person's own words as proof.
 
-## Try it in 60 seconds
+## Try it on your phone
 
-No account, no app, nothing to install. Turn your sound on.
+1. Download the **[Android app](https://askbycall.autobot360.com/download/askbycall.apk)** (Android 7 or newer) and open the file. If your phone asks, allow your browser to install apps.
+2. Make an account. New accounts start with a small free credit.
+3. Tap **Create Task**. Choose who to call, write what to ask, and pick a time.
+4. Check the script and the plan, then tap **Test it first**. You play the other person, and no real phone rings.
+5. Read the report: the answers, with the other person's own words under each one.
 
-1. Open **[the demo page](https://askbycall.autobot360.com/demo)**. "Watch a call" and "Book a check-up" are already chosen.
-2. Press **Watch this call**. AskByCall talks to Rao Clinic, played by a second AI. It is not a recording: both sides find their words live.
-3. Listen for the limit. Asha wants a time after 5 PM. The clinic offers 3 PM first, and AskByCall asks for a later time.
-4. Read the report. Look for the **हो गया** ("done") stamp, the clinic's own words under each answer, and the second check by Sarvam Prism.
-5. Scroll down to **What Sarvam did in this call**: each Sarvam model that worked, how often, and its measured time.
-
-**Have two more minutes?**
-
-- **Watch your own call:** choose **Your own call** and write one you keep putting off, in any of the 11 languages. Check the plan, then press **Watch the AI do it**. The second AI knows only your plan, so it makes up its answers. You see how the AI handles your call, not what a real person would say.
-- **Hear it in Hindi:** choose **Ask a shop** or **Follow up on a repair**. The report is in English, with the Hindi words and their meaning.
-- **Try to trick it:** open **AI Caller**, pick an example, press **Make the plan**, then **Start and type**. You play the clinic. Offer a time outside the limits, or ask for an advance payment.
-- **Call the receptionist:** open **AI Receptionist** and say you have a parcel to deliver at 6 PM.
+No Android phone? The [demo video](https://youtu.be/DJCzu2VfkSM) shows a call from plan to report.
 
 ## See it
 
 **1. Watch a call.** A second AI plays the clinic. AskByCall turns down 3 PM, because the limit was after 5 PM.
 
-[![A live test call between AskByCall and Rao Clinic, with every line written out](docs/watch-a-call.png)](https://askbycall.autobot360.com/demo)
+![A live test call between AskByCall and Rao Clinic, with every line written out](docs/watch-a-call.png)
 
 **2. Read the report.** The हो गया ("done") stamp appears only with the other person's own words as proof.
 
@@ -54,9 +46,6 @@ These are test calls. Rao Clinic and Asha are made up.
 
 ## What works today
 
-- **Watch a call:** on the demo page you listen to a live test call. A second AI plays the clinic or the shop, and says so. At the end you get the real report.
-- **Watch your own call:** the same with a request you write yourself. The AI makes the plan, and you can change it before the call.
-- **What Sarvam did:** each report on the demo page lists the Sarvam models that worked in that call, with measured times.
 - **AI Caller:** say or type what you need. The AI writes a plan. You change it, choose what the AI may do, and approve it. If you asked for a booking, "Book or order" is already ticked, and you can take it out.
 - **Do It and Ring Me (Android app):** the AI makes a test call alone while you do something else. Your phone rings when it is done. You hear the result, ask about it and say what comes next. Your answer becomes a reminder or a new plan, and nothing is called until you start it.
 - **AI Receptionist:** the AI answers for you, asks who is calling and why, and takes a message.
@@ -69,13 +58,12 @@ These are test calls. Rao Clinic and Asha are made up.
 - **Translate Call:** the AI talks to the other person in their language. After the call you read every line in your own language too.
 - **Practice call:** the AI practises the call you avoid with you. You play the other side. This one is in Hindi or English, in the Android app.
 - **Report:** a short summary, the answers in the other person's own words, and things to do. Details that do not match the words of the call are marked for you to check. A booking counts only when a second model agrees that the other person clearly said yes.
-- **Add to calendar and Share:** the report on the Try it page puts the day and time in Google, Apple or Outlook calendar, or goes to someone as text. An entry says "Booked" only with proof, and "Test" for a test call.
 - **Sales and scam calls:** the AI Receptionist marks them, and makes no reminder or lead from them.
 - **Teach it with a photo:** the AI Receptionist reads your price list or menu from a photo or PDF. You check the text before it is saved.
 
 **Real calls to your contacts are new.** After you check the plan and say yes, the app can ring an Indian mobile number, now or at a set time, from 9 AM to 9 PM. It is built and tested without a real phone, and the first real calls are still to come. In a test call you watch, or play the other person, and no real phone rings. Real calls need credit in the wallet.
 
-Both assistants work in the browser on the Try it page, without an account, and in the Android app (`mobile/`). The website has no accounts: everything you save is in the app.
+Both assistants work in the Android app (`mobile/`). The website is one page with the download, and has no accounts.
 
 ## How it uses Sarvam
 

@@ -1,4 +1,4 @@
-import { ArrowRight, Ban, BellRing, BookOpen, Check, CirclePlay, Clock, Download as DownloadIcon, Headset, IndianRupee, Mic, PhoneOutgoing, Plus, UserRound } from "lucide-react";
+import { Ban, BellRing, BookOpen, Check, Clock, Download as DownloadIcon, Headset, IndianRupee, Mic, PhoneOutgoing, Plus, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import Image, { type StaticImageData } from "next/image";
@@ -42,7 +42,7 @@ const ASKS = [
   ["Courier", "Ask where my parcel is and when it will come"], ["Restaurant", "रविवार रात 8 बजे चार लोगों की जगह है क्या?"], ["Garage", "Is my bike ready, and how much is the bill?"], ["Landlord", "Paani ki problem kab theek hogi, pucho"],
 ];
 const QUESTIONS = [
-  ["Does it call real people?", "This is new and in early testing. With the next update of the app, the AI can ring a contact of yours, now or at a time you set, but only after you check the plan and say yes. It rings Indian mobile numbers from 9 AM to 9 PM, and the call is paid from your wallet. In a test call no real phone rings."],
+  ["Does it call real people?", "This is new and in early testing. In the app, the AI can ring a contact of yours, now or at a time you set, but only after you check the plan and say yes. It rings Indian mobile numbers from 9 AM to 9 PM, and the call is paid from your wallet. In a test call no real phone rings."],
   ["Will the other person know it is an AI?", "Yes. It says so in its first sentence, and it never pretends to be human."],
   ["Can it pay or book for me?", "It never pays. It agrees to a booking only if you allowed that in the plan, and “done” appears only when the other person’s own words confirm it."],
   ["What does it tell people who call me?", "Only what you approved. For each note and each calendar event you choose who may hear it: everyone, trusted contacts, or nobody."],
@@ -72,7 +72,6 @@ export default async function Home() {
         <Link href="/" className="wordmark"><Logo /></Link>
         <nav aria-label="Main">
           <span className="wide-only"><a href="#features">Features</a><a href="#safety">Safety</a><a href="#questions">Questions</a></span>
-          <Link href="/demo" className="pill soft small">Watch a call</Link>
           <a href="#app" className="pill small">Get the app</a>
         </nav>
       </header>
@@ -82,7 +81,7 @@ export default async function Home() {
           <div className="hero-copy">
             <h1>Finish the calls you keep avoiding</h1>
             <p>Tell AskByCall who to call and what to ask. The AI does the talking in a test call and brings back the answer.</p>
-            <div className="acts"><Download bytes={apk} /><Link href="/demo" className="pill soft"><CirclePlay size={18} strokeWidth={2} aria-hidden />Watch a test call</Link></div>
+            <div className="acts"><Download bytes={apk} /></div>
             <p className="hint">Free for Android 7 or newer. Real calls are in early testing.</p>
           </div>
           <FriendsRight />
@@ -234,7 +233,7 @@ export default async function Home() {
       </main>
       <footer className="foot">
         <Link href="/" className="wordmark"><Logo /></Link>
-        <nav aria-label="Product"><b>Product</b><a href="#features">Features</a><Link href="/demo">Watch a call <ArrowRight size={14} aria-hidden /></Link><a href="#app">Get the app</a></nav>
+        <nav aria-label="Product"><b>Product</b><a href="#features">Features</a><a href="#app">Get the app</a></nav>
         <nav aria-label="Help"><b>Help</b><a href="#questions">Questions</a><a href="#safety">Safety</a><Link href="/pricing">Prices</Link><Link href="/contact">Contact</Link><Link href="/delete-account">Delete my account</Link></nav>
         <nav aria-label="Legal"><b>Legal</b><Link href="/privacy">Privacy Policy</Link><Link href="/terms">Terms of Service</Link><Link href="/refunds">Refund Policy</Link></nav>
         <p>Made for the Sarvam Year-End Hackathon</p>

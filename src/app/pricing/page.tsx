@@ -30,7 +30,7 @@ export default function Pricing() {
   ];
   const parts = [
     ["An example", `A short AI call in the app, with its report, cost about ${rupees(1.2 * times)} in our own test. A longer talk costs more.`],
-    ["Start free", gift ? `Each new account gets ₹${gift} of AI credit once. The demo on this website is free too.` : "The demo on this website is free."],
+    ...(gift ? [["Start free", `Each new account gets ₹${gift} of AI credit once.`] as [string, string]] : []),
     ["Adding money", `You choose an amount from ₹${LEAST} to ₹${MOST.toLocaleString("en-IN")} in the app and pay through Razorpay. You pay exactly that amount, and all of it goes into your wallet. There is no subscription.`],
     ["What is free", "Looking at your old calls and reports, and AI work that gives you no answer because it failed. A call that has started is not stopped when your credit ends, so your wallet can go a little below zero."],
     ["See every use", "Wallet & Usage in the app shows each use, how much AI it needed and its price. If our prices change, this page shows the new ones."],
