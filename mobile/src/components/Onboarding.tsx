@@ -12,21 +12,22 @@ import SimCalls from "../../modules/simcalls";
 import { Needs, setupNeeds, useNeeds } from "./Allow";
 import { VoiceCards } from "./ChooseVoice";
 import { ConnectCalls, isConnected } from "./ConnectCalls";
-import { box, Flow, Part, Steps, Toggle } from "./Flow";
+import { box, Part, Toggle } from "./Flow";
 import { Forward } from "./Intro";
 import { KnowledgeBase } from "./KnowledgeBase";
 import { AnswerChoices, asAnswers, wrongTimes, type Answers } from "./ReceptionistSetup";
+import { SetupPage } from "./SetupPage";
 import { SimPicker } from "./SimPicker";
 import { Button, colors, Notice, Quiet, T, Waiting } from "./ui";
 
 const STEPS = ["Phone", "SIM", "Calls", "Voice", "Answers", "Teach"];
 const TEXT = [
-  ["Allow these first", "Your AI needs these to work with the calls on this phone."],
-  ["Choose your SIM", "Pick the number that people call you on. You can change it later in Profile."],
-  ["Send missed calls to AI", "You keep your own number. Your callers notice no change."],
-  ["Choose your AI’s voice", "Tap one to hear it. You can change it later in Profile."],
-  ["How your AI answers", "This is how it talks to your callers. You can change it later in Profile."],
-  ["Teach your AI", "Tell it what it may say to callers. You can skip this and do it later in Profile."],
+  { art: require("../../assets/step-call.png"), title: "Allow", blue: "these first", text: "Your AI needs these to work with the calls on this phone." },
+  { art: require("../../assets/emblem.png"), title: "Choose", blue: "your SIM", text: "Pick the number that people call you on. You can change it later in Profile." },
+  { art: require("../../assets/robot-in.png"), title: "Send missed calls", blue: "to AI", text: "You keep your own number. Your callers notice no change." },
+  { title: "Choose", blue: "your AI’s voice", text: "Tap one to hear it. You can change it later in Profile." },
+  { art: require("../../assets/step-script.png"), title: "How", blue: "your AI answers", text: "This is how it talks to your callers. You can change it later in Profile." },
+  { art: require("../../assets/step-tell.png"), title: "Teach", blue: "your AI", text: "Tell it what it may say to callers. You can skip this and do it later in Profile." },
 ];
 
 /** Everything that has to be set up, once, before a new person uses the app. */
@@ -60,6 +61,8 @@ export function Onboarding() {
     setStep(to);
     page.current?.scrollTo({ y: 0, animated: false });
   }
+  /** The number box is under the SIMs, so on a small phone it may be out of sight. */
+  const showNumber = () => setTimeout(() => page.current?.scrollToEnd({ animated: true }), 120);
   async function run(work: () => Promise<void>) {
     setBusy(true);
     setNote("");
@@ -78,7 +81,11 @@ export function Onboarding() {
   });
   const keepSim = () => {
     if (!me || !sim) return;
-    if (!tenDigits(sim.phone)) return setSimError("Enter a 10 digit mobile number.");
+    if (!tenDigits(sim.phone)) {
+      setSimError("Enter a 10 digit mobile number.");
+      showNumber();
+      return;
+    }
     void run(async () => {
       const saved = await saveSim(sim);
       SimCalls?.setChosenSim(sim.id);
@@ -112,36 +119,38 @@ export function Onboarding() {
   const foot = [
     <>
       {allowed ? <Forward text="Continue" onPress={() => go(1)} /> : <Forward text={allow.asking ? "Please wait" : allow.refused ? "Open settings" : "Allow"} arrow={false} disabled={allow.asking || !allow.has} onPress={() => void allow.ask()} />}
-      {allow.refused && microphone ? <Quiet text="Do this later" disabled={allow.asking} onPress={() => go(1)} /> : <Quiet text="Log out" disabled={allow.asking} onPress={out} />}
+      {allow.refused && microphone ? <Quiet color="#16429a" text="Do this later" disabled={allow.asking} onPress={() => go(1)} /> : <Quiet color="#16429a" text="Log out" disabled={allow.asking} onPress={out} />}
     </>,
     <>
-      {!!sim && <Forward text={busy ? "Please wait" : "Continue"} disabled={busy} onPress={keepSim} />}
-      <Quiet text="Do this later" disabled={busy} onPress={() => go(2)} />
+      <Forward text={busy ? "Please wait" : "Continue"} disabled={!sim || busy} onPress={keepSim} />
+      <Quiet color="#16429a" text="Do this later" disabled={busy} onPress={() => go(2)} />
     </>,
-    connected || line?.state === "asked" ? <Forward text="Continue" onPress={() => go(3)} /> : <Quiet text="Do this later" onPress={() => go(3)} />,
+    connected || line?.state === "asked" ? <Forward text="Continue" onPress={() => go(3)} /> : (
+      <>
+        {line?.state === "none" && <Forward text={busy ? "Please wait" : "Ask for real calls"} arrow={false} disabled={busy} onPress={() => void run(async () => setLine(await askForNumber()))} />}
+        <Quiet color="#16429a" text="Do this later" disabled={busy} onPress={() => go(3)} />
+      </>
+    ),
     <Forward key="voice" text={busy ? "Please wait" : "Continue"} disabled={!voice || busy} onPress={() => void saveVoice()} />,
     <Forward key="answers" text={busy ? "Please wait" : "Continue"} disabled={!answers || busy} onPress={saveAnswers} />,
     <>
       {taught && <Forward text={busy ? "Please wait" : "Finish"} arrow={false} disabled={busy} onPress={() => void finish()} />}
-      {!taught && <Quiet text={busy ? "Please wait" : "Skip for now"} disabled={busy} onPress={() => void finish()} />}
+      {!taught && <Quiet color="#16429a" text={busy ? "Please wait" : "Skip for now"} disabled={busy} onPress={() => void finish()} />}
     </>,
   ][step];
 
   return (
     <Modal animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => (step ? go(step - 1) : BackHandler.exitApp())}>
-      <Flow page={page} title="Set up AskByCall" onBack={step ? () => go(step - 1) : undefined} foot={<><Notice text={note} />{foot}</>}>
-        <Steps names={STEPS} at={step} />
-        <View style={{ gap: 4 }}><T size="title">{TEXT[step][0]}</T><T color={colors.text2}>{TEXT[step][1]}</T></View>
-        {step === 0 && <View style={box.card}><Needs needs={needs} {...allow} /></View>}
-        {step === 1 && <SimPicker value={sim} error={simError} onChange={(next) => { setSim(next); setSimError(""); }} />}
+      <SetupPage page={page} step={step} names={STEPS} {...TEXT[step]} onBack={step ? () => go(step - 1) : undefined} foot={<><Notice text={note} />{foot}</>}>
+        {step === 0 && <Needs cards needs={needs} {...allow} />}
+        {step === 1 && <SimPicker centered value={sim} error={simError} onChange={(next) => { if (next.id !== sim?.id) showNumber(); setSim(next); setSimError(""); }} />}
         {step === 2 && (!line ? (note ? <Button text="Try again" onPress={() => { setNote(""); load(); }} /> : <Waiting />) : line.state === "ready" ? <ConnectCalls number={line.number} shared={!!line.shared} onChange={setConnected} /> : (
           <View style={[box.card, { gap: 14 }]}>
-            <T size="heading">{line.state === "asked" ? "We are checking your request" : "Ask for real calls"}</T>
+            <T size="heading">{line.state === "asked" ? "We are checking your request" : "Real calls need our OK first"}</T>
             <T>We check each request ourselves, because real calls cost money. Until then you can talk to your AI in the app.</T>
-            {line.state === "none" && <Button text="Ask" disabled={busy} onPress={() => void run(async () => setLine(await askForNumber()))} />}
           </View>
         ))}
-        {step === 3 && <VoiceCards value={voice} onChange={setVoice} />}
+        {step === 3 && <VoiceCards big value={voice} onChange={setVoice} />}
         {step === 4 && (!answers ? (note ? <Button text="Try again" onPress={() => { setNote(""); load(); }} /> : <Waiting />) : (
           <>
             <AnswerChoices value={answers} onChange={(next) => { setNote(""); setAnswers(next); }} />
@@ -154,7 +163,7 @@ export function Onboarding() {
           </>
         ))}
         {step === 5 && <KnowledgeBase onChange={know} />}
-      </Flow>
+      </SetupPage>
     </Modal>
   );
 }

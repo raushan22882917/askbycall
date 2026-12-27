@@ -15,8 +15,8 @@ export type Answers = Pick<Settings, "language" | "note"> & { handling: Handling
 const NORMAL: Handling = { when: "always", days: [1, 2, 3, 4, 5], from: "09:00", to: "18:00", style: "friendly", collect: ["name", "reason", "time", "number"], reminders: true };
 
 const WHEN: [Handling["when"], IconName, string, string][] = [
-  ["always", "calendar", "Always", "The AI answers every call"],
-  ["unanswered", "ban", "When I don’t answer", "The AI takes the call after you miss it"],
+  ["always", "call", "Always", "The AI answers every call"],
+  ["unanswered", "missed", "When I don’t answer", "The AI takes the call after you miss it"],
   ["unavailable", "minus", "When I’m unavailable", "While you are busy or your phone is off"],
   ["schedule", "calendar", "Custom schedule", "On the days and times you choose"],
 ];

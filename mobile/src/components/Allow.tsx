@@ -73,10 +73,10 @@ export function useNeeds(needs: Need[]) {
   return { has, asking, refused, ask: allow };
 }
 
-export const Needs = ({ needs, has, refused }: { needs: Need[]; has: boolean[] | null; refused: Need | null }) => (
-  <View style={{ gap: 16 }}>
+export const Needs = ({ needs, has, refused, cards }: { needs: Need[]; has: boolean[] | null; refused: Need | null; cards?: boolean }) => (
+  <View style={{ gap: cards ? 10 : 16 }}>
     {has && needs.map((need, i) => (
-      <View key={need.name} accessible accessibilityLabel={`${need.name}, ${has[i] ? "allowed" : "not allowed yet"}. ${need.why}`} style={{ flexDirection: "row", gap: 12 }}>
+      <View key={need.name} accessible accessibilityLabel={`${need.name}, ${has[i] ? "allowed" : "not allowed yet"}. ${need.why}`} style={[{ flexDirection: "row", gap: 12 }, cards && look.card, cards && has[i] && { alignItems: "center" }]}>
         <View style={[look.icon, has[i] && { backgroundColor: "#d3f2e5" }]}><Icon name={has[i] ? "tick" : need.icon} size={22} color={has[i] ? "#0f7a4c" : colors.primary} /></View>
         <View style={{ flex: 1 }}><T size="strong">{need.name}</T><T size="small" color={colors.text2}>{has[i] ? "Allowed" : need.why}</T></View>
       </View>
@@ -124,5 +124,6 @@ export function AllowConnected({ out, onOut }: { out: string; onOut: () => void 
 const look = StyleSheet.create({
   behind: { flex: 1, justifyContent: "flex-end", alignItems: "center", backgroundColor: "rgba(20, 33, 61, 0.5)" },
   sheet: { width: "100%", maxWidth: 640, maxHeight: "100%", gap: 12, paddingTop: 24, paddingHorizontal: 20, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: colors.card },
+  card: { padding: 14, borderRadius: 22, backgroundColor: "rgba(255, 255, 255, 0.78)", boxShadow: "0 6px 20px rgba(41, 100, 200, 0.08)" },
   icon: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#dceafe" },
 });
