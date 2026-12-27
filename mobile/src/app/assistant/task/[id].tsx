@@ -27,7 +27,7 @@ export default function Task() {
   const [away, setAway] = useState<"" | "ring" | "home">(""); // The AI makes the call alone.
   const [result, setResult] = useState<Result | null>(null);
   const page = useRef<ScrollViewInstance>(null);
-  const call = useAssistantCall(useCallback((talk: string) => router.replace({ pathname: "/assistant/talk/[id]", params: { id: talk } }), []));
+  const call = useAssistantCall(useCallback((talk: string) => router.replace({ pathname: "/assistant/details/[id]", params: { id: talk } }), []));
 
   useEffect(() => {
     getTask(id).then((found) => {

@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { Choice } from "@/components/Assistant";
-import { VoiceCards } from "@/components/ChooseVoice";
+import { VoiceCards } from "@/components/VoiceCards";
 import { Flow } from "@/components/Flow";
 import { Forward } from "@/components/Intro";
 import { colors, Field, Notice, T, Waiting } from "@/components/ui";

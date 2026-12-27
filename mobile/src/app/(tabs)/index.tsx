@@ -83,7 +83,7 @@ function Dashboard() {
 
           <Rise at={1} style={{ flexDirection: "row", gap: 12 }}>
             <Helper art={require("../../../assets/robot-in.png")} title="AI Receptionist" text="Answers your calls when you’re busy or unavailable." tag="Incoming" tagIcon="in" tagColor={GREEN} color={colors.primary} action="Open" icon="robot" to="/assistant/incoming" back="linear-gradient(140deg, #cfe4fd 0%, #a9d0fc 100%)" />
-            <Helper art={require("../../../assets/robot-out.png")} title="AI Caller" text="Makes calls on your behalf to get things done." tag="Outgoing" tagIcon="out" tagColor={PURPLE} color={PURPLE} action="Create a Task" icon="plus" to="/assistant/outgoing" back="linear-gradient(140deg, #e6defc 0%, #bfc3fb 100%)" />
+            <Helper art={require("../../../assets/robot-out.png")} title="AI Caller" text="Makes calls on your behalf to get things done." tag="Outgoing" tagIcon="out" tagColor={PURPLE} color={PURPLE} action="Create a Task" icon="plus" to={{ pathname: "/assistant/outgoing", params: { mode: "new" } }} back="linear-gradient(140deg, #e6defc 0%, #bfc3fb 100%)" />
           </Rise>
 
           <ForwardCard />
@@ -115,7 +115,6 @@ function Dashboard() {
 
           <Rise at={5} style={{ flexDirection: "row", gap: 12 }}>
             <Found icon="target" title="Leads" text={!all?.leads?.open ? "People who may buy" : all.leads.hot ? `${all.leads.open} open, ${all.leads.hot} hot` : `${all.leads.open} open`} to="/assistant/leads" />
-            <Found icon="note" title="Minutes" text="Notes of every call" to="/assistant/minutes" />
           </Rise>
 
           <Rise at={6} style={{ gap: 8 }}>

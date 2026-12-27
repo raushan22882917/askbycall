@@ -103,7 +103,6 @@ export function recently(time: string) {
 
 /** The minutes of a call, written by the AI. "you" is the person with the app, "them" is the other side. */
 export type Minutes = { title: string; points: string[]; decisions: { text: string; words: string }[]; tasks: { text: string; who: "you" | "them"; due_on: string | null }[]; open: string[] };
-export type MinutesRow = { id: string; kind: Kind; started_at: string; lead_id: string | null; title: string; contact: string | null; points: number; decisions: number; tasks: number };
 export const STAGES = [["new", "New"], ["contacted", "Contacted"], ["won", "Won"], ["lost", "Lost"]] as const;
 export type Stage = (typeof STAGES)[number][0];
 /** Someone who may become a customer. Everything here was said in a call. */
@@ -112,7 +111,6 @@ export type Lead = {
   interest: "hot" | "warm" | "cold"; next: string | null; words: string; calls: number;
 };
 export type LeadDetail = Lead & { sessions: { id: string; kind: Kind; started_at: string; summary: string | null }[] };
-export const getMinutes = async () => (await assistant<{ minutes: MinutesRow[] }>("GET", "minutes")).minutes;
 export const writeMinutes = (id: string) => assistant<SessionDetail>("POST", `sessions/${id}/minutes`, {});
 export const getLeads = async () => (await assistant<{ leads: Lead[] }>("GET", "leads")).leads;
 export const getLead = (id: string) => assistant<LeadDetail>("GET", `leads/${id}`);

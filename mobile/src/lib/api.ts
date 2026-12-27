@@ -108,7 +108,6 @@ export const saveSettings = (name: string, language: string, voice?: AiVoice) =>
 /** The setup is not shown again. */
 export const saveSim = ({ phone, name }: { phone: string; name: string }) => app<{ sim: { phone: string; name: string } }>("POST", "sim", { phone, name });
 export const finishSetup = () => app("POST", "setup-done", {});
-export const chooseVoice = (voice: AiVoice) => app("POST", "voice", { voice });
 export async function logOut() {
   await app("POST", "logout", {}).catch(() => {});
   await keep(null);

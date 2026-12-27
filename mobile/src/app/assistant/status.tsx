@@ -90,7 +90,7 @@ export default function RightNow() {
               return (
                 <Press key={key} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={title} onPress={() => pick(key)} style={[box.card, { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderWidth: 1.5, borderColor: on ? colors.primary : "transparent" }]}>
                   <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: on ? 7 : 2, borderColor: on ? colors.primary : colors.muted }} />
-                  <View style={{ flex: 1 }}><T size="strong">{title}</T>{key !== title && <T size="small" color={colors.text2}>{text ?? title}</T>}</View>
+                  <View style={{ flex: 1 }}><T size="strong">{title}</T>{!!text && <T size="small" color={colors.text2}>{text}</T>}</View>
                 </Press>
               );
             })}
@@ -103,11 +103,6 @@ export default function RightNow() {
               <T size="small" color={colors.text2}>Your phone does not ring while you are busy. When the time ends, calls ring as usual.</T>
             </View>
           )}
-          <View style={[box.card, { gap: 12 }]}>
-            <T size="heading">Calls to your own number</T>
-            <T>{phone.line.state === "ready" ? "The AI can take the calls that you do not answer." : "Real calls are not open for your account yet."}</T>
-            <Button text={phone.line.state === "ready" ? "Let AI answer my calls" : "Ask for real calls"} color={colors.bg2} on={colors.primary} onPress={() => router.push("/assistant/number")} />
-          </View>
         </>
       )}
     </Flow>

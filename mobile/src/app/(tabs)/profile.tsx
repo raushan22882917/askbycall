@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Alert, Image, RefreshControl, StyleSheet, View } from "react-native";
 import { box } from "@/components/Flow";
 import { Icon, type IconName } from "@/components/Icon";
-import { Bell, Round } from "@/components/Top";
+import { Bell } from "@/components/Top";
 import { Press } from "@/components/Motion";
 import { colors, Notice, Page, Rule, T, Waiting } from "@/components/ui";
 import { explain, logOut } from "@/lib/api";
@@ -49,7 +49,7 @@ export default function Profile() {
         <Image source={require("../../../assets/home-wave.png")} style={look.wave} resizeMode="stretch" accessible={false} />
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52 }}>
           <T size="title" style={{ flex: 1 }}>Profile</T>
-          <Bell waiting={all?.reminders.length ?? 0} /><Round icon="gear" label="Change your name and language" onPress={edit} />
+          <Bell waiting={all?.reminders.length ?? 0} />
         </View>
         {!me ? <Waiting /> : (
           <View style={{ alignItems: "center", gap: 2, paddingTop: 4 }}>

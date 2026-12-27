@@ -10,7 +10,7 @@ import type { SimChoice } from "@/lib/sim";
 import Ring from "../../modules/ring";
 import SimCalls from "../../modules/simcalls";
 import { Needs, setupNeeds, useNeeds } from "./Allow";
-import { VoiceCards } from "./ChooseVoice";
+import { VoiceCards } from "./VoiceCards";
 import { ConnectCalls, isConnected } from "./ConnectCalls";
 import { box, Toggle } from "./Flow";
 import { Icon, type IconName } from "./Icon";

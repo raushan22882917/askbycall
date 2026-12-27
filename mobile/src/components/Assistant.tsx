@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
-import { LANGUAGES, setReminder, day, type Language, type Overview, type Reminder } from "@/lib/assistant";
+import { LANGUAGES, setReminder, day, type Language, type Reminder } from "@/lib/assistant";
 import type { Problem } from "@/lib/api";
 import { colors, Notice, Quiet, Rule, T } from "./ui";
 
@@ -71,16 +71,3 @@ export function Choice<V extends string>({ label, value, options, onChange, fit 
 }
 
 export const LanguageChoice = (props: { label: string; value: Language; onChange: (value: Language) => void }) => <Choice {...props} options={LANGUAGES} />;
-
-export function Plans({ tasks }: { tasks: Overview["tasks"] }) {
-  return (
-    <View>
-      {tasks.map((task) => (
-        <Pressable key={task.id} accessibilityRole="button" onPress={() => router.push({ pathname: "/assistant/task/[id]", params: { id: task.id } })} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-          <View style={{ paddingVertical: 12 }}><T size="strong">{task.contact}</T><T numberOfLines={2} color={colors.text2}>{task.request}</T>{!!task.when && <T size="small" color={colors.primary}>Call on {task.when}</T>}</View>
-          <Rule />
-        </Pressable>
-      ))}
-    </View>
-  );
-}

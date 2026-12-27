@@ -87,11 +87,6 @@ export default function YourNumber() {
             )}
           </View>
           {line.state === "ready" && <ConnectCalls number={line.number} shared={!!line.shared} />}
-          <View style={[box.card, { gap: 12 }]}>
-            <T size="heading">Knowledge Base</T>
-            <T color={colors.text2}>Talk, type or add a file. You choose who may hear each note.</T>
-            <Button text="Open Knowledge Base" onPress={() => router.push("/assistant/knowledge")} />
-          </View>
           <Part icon="note" title="Longer text for every caller">
             <Button text={busy ? "Please wait" : "Read a price list or menu"} disabled={busy} onPress={read} color={colors.bg2} on={colors.primary} />
             <T size="small" color={colors.text2}>A photo or PDF, up to 4 MB. Sarvam reads it, and we do not keep the file.</T>

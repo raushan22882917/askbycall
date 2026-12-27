@@ -2,7 +2,6 @@ import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { recently, type SessionRow } from "@/lib/assistant";
 import { clock } from "@/lib/lines";
-import { Group } from "./Flow";
 import { Icon, type IconName } from "./Icon";
 import { Press } from "./Motion";
 import { colors, T } from "./ui";
@@ -55,9 +54,6 @@ export function CallCard({ row, day }: { row: SessionRow; day?: boolean }) {
     </Press>
   );
 }
-
-export const History = ({ rows, empty }: { rows: SessionRow[]; empty: string }) =>
-  rows.length ? <Group>{rows.map((row) => <CallCard key={row.id} row={row} day />)}</Group> : <T color={colors.text2}>{empty}</T>;
 
 const look = StyleSheet.create({
   card: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 80, paddingVertical: 12 },

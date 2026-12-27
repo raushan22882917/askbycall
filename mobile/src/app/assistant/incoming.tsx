@@ -6,13 +6,10 @@ import { LiveCall } from "@/components/LiveCall";
 import { box } from "@/components/Flow";
 import { Go } from "@/components/Leads";
 import { NumberCard } from "@/components/NumberCard";
-import { StatusCard } from "@/components/StatusCard";
 import { Back, Trouble } from "@/components/Assistant";
-import { History } from "@/components/CallCard";
 import { Chosen, ReceptionistSettings } from "@/components/ReceptionistSetup";
-import { Button, colors, Notice, Page, Quiet, Rule, T, Waiting } from "@/components/ui";
+import { Button, colors, Notice, Page, Quiet, T, Waiting } from "@/components/ui";
 import { explain } from "@/lib/api";
-import SimCalls from "../../../modules/simcalls";
 import { getOverview, getReceptionist, type Overview, type Receptionist } from "@/lib/assistant";
 import { useAssistantCall } from "@/lib/useAssistantCall";
 
@@ -22,7 +19,7 @@ export default function Incoming() {
   const { change } = useLocalSearchParams<{ change?: string }>();
   const [changing, setChanging] = useState(change === "yes");
   const [trouble, setTrouble] = useState("");
-  const call = useAssistantCall(useCallback((id: string) => router.push({ pathname: "/assistant/talk/[id]", params: { id } }), []));
+  const call = useAssistantCall(useCallback((id: string) => router.push({ pathname: "/assistant/details/[id]", params: { id } }), []));
 
   useFocusEffect(useCallback(() => {
     getOverview().then((found) => { setAll(found); setTrouble(""); }).catch((error) => setTrouble(explain(error).message));
@@ -41,10 +38,8 @@ export default function Incoming() {
       <T size="title">AI Receptionist</T>
       {!all ? (trouble ? <Notice text={trouble} /> : <Waiting />) : (
         <>
-          {phone?.status !== undefined && <StatusCard status={phone.status} />}
           {phone && <NumberCard phone={phone} />}
           <View style={box.card}>
-            {!!SimCalls?.isPossible() && <><Go icon="in" text="Calls on your SIM" detail="See who called your own number" onPress={() => router.push("/assistant/simcalls")} /><Rule /></>}
             <Go icon="plus" text="Add AI to a call" detail="It joins while you talk and takes notes" onPress={() => router.push("/assistant/join")} />
           </View>
           <View style={{ padding: 16, borderRadius: 24, backgroundColor: colors.card }}><Chosen settings={all.settings} /></View>
@@ -55,8 +50,6 @@ export default function Incoming() {
           <Notice text={trouble} />
           <Trouble problem={call.problem} />
           <Button text="Start test call" onPress={() => call.start("incoming")} />
-          <T size="heading">Messages</T>
-          <History rows={all.sessions.filter((row) => row.kind === "incoming")} empty="Messages from callers will be here." />
         </>
       )}
     </Page>

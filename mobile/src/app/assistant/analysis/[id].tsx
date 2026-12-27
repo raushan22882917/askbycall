@@ -7,12 +7,13 @@ import { Choice, Reminders } from "@/components/Assistant";
 import { box, Flow } from "@/components/Flow";
 import { Icon, type IconName } from "@/components/Icon";
 import { Forward } from "@/components/Intro";
-import { Facts, Getting, Head, Round } from "@/components/Summary";
+import { Getting, Head } from "@/components/Summary";
+import { Round } from "@/components/Top";
 import { Press } from "@/components/Motion";
 import { Button, colors, Field, Notice, Rule, T } from "@/components/ui";
 import { explain } from "@/lib/api";
 import { addReminder, day } from "@/lib/assistant";
-import { asText, facts, nameOf, spoken, takeaways, type Fact } from "@/lib/facts";
+import { asText, nameOf, takeaways } from "@/lib/facts";
 import { useTalk } from "@/lib/useTalk";
 
 const DAY = 86_400_000;
@@ -38,7 +39,6 @@ export default function Analysis() {
   const { report, reminders } = talk;
   const who = nameOf(talk);
   const points = takeaways(report);
-  const found: Fact[] = [...facts(report), ["translate", "Language", spoken(talk.language)]];
   const said = report.follow_up_date && report.follow_up_date >= inDays(0) ? report.follow_up_date : null;
   const days = [...new Map<string, string>([...(said ? [[said, day(said)] as const] : []), [inDays(1), "Tomorrow"], [inDays(3), "In 3 days"], [inDays(7), "In a week"]].map(([date, name]) => [date, name]))];
 
@@ -117,8 +117,6 @@ export default function Analysis() {
           ))}
         </View>
       )}
-
-      <View style={box.card}><Head icon="tag" text="Extracted Details" /><Facts list={found} /></View>
 
       <View style={box.card}>
         <Head icon="bolt" text="Next Actions" />
