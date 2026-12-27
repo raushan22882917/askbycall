@@ -3,7 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 import { explain, Problem } from "@/lib/api";
 import { readPaper, recently } from "@/lib/assistant";
-import { addContact, addKnowledge, CATEGORIES, type Category, deleteContact, deleteFact, getKnowledge, MEANS, PERMISSIONS, saveFact, type Fact, type Knowledge } from "@/lib/knowledge";
+import { asAnswer, boxesFor, hears, LONGEST_ANSWER, type Box } from "@/lib/form";
+import { addContact, addKnowledge, CATEGORIES, type Category, deleteContact, deleteFact, getKnowledge, MEANS, PERMISSIONS, saveFact, saveForm, type Fact, type Knowledge, type Permission } from "@/lib/knowledge";
+import type { Person } from "@/lib/questions";
 import { useVoiceNote } from "@/lib/useVoiceNote";
 import SimCalls from "../../modules/simcalls";
 import { Choice } from "./Assistant";
@@ -15,25 +17,16 @@ import { Button, colors, Field, Notice, Quiet, T, Waiting } from "./ui";
 
 const MOST_FILE = 4 * 1024 * 1024;
 const FILES = ["application/pdf", "text/plain", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "image/jpeg", "image/png"];
-const EXAMPLES: Record<Category, string> = {
-  profile: "I speak Hindi and English", schedule: "I am free after 6 PM", calls: "Ask what the call is about", people: "Rahul is my brother",
-  answers: "Blouse stitching starts at 450 rupees", safety: "In an emergency, call my family first",
-};
 const FROM = { voice: "You said it", text: "You typed it", document: "From a document" };
 
-/** Talk, type or add a file. The AI sorts it into six categories, and the person approves each note before it is used in a call. */
-export function KnowledgeBase({ onChange, toTop }: { onChange?: (all: Knowledge) => void; /** New notes wait at the top of the page. */ toTop?: () => void }) {
+type Draft = { value?: string; permission?: Permission };
+/** What the AI was taught, and what is written in the boxes but not saved yet. */
+export function useKnowledge(who?: Person) {
   const [all, setAll] = useState<Knowledge | null>(null);
-  const [typing, setTyping] = useState(false);
-  const [shown, setShown] = useState<Category | null>(null); // The row that is open.
-  const [line, setLine] = useState(""); // A note typed in that row.
-  const [words, setWords] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
-
-  const keep = useCallback((found: Knowledge) => { setAll(found); onChange?.(found); }, [onChange]);
-  const load = useCallback(() => { getKnowledge().then(keep).catch((error) => setNote(explain(error).message)); }, [keep]);
+  const load = useCallback(() => { setNote(""); getKnowledge().then(setAll).catch((error) => setNote(explain(error).message)); }, []);
   useEffect(load, [load]);
 
   /** True when it worked. */
@@ -42,7 +35,7 @@ export function KnowledgeBase({ onChange, toTop }: { onChange?: (all: Knowledge)
     setNote("");
     try {
       const found = await work();
-      keep(found);
+      setAll(found);
       if (found.left_out) setNote("Some parts were left out, because they were not clear or had a code or password.");
       return true;
     } catch (error) {
@@ -52,115 +45,197 @@ export function KnowledgeBase({ onChange, toTop }: { onChange?: (all: Knowledge)
       setBusy("");
     }
   }
-  const sort = async (said: string, source: Fact["source"], place?: Category) => {
-    const done = await run("Sorting", () => addKnowledge(said, source, place));
-    if (done && toTop) setTimeout(toTop, 120); // After the new note is on the page.
-    return done;
+  const saved = (box: Box) => all?.facts.find(({ field, verification }) => field === box.key && verification === "verified");
+  const read = (box: Box) => {
+    const fact = saved(box), draft = drafts[box.key];
+    const value = draft?.value ?? (fact ? asAnswer(box, fact.content) : "");
+    return { value, permission: draft?.permission ?? fact?.permission ?? hears(box, value) };
   };
-  const voice = useVoiceNote((said) => void sort(said, "voice"));
-  const type = async () => { if (await sort(words, "text")) { setWords(""); setTyping(false); } };
-  const write = async () => { if (await sort(line, "text", shown ?? undefined)) setLine(""); };
-  async function upload() {
-    const picked = await File.pickFileAsync({ mimeTypes: FILES }).catch(() => null);
-    if (!picked || picked.canceled) return;
-    const done = await run("Reading", async () => {
-      if (picked.result.size > MOST_FILE) throw new Problem("Please choose a file of up to 4 MB.");
-      return addKnowledge((await readPaper(await picked.result.base64())).text, "document");
-    });
-    if (done && toTop) setTimeout(toTop, 120); // After the new note is on the page.
+  const changed = (box: Box) => {
+    const fact = saved(box), { value, permission } = read(box);
+    return fact ? value.trim() !== asAnswer(box, fact.content) || (!!value.trim() && permission !== fact.permission) : !!value.trim();
+  };
+  /** The boxes of one topic, or of all, that are not saved yet. */
+  const unsaved = (category?: Category) => CATEGORIES.filter(([key]) => !category || key === category).flatMap(([key]) => boxesFor(who, key)).filter(changed);
+  /** Saves them. True when everything is saved. */
+  async function save(category?: Category) {
+    const boxes = unsaved(category);
+    if (!boxes.length) return true;
+    const done = await run("Saving", () => saveForm(boxes.map((box) => ({ field: box.key, ...read(box) }))));
+    if (done) setDrafts((old) => Object.fromEntries(Object.entries(old).filter(([key]) => !boxes.some((box) => box.key === key))));
+    return done;
   }
+  const write = (box: Box, to: Draft) => { setNote(""); setDrafts((old) => ({ ...old, [box.key]: { ...old[box.key], ...to } })); };
+  /** Approved notes of a topic that are not in one of its boxes. */
+  const more = (category: Category) => (all?.facts ?? []).filter((fact) => fact.category === category && fact.verification === "verified" && !boxesFor(who, category).some(({ key }) => key === fact.field));
+  return { who, all, busy, note, setNote, load, run, read, write, unsaved, save, more };
+}
+type Known = ReturnType<typeof useKnowledge>;
+
+/** One box of the form, with who may hear the answer below it. */
+function Answer({ box: one, known }: { box: Box; known: Known }) {
+  const [choosing, setChoosing] = useState(false);
+  const { value, permission } = known.read(one);
+  const calls = one.category === "calls", asks = calls ? "Use it for calls from" : "Who may hear it";
+  const options = calls ? PERMISSIONS.filter(([key]) => key !== "ask") : PERMISSIONS;
+  return (
+    <View style={{ gap: 4 }}>
+      <Field label={one.label} multiline maxLength={LONGEST_ANSWER} placeholder={one.example && `Example: ${one.example}`} value={value} onChangeText={(to) => known.write(one, { value: to })} style={{ minHeight: 48 }} />
+      {!!value.trim() && (
+        <>
+          <Press accessibilityRole="button" accessibilityState={{ expanded: choosing }} accessibilityLabel={`${asks}: ${PERMISSIONS.find(([key]) => key === permission)?.[1]}. Change`} onPress={() => setChoosing(!choosing)} style={look.hears}>
+            <Icon name={permission === "public" ? "globe" : permission === "trusted" ? "people" : "lock"} size={18} color={colors.text2} />
+            <T size="small" color={colors.text2} style={{ flex: 1 }}>{`${asks}: ${PERMISSIONS.find(([key]) => key === permission)?.[1]}`}</T>
+            <T size="small" color={colors.primary}>{choosing ? "Close" : "Change"}</T>
+          </Press>
+          {choosing && <Choice fit label={asks} value={permission} options={options} onChange={(to) => { known.write(one, { permission: to }); setChoosing(false); }} />}
+          {(permission === "private" || permission === "ask") && <T size="small" color={colors.text2}>{MEANS[permission]}</T>}
+        </>
+      )}
+    </View>
+  );
+}
+
+/** One topic as a form. Below the boxes are its other notes, the calendar or the trusted contacts. */
+export function Topic({ category, known }: { category: Category; known: Known }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const { all, busy, run } = known;
+  if (!all) return known.note ? <Button text="Try again" onPress={known.load} /> : <Waiting />;
+  const notes = known.more(category);
   async function choose() {
     const person = await SimCalls?.pickContact().catch(() => null);
     if (person) await run("Saving", () => addContact(person.name, person.phone));
   }
-  const save = async (fact: Fact, approved: boolean) => { if (await run("Saving", () => saveFact(fact, approved))) setOpen(null); };
-  const remove = (fact: Fact) => Alert.alert("Delete this note?", fact.content, [{ text: "Keep it", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => void run("Deleting", () => deleteFact(fact.id)) }]);
+  return (
+    <View style={{ gap: 18 }}>
+      {boxesFor(known.who, category).map((one) => <Answer key={one.key} box={one} known={known} />)}
+      {category === "schedule" && <CalendarLink link={all.calendar} busy={!!busy} run={run} />}
+      {category === "people" && (
+        <View style={{ gap: 4 }}>
+          <T size="strong">Trusted contacts</T>
+          <T size="small" color={colors.text2}>They may hear what you mark for trusted contacts.</T>
+          {all.contacts.map(({ id, name, phone }) => (
+            <View key={id} style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <View style={{ flex: 1 }}><T>{name}</T><T size="small" color={colors.text2}>{phone}</T></View>
+              <Quiet text="Remove" label={`Remove ${name}`} color={colors.errorText} disabled={!!busy} onPress={() => void run("Deleting", () => deleteContact(id))} />
+            </View>
+          ))}
+          {!!SimCalls && <Quiet text="Add a trusted contact" disabled={!!busy} onPress={() => void choose()} style={{ alignItems: "flex-start", paddingHorizontal: 0 }} />}
+        </View>
+      )}
+      {notes.length > 0 && (
+        <View style={{ gap: 4 }}>
+          <T size="strong">Your other notes</T>
+          {notes.map((fact) => open === fact.id ? <Edit key={fact.id} fact={fact} known={known} onClose={() => setOpen(null)} /> : (
+            <Press key={fact.id} accessibilityRole="button" accessibilityHint="Opens it to change or delete" onPress={() => setOpen(fact.id)} style={{ minHeight: 48, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <T>{fact.content}</T>
+                <T size="small" color={colors.text2}>{`${PERMISSIONS.find(([name]) => name === fact.permission)?.[1]}. ${FROM[fact.source]}. ${recently(fact.updated_at)}`}</T>
+              </View>
+              <Icon name="edit" size={18} color={colors.text2} />
+            </Press>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
 
-  if (!all) return note ? <><Notice text={note} /><Button text="Try again" onPress={() => { setNote(""); load(); }} /></> : <Waiting />;
-  const waiting = all.facts.filter(({ verification }) => verification === "pending");
-  const rejected = all.facts.filter(({ verification }) => verification === "rejected");
+/** Notes that the AI sorted. It uses none of them before the person approves it. */
+export function Waits({ known }: { known: Known }) {
+  const waiting = (known.all?.facts ?? []).filter(({ verification }) => verification === "pending");
+  return waiting.length > 0 && (
+    <View style={{ gap: 12 }}>
+      <View><T size="heading">Check these first</T><T color={colors.text2}>Your AI uses a note only after you approve it.</T></View>
+      {waiting.map((fact) => <Edit key={fact.id} fact={fact} known={known} />)}
+    </View>
+  );
+}
+
+/** Talk, type or add a file, and the AI sorts it into the six topics. */
+export function Easy({ known, toTop }: { known: Known; /** New notes wait at the top of the page. */ toTop?: () => void }) {
+  const { busy, run } = known;
+  const [typing, setTyping] = useState(false);
+  const [words, setWords] = useState("");
+  const sorted = (done: boolean) => { if (done && toTop) setTimeout(toTop, 120); return done; }; // After the new note is on the page.
+  const sort = async (said: string, source: Fact["source"]) => sorted(await run("Sorting", () => addKnowledge(said, source)));
+  const voice = useVoiceNote((said) => void sort(said, "voice"));
+  const type = async () => { if (await sort(words, "text")) { setWords(""); setTyping(false); } };
+  async function upload() {
+    const picked = await File.pickFileAsync({ mimeTypes: FILES }).catch(() => null);
+    if (!picked || picked.canceled) return;
+    sorted(await run("Reading", async () => {
+      if (picked.result.size > MOST_FILE) throw new Problem("Please choose a file of up to 4 MB.");
+      return addKnowledge((await readPaper(await picked.result.base64())).text, "document");
+    }));
+  }
   const listening = voice.state === "listening", blocked = !!busy || voice.state !== "idle";
+  return (
+    <View style={[box.card, { gap: 14, backgroundColor: "#e3eefe" }]}>
+      <View style={{ flexDirection: "row", gap: 12 }}>
+        <View style={[box.badge, { backgroundColor: colors.white }]}><Icon name="attach" /></View>
+        <View style={{ flex: 1 }}>
+          <T size="strong">Add more easily</T>
+          <T size="small" color={colors.text2}>{listening ? "Listening. Say it in your own words, up to 30 seconds at a time." : "Say it, type it, or add a PDF, DOCX, TXT or photo of up to 4 MB. Your AI sorts it, and you check it."}</T>
+        </View>
+      </View>
+      <Button text={listening ? "Stop, I am done" : voice.state === "writing" ? "Writing it down" : busy || "Talk to AI"} disabled={!!busy || voice.state === "writing"} onPress={() => (listening ? voice.finish() : void voice.listen())} />
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <Button text="Type" color={colors.white} on={colors.primary} disabled={blocked} style={{ flex: 1 }} onPress={() => setTyping(!typing)} />
+        <Button text="Add a file" color={colors.white} on={colors.primary} disabled={blocked} style={{ flex: 1 }} onPress={() => void upload()} />
+      </View>
+      {typing && (
+        <>
+          <Field label="Tell your AI" multiline maxLength={6000} value={words} onChangeText={setWords} placeholder={"I am free after 6 PM\nBlouse stitching starts at 450 rupees"} style={{ minHeight: 110 }} />
+          <Button text={busy || "Add"} disabled={blocked || !words.trim()} onPress={() => void type()} />
+        </>
+      )}
+      <Notice text={voice.problem?.message} />
+      <T size="small" color={colors.text2}>We do not keep the file. Never add a password, OTP or bank detail.</T>
+    </View>
+  );
+}
+
+/** The six topics as a list, for changes after the setup. */
+export function KnowledgeBase({ who, toTop }: { who?: Person; toTop?: () => void }) {
+  const known = useKnowledge(who);
+  const [shown, setShown] = useState<Category | null>(null); // The row that is open.
+  const [open, setOpen] = useState<string | null>(null);
+  const { all, busy, note } = known;
+  if (!all) return note ? <><Notice text={note} /><Button text="Try again" onPress={known.load} /></> : <Waiting />;
+  const rejected = all.facts.filter(({ verification }) => verification === "rejected");
   const added = (key: Category) => all.facts.filter(({ category, verification }) => category === key && verification === "verified").length + (key === "people" ? all.contacts.length : 0) + (key === "schedule" && all.calendar ? 1 : 0);
   return (
     <View style={{ gap: 16 }}>
-      {waiting.length > 0 && (
-        <View style={{ gap: 12 }}>
-          <View><T size="heading">Check these first</T><T color={colors.text2}>Your AI uses a note only after you approve it.</T></View>
-          {waiting.map((fact) => <Edit key={fact.id} fact={fact} busy={!!busy} onSave={save} onDelete={() => remove(fact)} onReject={() => void save(fact, false)} />)}
-        </View>
-      )}
-
+      <Waits known={known} />
       <View style={[box.card, { paddingVertical: 4, paddingHorizontal: 14 }]}>
         {CATEGORIES.map(([key, title, icon, hint], i) => {
-          const facts = all.facts.filter(({ category, verification }) => category === key && verification === "verified");
           const count = added(key), on = shown === key;
           return (
             <View key={key} style={i > 0 && look.next}>
-              <Press accessibilityRole="button" accessibilityLabel={`${title}, ${count ? `${count} added` : "nothing added yet"}. ${hint}`} accessibilityState={{ expanded: on }} onPress={() => { setShown(on ? null : key); setLine(""); setOpen(null); }} style={look.row}>
+              <Press accessibilityRole="button" accessibilityLabel={`${title}, ${count ? `${count} added` : "nothing added yet"}. ${hint}`} accessibilityState={{ expanded: on }} onPress={() => { setShown(on ? null : key); known.setNote(""); }} style={look.row}>
                 <View style={box.badge}><Icon name={icon} /></View>
                 <View style={{ flex: 1 }}><T size="strong">{title}</T><T size="small" color={colors.text2}>{hint}</T></View>
                 <View style={[look.pill, count > 0 && { backgroundColor: "#d3f2e5" }]}><T size="small" maxFontSizeMultiplier={1.1} color={count ? "#0f6b43" : colors.primary}>{count ? `${count} added` : "Add"}</T></View>
                 <View style={{ transform: [{ rotate: on ? "90deg" : "0deg" }] }}><Icon name="chevron" size={18} color={colors.text2} /></View>
               </Press>
               {on && (
-                <View style={{ gap: 12, paddingBottom: 14 }}>
-                  {facts.map((fact) => open === fact.id ? <Edit key={fact.id} fact={fact} busy={!!busy} onSave={save} onDelete={() => remove(fact)} onClose={() => setOpen(null)} /> : (
-                    <Press key={fact.id} accessibilityRole="button" accessibilityHint="Opens it to change or delete" onPress={() => setOpen(fact.id)} style={{ minHeight: 48, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 10 }}>
-                      <View style={{ flex: 1 }}>
-                        <T>{fact.content}</T>
-                        <T size="small" color={colors.text2}>{`${PERMISSIONS.find(([name]) => name === fact.permission)?.[1]}. ${FROM[fact.source]}. ${recently(fact.updated_at)}`}</T>
-                      </View>
-                      <Icon name="edit" size={18} color={colors.text2} />
-                    </Press>
-                  ))}
-                  {key === "schedule" && <CalendarLink link={all.calendar} busy={!!busy} run={run} />}
-                  {key === "people" && (
-                    <View style={{ gap: 4 }}>
-                      {all.contacts.map(({ id, name, phone }) => (
-                        <View key={id} style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10 }}>
-                          <View style={{ flex: 1 }}><T>{name}</T><T size="small" color={colors.text2}>{`Trusted contact, ${phone}`}</T></View>
-                          <Quiet text="Remove" label={`Remove ${name}`} color={colors.errorText} disabled={!!busy} onPress={() => void run("Deleting", () => deleteContact(id))} />
-                        </View>
-                      ))}
-                      {!!SimCalls && <Quiet text="Add a trusted contact" disabled={!!busy} onPress={() => void choose()} style={{ alignItems: "flex-start", paddingHorizontal: 0 }} />}
-                    </View>
-                  )}
-                  <Field label="Write a note" multiline maxLength={500} placeholder={EXAMPLES[key]} value={line} onChangeText={setLine} style={{ minHeight: 64 }} />
-                  <Button text={busy || "Add note"} disabled={blocked || !line.trim()} color={colors.bg2} on={colors.primary} onPress={() => void write()} />
+                <View style={{ gap: 16, paddingBottom: 14 }}>
+                  <Topic category={key} known={known} />
+                  <Notice text={note} />
+                  <Button text={busy || (known.unsaved(key).length ? "Save" : "Saved")} disabled={!!busy || !known.unsaved(key).length} onPress={() => void known.save(key)} />
                 </View>
               )}
             </View>
           );
         })}
       </View>
-
-      <View style={[box.card, { gap: 14, backgroundColor: "#e3eefe" }]}>
-        <View style={{ flexDirection: "row", gap: 12 }}>
-          <View style={[box.badge, { backgroundColor: colors.white }]}><Icon name="attach" /></View>
-          <View style={{ flex: 1 }}>
-            <T size="strong">Add more easily</T>
-            <T size="small" color={colors.text2}>{listening ? "Listening. Say it in your own words, up to 30 seconds at a time." : "Talk to your AI, type, or add a PDF, DOCX, TXT or photo of up to 4 MB. It sorts everything for you."}</T>
-          </View>
-        </View>
-        <Button text={listening ? "Stop, I am done" : voice.state === "writing" ? "Writing it down" : busy || "Talk to AI"} disabled={!!busy || voice.state === "writing"} onPress={() => (listening ? voice.finish() : void voice.listen())} />
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <Button text="Type" color={colors.white} on={colors.primary} disabled={blocked} style={{ flex: 1 }} onPress={() => setTyping(!typing)} />
-          <Button text="Add a file" color={colors.white} on={colors.primary} disabled={blocked} style={{ flex: 1 }} onPress={() => void upload()} />
-        </View>
-        {typing && (
-          <>
-            <Field label="Tell your AI" multiline maxLength={6000} value={words} onChangeText={setWords} placeholder={"I am free after 6 PM\nBlouse stitching starts at 450 rupees"} style={{ minHeight: 110 }} />
-            <Button text={busy || "Add"} disabled={blocked || !words.trim()} onPress={() => void type()} />
-          </>
-        )}
-        <T size="small" color={colors.text2}>We do not keep the file. Never add a password, OTP or bank detail.</T>
-      </View>
-      <Notice text={note || voice.problem?.message} />
-
+      <Easy known={known} toTop={toTop} />
+      {!shown && <Notice text={note} />}
       {rejected.length > 0 && (
         <View style={[box.card, { gap: 14 }]}>
           <T size="strong">Not used</T>
-          {rejected.map((fact) => open === fact.id ? <Edit key={fact.id} fact={fact} busy={!!busy} onSave={save} onDelete={() => remove(fact)} onClose={() => setOpen(null)} /> : <Quiet key={fact.id} text={fact.content} color={colors.text2} onPress={() => setOpen(fact.id)} style={{ alignItems: "flex-start", paddingHorizontal: 0 }} />)}
+          {rejected.map((fact) => open === fact.id ? <Edit key={fact.id} fact={fact} known={known} onClose={() => setOpen(null)} /> : <Quiet key={fact.id} text={fact.content} color={colors.text2} onPress={() => setOpen(fact.id)} style={{ alignItems: "flex-start", paddingHorizontal: 0 }} />)}
         </View>
       )}
     </View>
@@ -168,18 +243,21 @@ export function KnowledgeBase({ onChange, toTop }: { onChange?: (all: Knowledge)
 }
 
 /** One note: its words, its category and who may hear it. */
-function Edit({ fact, busy, onSave, onDelete, onReject, onClose }: { fact: Fact; busy: boolean; onSave: (fact: Fact, approved: boolean) => void; onDelete: () => void; onReject?: () => void; onClose?: () => void }) {
+function Edit({ fact, known, onClose }: { fact: Fact; known: Known; /** Missing while the note waits for a yes. */ onClose?: () => void }) {
   const [now, setNow] = useState(fact);
+  const busy = !!known.busy;
+  const save = async (approved: boolean) => { if (await known.run("Saving", () => saveFact(approved ? now : fact, approved))) onClose?.(); };
+  const remove = () => Alert.alert("Delete this note?", fact.content, [{ text: "Keep it", style: "cancel" }, { text: "Delete", style: "destructive", onPress: () => void known.run("Deleting", () => deleteFact(fact.id)) }]);
   return (
     <View style={[box.card, { gap: 14, borderColor: colors.border }]}>
       <Field label="Note" multiline maxLength={500} value={now.content} onChangeText={(content) => setNow((old) => ({ ...old, content }))} />
       <Choice fit label="Category" value={now.category} options={CATEGORIES.map(([key, title]) => [key, title] as const)} onChange={(category) => setNow((old) => ({ ...old, category }))} />
       <Choice fit label="Who may hear it" value={now.permission} options={PERMISSIONS} onChange={(permission) => setNow((old) => ({ ...old, permission }))} />
       <T size="small" color={colors.text2}>{MEANS[now.permission]}</T>
-      <Button text={onClose ? "Save" : "Approve"} disabled={busy || !now.content.trim()} onPress={() => onSave(now, true)} />
+      <Button text={onClose ? "Save" : "Approve"} disabled={busy || !now.content.trim()} onPress={() => void save(true)} />
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <Quiet text="Delete" color={colors.errorText} disabled={busy} onPress={onDelete} />
-        {onReject && <Quiet text="Do not use" disabled={busy} onPress={onReject} />}
+        <Quiet text="Delete" color={colors.errorText} disabled={busy} onPress={remove} />
+        {!onClose && <Quiet text="Do not use" disabled={busy} onPress={() => void save(false)} />}
         {onClose && <Quiet text="Close" onPress={onClose} />}
       </View>
     </View>
@@ -188,6 +266,7 @@ function Edit({ fact, busy, onSave, onDelete, onReject, onClose }: { fact: Fact;
 
 const look = StyleSheet.create({
   row: { minHeight: 72, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 10 },
+  hears: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8 },
   next: { borderTopWidth: 1, borderTopColor: colors.bg2 },
   pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 14, backgroundColor: colors.bg2 },
 });

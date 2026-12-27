@@ -1,3 +1,4 @@
+import { PRIVATE } from "./form";
 import { secretIn } from "./guard";
 
 // The parts of the knowledge base that need no database or network, so they can be tested.
@@ -7,13 +8,11 @@ export const SOURCES = ["voice", "text", "document"] as const;
 export const PERMISSIONS = ["public", "trusted", "private", "ask"] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type Permission = (typeof PERMISSIONS)[number];
-export type Fact = { id: string; category: Category; content: string; source: (typeof SOURCES)[number]; permission: Permission; verification: "pending" | "verified" | "rejected"; updated_at: string };
+export type Fact = { id: string; category: Category; content: string; source: (typeof SOURCES)[number]; permission: Permission; verification: "pending" | "verified" | "rejected"; /** The box of the form it was written in. */ field?: string | null; updated_at: string };
 
 export const MOST_FACT = 500; // letters
 export const MOST_FACTS = 100;
 export const MOST_TOLD = 6000; // letters the AI can hold in one call
-
-const PRIVATE = /\b(hospital|medical|medicine|disease|doctor|salary|income|address|live[sd]? (at|in|near)|house|flat no|school|location|birth|rehta|rehti|rahta|rahti|aadhaar|pan card|passport|emergency)\b|अस्पताल|दवा|बीमारी|वेतन|पता|घर|रहता|रहती|लोकेशन/iu;
 
 /** What we suggest. The person decides, and nothing is used before they approve it. */
 export function suggest(category: Category, content: string): Permission {

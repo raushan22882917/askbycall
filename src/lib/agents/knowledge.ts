@@ -5,6 +5,7 @@ import { ask, choice } from "../sarvam";
 import type { User } from "../session";
 import { busyWords, cleanBusy, cleanDays, cleanNamed, type BusyCalendar } from "./busy";
 import { CATEGORIES, cleanFact, MOST_FACT, MOST_FACTS, MOST_TOLD, PERMISSIONS, SOURCES, suggest, toldTo, trueFacts, type Category, type Fact } from "./facts";
+import { asNote, asAnswer, FORM, LONGEST_ANSWER, type Box } from "./form";
 import { secretIn, withoutSecrets } from "./guard";
 import { mayTell } from "./handling";
 import { againstTheRules } from "./rules";
@@ -15,7 +16,7 @@ import { getSettings, log, overLimit } from "./sessions";
 const SORTS_PER_DAY = 40;
 const SAVES_PER_DAY = 200;
 const MOST_CONTACTS = 50;
-const FACT = "id, category, content, source, permission, verification, updated_at";
+const FACT = "id, category, content, source, permission, verification, field, updated_at";
 
 export async function getKnowledge(user: User) {
   const [facts, contacts, calendar] = await Promise.all([
@@ -110,7 +111,8 @@ export async function saveFact(user: User, id: string, input: Record<string, unk
     if (used + content.length > MOST_TOLD) return { problem: "Your AI cannot hold more. Delete some notes first." };
     if (before.verification !== "verified" || before.content !== content || before.category !== category) {
       try {
-        const wrong = await againstTheRules(category === "calls" ? "" : content, category === "calls" ? content : "");
+        const box = FORM.find(({ key }) => key === before.field), words = box ? `${asAnswer(box, content)}\n${content}` : content;
+        const wrong = await againstTheRules(category === "calls" ? "" : words, category === "calls" ? words : "");
         if (wrong) return { problem: Object.values(wrong)[0] };
       } catch (error) {
         log("Rules check", error);
@@ -118,7 +120,49 @@ export async function saveFact(user: User, id: string, input: Record<string, unk
       }
     }
   }
-  await query("update knowledge_facts set content = $3, category = $4, permission = $5, verification = $6, updated_at = now() where id = $1 and user_id = $2", [id, user.id, content, category, permission, verification]);
+  await query("update knowledge_facts set content = $3, category = $4, permission = $5, verification = $6, field = case when category = $4 then field end, updated_at = now() where id = $1 and user_id = $2", [id, user.id, content, category, permission, verification]);
+  return getKnowledge(user);
+}
+
+type Permission = (typeof PERMISSIONS)[number];
+/** Saves boxes of the form. The person wrote the words and saw who may hear them, so these notes need no second yes. An empty box deletes its note. */
+export async function saveForm(user: User, sent: unknown) {
+  const again = { problem: "This could not be read. Please try again." };
+  if (!Array.isArray(sent) || !sent.length || sent.length > FORM.length) return again;
+  const answers = new Map<string, { box: Box; content: string; permission: Permission }>();
+  for (const one of sent) {
+    const { field, value, permission } = (one ?? {}) as Record<string, unknown>;
+    const box = FORM.find(({ key }) => key === field), hears = PERMISSIONS.find((name) => name === permission);
+    if (!box || !hears || typeof value !== "string") return again;
+    const answer = asAnswer(box, cleanFact(value));
+    if (answer.length > LONGEST_ANSWER) return { problem: `“${box.label}” is too long. Please use ${LONGEST_ANSWER} letters or fewer.` };
+    if (secretIn(answer)) return { problem: `Please take the code or password out of “${box.label}”. The AI must never know it.` };
+    answers.set(box.key, { box, content: answer && asNote(box, answer), permission: hears });
+  }
+  if (await overLimit(user, "knowledge-save", SAVES_PER_DAY)) return { problem: "You have saved many times today. Please come back tomorrow." };
+  const before = await query<Fact>(`select ${FACT} from knowledge_facts where user_id = $1`, [user.id]);
+  const old = (key: string) => before.find(({ field }) => field === key);
+  const written = [...answers.values()].filter(({ content }) => content);
+  const others = before.filter(({ field }) => !field || !answers.has(field));
+  if (others.length + written.length > MOST_FACTS) return { problem: `You have ${MOST_FACTS} notes, which is the most. Delete some first.` };
+  const held = [...others.filter(({ verification }) => verification === "verified"), ...written].reduce((sum, { content }) => sum + content.length, 0);
+  if (held > MOST_TOLD) return { problem: "Your AI cannot hold more. Delete some notes first." };
+  const fresh = written.filter(({ box, content }) => old(box.key)?.verification !== "verified" || old(box.key)?.content !== content);
+  if (fresh.length) {
+    // The words are read alone as well: behind "Mark the call as urgent if ..." a forbidden order looked harmless.
+    const lines = (orders: boolean) => fresh.filter(({ box }) => (box.category === "calls") === orders).flatMap(({ box, content }) => [asAnswer(box, content), content]).join("\n");
+    try {
+      const wrong = await againstTheRules(lines(false), lines(true));
+      if (wrong) return { problem: Object.values(wrong)[0] };
+    } catch (error) {
+      log("Rules check", error);
+      return { problem: "We could not check this yet, so it is not saved. Please try again." };
+    }
+  }
+  for (const { box, content, permission } of answers.values()) {
+    if (content) await query("insert into knowledge_facts (user_id, category, content, source, permission, verification, field) values ($1, $2, $3, 'text', $4, 'verified', $5) on conflict (user_id, field) do update set category = $2, content = $3, source = 'text', permission = $4, verification = 'verified', updated_at = now()", [user.id, box.category, content, permission, box.key]);
+    else await query("delete from knowledge_facts where user_id = $1 and field = $2", [user.id, box.key]);
+  }
   return getKnowledge(user);
 }
 

@@ -250,6 +250,9 @@ create table if not exists knowledge_facts (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- The box of the form a note was written in. Empty for all other notes.
+alter table knowledge_facts add column if not exists field text;
+create unique index if not exists knowledge_facts_field on knowledge_facts (user_id, field);
 create index if not exists knowledge_facts_user on knowledge_facts (user_id, created_at);
 -- The person's calendar: {"busy": [[start, end]], "permission", "synced_at", "days", "choice"}. What an event is about is in "named": [[start, end, words]], only if they chose so, for the people in "names".
 alter table ai_agent_settings add column if not exists calendar jsonb;

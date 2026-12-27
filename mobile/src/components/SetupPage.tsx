@@ -1,21 +1,26 @@
-import type { ReactNode, Ref } from "react";
+import { useEffect, useState, type ReactNode, type Ref } from "react";
 import { Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View, type ImageSourcePropType, type ScrollViewInstance } from "react-native";
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "./Icon";
 import { Dots } from "./Intro";
 import { Press, Rise } from "./Motion";
-import { colors, T } from "./ui";
+import { colors, Swiped, T } from "./ui";
 
 /** A page of the setup, with the background and pictures of the first screens. The dots and the buttons always stay in sight, and the pages can be swiped. */
-export function SetupPage({ page, step, names, side, art, title, text, onBack, onNext, onLeave, note, foot, under, children }: {
-  page?: Ref<ScrollViewInstance>; step: number; names: readonly string[]; /** Where this page comes in from: 1 right, -1 left. */ side: number; art?: ImageSourcePropType; title: string; text: string; onBack?: () => void; /** A swipe to the left. */ onNext?: () => void; /** Shown instead of Back on the first page. */ onLeave?: () => void;
+export function SetupPage({ page, step, names, side, art, tag, title, text, onBack, onNext, onLeave, note, foot, under, children }: {
+  page?: Ref<ScrollViewInstance>; step: number; names: readonly string[]; /** Where this page comes in from: 1 right, -1 left. */ side: number; art?: ImageSourcePropType; /** Small words above the title. */ tag?: string; title: string; text: string; onBack?: () => void; /** A swipe to the left. */ onNext?: () => void; /** Shown instead of Back on the first page. */ onLeave?: () => void;
   /** What went wrong. */ note?: ReactNode; /** The main button. */ foot: ReactNode; /** A small link below the buttons. */ under?: ReactNode; children: ReactNode;
 }) {
   const edge = useSafeAreaInsets();
   const { height, fontScale } = useWindowDimensions();
   const tall = height > 720 && height / fontScale > 640; // On a short screen the choices matter more than the picture.
   const middle = art ? "center" : "left";
+  const [typing, setTyping] = useState(false); // The keyboard is open, so space is short.
+  useEffect(() => {
+    const both = [Keyboard.addListener("keyboardDidShow", () => setTyping(true)), Keyboard.addListener("keyboardDidHide", () => setTyping(false))];
+    return () => both.forEach((one) => one.remove());
+  }, []);
   // Only a clear move to the side is a swipe, and never while someone is typing.
   const swipe = usePanGesture({
     runOnJS: true, maxPointers: 1, activeOffsetX: [-24, 24], failOffsetY: [-16, 16],
@@ -47,10 +52,11 @@ export function SetupPage({ page, step, names, side, art, title, text, onBack, o
           <View key={step} style={[look.width, { gap: 18 }]}>
             <Rise side={side} style={{ alignItems: art ? "center" : "flex-start" }}>
               {art && tall && <Image source={art} style={{ width: 129, height: 90, marginBottom: 4 }} resizeMode="contain" accessible={false} />}
+              {!!tag && <T size="strong" color="#16429a" maxFontSizeMultiplier={1.3}>{tag}</T>}
               <T size="title" accessibilityRole="header" maxFontSizeMultiplier={1.3} style={{ fontSize: 27, lineHeight: 34, textAlign: middle }}>{title}</T>
               <T color={colors.text2} style={{ marginTop: 4, textAlign: middle }}>{text}</T>
             </Rise>
-            <Rise at={1} side={side} style={{ gap: 18 }}>{children}</Rise>
+            <Rise at={1} side={side} style={{ gap: 18 }}><Swiped value={true}>{children}</Swiped></Rise>
           </View>
         </ScrollView>
       </View></GestureDetector></GestureHandlerRootView>
@@ -61,7 +67,7 @@ export function SetupPage({ page, step, names, side, art, title, text, onBack, o
           {onBack && <Press accessibilityRole="button" onPress={onBack} style={look.back}><Image source={require("../../assets/icon-back.png")} style={{ width: 18, height: 18 }} accessible={false} /><T size="strong" maxFontSizeMultiplier={1.2}>Back</T></Press>}
           <View style={{ flex: 1 }}>{foot}</View>
         </View>
-        {under}
+        {!typing && under}
       </View>
     </KeyboardAvoidingView>
   );

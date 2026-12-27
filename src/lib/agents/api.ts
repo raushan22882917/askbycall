@@ -3,7 +3,7 @@ import { after } from "next/server";
 import type { User } from "../session";
 import { isUuid } from "../validate";
 import { callbackTurn, closeCallback, finishCallback, getCallback, newRingKey, startCallback } from "./callbacks";
-import { addContact, addKnowledge, deleteCalendar, deleteContact, deleteFact, getKnowledge, saveCalendar, saveFact } from "./knowledge";
+import { addContact, addKnowledge, deleteCalendar, deleteContact, deleteFact, getKnowledge, saveCalendar, saveFact, saveForm } from "./knowledge";
 import { deleteLead, getLead, listLeads, listMinutes, setStage } from "./leads";
 import { addReminder, addTask, approveTask, cancelTask, deleteSession, finishSession, getSession, getTask, hearRequest, overview, runTask, saveSettings, setReminder, startSession, startWatch, takeTurn, watchTask, watchTurn, writeMinutes } from "./sessions";
 
@@ -31,6 +31,7 @@ export async function answer(request: Request, user: User, path: string[]) {
     case "POST knowledge": return reply(await addKnowledge(user, { text: body.text, source: body.source, category: body.category }));
     case "POST knowledge/:id": return reply(await saveFact(user, id, body));
     case "DELETE knowledge/:id": return reply(await deleteFact(user, id));
+    case "POST form": return reply(await saveForm(user, body.answers));
     case "POST contacts": return reply(await addContact(user, { name: body.name, phone: body.phone }));
     case "DELETE contacts/:id": return reply(await deleteContact(user, id));
     case "POST calendar": return reply(await saveCalendar(user, { busy: body.busy, permission: body.permission, named: body.named, names: body.names, days: body.days, choice: body.choice }));

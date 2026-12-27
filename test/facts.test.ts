@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { deflateRawSync } from "node:zlib";
-import { suggest, toldTo, trueFacts } from "../src/lib/agents/facts";
+import { CATEGORIES, MOST_FACT, suggest, toldTo, trueFacts } from "../src/lib/agents/facts";
+import { asAnswer, asNote, boxesFor, FORM, hears, LONGEST_ANSWER } from "../src/lib/agents/form";
 import { cleanPaper, openPaper } from "../src/lib/agents/paper";
 
 const fact = (content: string, permission: "public" | "trusted" | "private" | "ask", verification: "pending" | "verified" | "rejected" = "verified", category: "answers" | "calls" = "answers") => ({ category, content, permission, verification });
@@ -50,4 +52,25 @@ test("a note only uses the words of the person", () => {
   assert.equal(keep("I speak Hindi", "We are closed on Sunday and I speak Hindi"), 1);
   assert.equal(keep("मैं शाम 6 बजे के बाद फ्री हूँ", "मैं शाम 6 बजे के बाद फ्री हूँ और घर पर हूँ"), 1);
   assert.equal(keep("मैं दिल्ली में हूँ", "मैं शाम को फ्री हूँ"), 0);
+});
+
+test("the form is the same in the app and on the server, and every box gives one clear note", () => {
+  assert.equal(readFileSync("mobile/src/lib/form.ts", "utf8"), readFileSync("src/lib/agents/form.ts", "utf8"));
+  assert.equal(new Set(FORM.map(({ key }) => key)).size, FORM.length);
+  for (const box of FORM) {
+    assert.ok(asNote(box, "x".repeat(LONGEST_ANSWER)).length <= MOST_FACT);
+    assert.equal(asAnswer(box, asNote(box, "10 to 8: always")), "10 to 8: always");
+  }
+  for (const who of ["personal", "business", "student", "shop", "other", undefined] as const)
+    for (const category of CATEGORIES) assert.ok(boxesFor(who, category).length >= 2, `${who} ${category}`);
+});
+
+test("the form suggests private for people, safety, health and home, and never asks a student for prices", () => {
+  const box = (key: string) => FORM.find((one) => one.key === key)!;
+  assert.equal(hears(box("family"), "Rahul is my brother"), "private");
+  assert.equal(hears(box("contact"), "My brother"), "private");
+  assert.equal(hears(box("free"), "After 6 PM"), "trusted");
+  assert.equal(hears(box("busy"), "In hospital until Friday"), "private");
+  assert.equal(hears(box("prices"), "450 rupees"), "public");
+  assert.ok(!boxesFor("student", "answers").some(({ key }) => key === "prices"));
 });

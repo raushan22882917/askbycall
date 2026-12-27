@@ -18,7 +18,7 @@ export const MEANS = {
 } as const;
 export type Category = (typeof CATEGORIES)[number][0];
 export type Permission = (typeof PERMISSIONS)[number][0];
-export type Fact = { id: string; category: Category; content: string; source: "voice" | "text" | "document"; permission: Permission; verification: "pending" | "verified" | "rejected"; updated_at: string };
+export type Fact = { id: string; category: Category; content: string; source: "voice" | "text" | "document"; permission: Permission; verification: "pending" | "verified" | "rejected"; /** The box of the form it was written in. */ field?: string | null; updated_at: string };
 export type Hears = "public" | "trusted";
 export type Knowledge = { facts: Fact[]; contacts: { id: string; name: string; phone: string }[]; calendar?: { permission: Hears; names?: Hears; /** Events with words. */ named?: number; choice?: string; synced_at: string } | null; left_out?: boolean };
 
@@ -27,6 +27,8 @@ export const getKnowledge = () => send("GET", "knowledge");
 /** Splits the words into notes. They wait for the person's yes. */
 export const addKnowledge = (text: string, source: Fact["source"], category?: Category) => send("POST", "knowledge", { text, source, category });
 export const saveFact = ({ id, content, category, permission }: Fact, approved: boolean) => send("POST", `knowledge/${id}`, { content, category, permission, approved });
+/** What was written in boxes of the form. An empty answer deletes the note. */
+export const saveForm = (answers: { field: string; value: string; permission: Permission }[]) => send("POST", "form", { answers });
 export const deleteFact = (id: string) => send("DELETE", `knowledge/${id}`);
 export const addContact = (name: string, phone: string) => send("POST", "contacts", { name, phone });
 /** Only times are sent, never what an event is about. */

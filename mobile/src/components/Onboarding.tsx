@@ -14,17 +14,22 @@ import { ConnectCalls, isConnected } from "./ConnectCalls";
 import { box, Part, Toggle } from "./Flow";
 import { Icon, type IconName } from "./Icon";
 import { Forward } from "./Intro";
-import { KnowledgeBase } from "./KnowledgeBase";
+import { CATEGORIES } from "@/lib/knowledge";
+import { Easy, Topic, useKnowledge, Waits } from "./KnowledgeBase";
 import { AfterChoice, AskChoice, asAnswers, KindChoice, SharingChoice, SpeakChoice, WhenChoice, wrongTimes, type Answers } from "./ReceptionistSetup";
 import { SetupPage } from "./SetupPage";
 import { SimPicker } from "./SimPicker";
 import { Button, colors, Field, Notice, Quiet, T, Waiting } from "./ui";
 
-const STEPS = ["Use", "About you", "Knowledge Base", "Preferences", "Your phone"];
+const STEPS = ["Use", "About you", ...CATEGORIES.map(([, title]) => title), "Preferences", "Your phone"];
+const TOPIC = 2, PREFERENCES = TOPIC + CATEGORIES.length, PHONE = PREFERENCES + 1; // Where these pages are.
 const TEXT = [
   { art: require("../../assets/robot-out.png"), title: "Let’s Personalize Your AI", text: "Tell us how you want to use AskByCall. Your AI then asks callers the right questions." },
   { title: "Your Basic Information", text: "This helps your AI introduce itself and speak for you on calls." },
-  { title: "Set Up Your Knowledge Base", text: "Add what your AI can use to answer callers. You can add it now or later." },
+  ...[
+    "Write what your AI may use on calls. Every box is optional.", "Your AI can tell callers when to reach you.", "Tell your AI what matters in a call.",
+    "Your AI then knows who is who.", "Your AI gives these answers in your words.", "What your AI should know if something goes wrong.",
+  ].map((text, i) => ({ tag: `Knowledge Base, ${i + 1} of ${CATEGORIES.length}`, title: CATEGORIES[i][1], text })),
   { title: "Permissions & Preferences", text: "Control what your AI may tell callers, and what it asks them." },
   { title: "Connect Your Phone", text: "You keep your own number. Your AI takes the calls you miss." },
 ];
@@ -57,6 +62,7 @@ export function Onboarding() {
   const [nameError, setNameError] = useState("");
   const [answers, setAnswers] = useState<Answers | null>(null);
   const [rings, setRings] = useState(() => !!Ring?.isOn());
+  const known = useKnowledge(answers?.handling.person);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
 
@@ -68,6 +74,7 @@ export function Onboarding() {
   useEffect(load, [load]);
   function go(to: number) {
     setNote("");
+    known.setNote("");
     setSide(to < step ? -1 : 1);
     setStep(to);
     page.current?.scrollTo({ y: 0, animated: false });
@@ -98,15 +105,18 @@ export function Onboarding() {
       await saveSettings(mine, me.language, voice);
       await keep();
       setMe({ ...me, first_name: mine, ai_voice: voice });
-      go(2);
+      go(TOPIC);
     });
   };
   const savePreferences = () => {
     if (!answers) return;
     const wrong = wrongTimes(answers);
     if (wrong) return setNote(wrong);
-    void run(async () => { await keep(); go(4); });
+    void run(async () => { await keep(); go(PHONE); });
   };
+  const topic = CATEGORIES[step - TOPIC]?.[0];
+  /** Saves the boxes of this page, or all of them, and goes on. */
+  const saveTopic = (to: number, all?: boolean) => void known.save(all ? undefined : topic).then((done) => { if (done) go(to); });
   const keepSim = () => {
     if (!me || !sim) return;
     if (!tenDigits(sim.phone)) {
@@ -142,12 +152,12 @@ export function Onboarding() {
   const asking = line?.state === "none";
   // A phone or a SIM plan that cannot do a step must not lock the person out of the app.
   const finishing = <Forward text={wait || "Finish"} arrow={false} disabled={busy} onPress={() => void finish()} />;
-  const next = busy || (step !== 2 && !answers) ? undefined : [saveKind, saveBasics, () => go(3), savePreferences][step];
+  const next = busy || !!known.busy || !answers ? undefined : topic ? () => saveTopic(step + 1) : step === PREFERENCES ? savePreferences : [saveKind, saveBasics][step];
   const later = <Quiet color={BLUE} text="Do this later" disabled={busy || allow.asking} onPress={() => void finish()} />;
   const [foot, under] = [
     () => [<Forward key="kind" text={wait || "Continue"} disabled={busy || !answers} onPress={saveKind} />],
     () => [<Forward key="basics" text={wait || "Continue"} disabled={busy || !answers} onPress={saveBasics} />],
-    () => [<Forward key="know" text="Continue" onPress={() => go(3)} />],
+    ...CATEGORIES.map(([key]) => () => [<Forward key={key} text={known.busy ? "Please wait" : "Continue"} disabled={!!known.busy} onPress={() => saveTopic(step + 1)} />, <Quiet key="skip" color={BLUE} text="Skip the Knowledge Base" disabled={!!known.busy} onPress={() => saveTopic(PREFERENCES, true)} />]),
     () => [<Forward key="prefs" text={wait || "Continue"} disabled={busy || !answers} onPress={savePreferences} />],
     () => {
       if (!allowed) return [<Forward key="allow" text={allow.asking ? "Please wait" : allow.refused ? "Open settings" : "Allow"} arrow={false} disabled={allow.asking || !allow.has} onPress={() => void allow.ask()} />, allow.refused && microphone && later];
@@ -159,7 +169,7 @@ export function Onboarding() {
 
   return (
     <Modal animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => (step ? go(step - 1) : BackHandler.exitApp())}>
-      <SetupPage page={page} step={step} names={STEPS} side={side} {...TEXT[step]} onBack={step ? () => go(step - 1) : undefined} onNext={next} onLeave={step ? undefined : askOut} note={<Notice text={note} />} foot={foot} under={under}>
+      <SetupPage page={page} step={step} names={STEPS} side={side} {...TEXT[step]} onBack={step && !known.busy ? () => go(step - 1) : undefined} onNext={next} onLeave={step ? undefined : askOut} note={<Notice text={note || (topic && known.note)} />} foot={foot} under={under}>
         {step === 0 && (edit ? <KindChoice {...edit} /> : loading)}
         {step === 1 && (!edit ? loading : (
           <>
@@ -178,8 +188,14 @@ export function Onboarding() {
             </View>
           </>
         ))}
-        {step === 2 && <KnowledgeBase toTop={() => page.current?.scrollTo({ y: 0 })} />}
-        {step === 3 && (!edit ? loading : (
+        {!!topic && (
+          <>
+            <Waits known={known} />
+            <View style={box.card}><Topic category={topic} known={known} /></View>
+            {step === TOPIC ? <Easy known={known} toTop={() => page.current?.scrollTo({ y: 0 })} /> : <T size="small" color={colors.text2}>Never write a password, OTP or bank detail.</T>}
+          </>
+        )}
+        {step === PREFERENCES && (!edit ? loading : (
           <>
             <SharingChoice {...edit} />
             <WhenChoice {...edit} />
@@ -187,7 +203,7 @@ export function Onboarding() {
             <AfterChoice {...edit}>{!!Ring && <Toggle text="Ring my phone with the result, inside the app" on={rings} onChange={(want) => void ringMe(want)} />}</AfterChoice>
           </>
         ))}
-        {step === 4 && (
+        {step === PHONE && (
           <>
             {!allowed ? <Needs cards needs={needs} {...allow} /> : <Done icon="shield" title="Phone permissions" text="All allowed" />}
             {allowed && (picking ? <SimPicker centered value={sim} error={simError} onChange={(next) => { if (next.id !== sim?.id) showNumber(); setSim(next); setSimError(""); }} />
