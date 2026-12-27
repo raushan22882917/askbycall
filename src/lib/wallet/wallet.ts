@@ -4,7 +4,7 @@ import { measured, type Meter } from "./meter";
 import { cleanRupees, costOfAll, LEAST, MOST, PACKS, priceOf, RUPEE, totals, type Feature, type Used } from "./prices";
 import { canPay, createOrder, isTest, readOrder, readPayment, readPayments, readRefunds } from "./razorpay";
 
-// A person's prepaid money for AI work in this app. It cannot be sent to anyone or taken out.
+// A person's prepaid money for AI work in this app. It cannot be sent to anyone. Unused money goes back only as a refund to the way it was paid.
 
 type Owner = { id: string };
 const LOCK = 7005;
@@ -20,6 +20,8 @@ const times = () => Math.max(1, number("WALLET_TIMES", 2, 20));
 const gift = () => number("WALLET_GIFT", 100, 500) * RUPEE;
 /** Enough for about one more minute, so a call does not stop at its first word. */
 const ENOUGH = 2 * RUPEE;
+/** For the public price page. */
+export const offer = () => ({ on: isOn(), gift: gift() / RUPEE, times: times() });
 
 type Run = typeof query;
 type Entry = { ref: string; kind: "gift" | "recharge" | "use" | "refund"; feature?: Feature; amount: number; cost?: number; used?: Used[]; once?: boolean };

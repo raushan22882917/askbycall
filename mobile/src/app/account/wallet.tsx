@@ -93,7 +93,7 @@ export default function WalletPage() {
                 <T color={colors.text2}>Your AI credit</T>
                 <T accessibilityLabel={`Your AI credit is ${rupees(wallet.balance)}`} style={look.money} maxFontSizeMultiplier={1.3}>{rupees(wallet.balance)}</T>
                 {wallet.low && <T size="strong" color={colors.errorText}>Your credit is used up. New AI calls cannot start.</T>}
-                <T size="small" color={colors.text2}>It is only for AI work in AskByCall. It cannot be sent to others or taken out.</T>
+                <T size="small" color={colors.text2}>It is only for AI work in AskByCall. It cannot be sent to others. Money you added and did not use can be returned within 30 days if you write to us.</T>
               </>
             ) : (
               <><T size="heading">Free now</T><T color={colors.text2}>AskByCall costs nothing in this test version. Here you see what your AI used.</T></>

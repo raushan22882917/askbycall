@@ -235,8 +235,8 @@ export default async function Home() {
       <footer className="foot">
         <Link href="/" className="wordmark"><Logo /></Link>
         <nav aria-label="Product"><b>Product</b><a href="#features">Features</a><Link href="/demo">Watch a call <ArrowRight size={14} aria-hidden /></Link><a href="#app">Get the app</a></nav>
-        <nav aria-label="Help"><b>Help</b><a href="#questions">Questions</a><a href="#safety">Safety</a><Link href="/delete-account">Delete my account</Link></nav>
-        <nav aria-label="Legal"><b>Legal</b><Link href="/privacy">Privacy Policy</Link><Link href="/terms">Terms of Service</Link></nav>
+        <nav aria-label="Help"><b>Help</b><a href="#questions">Questions</a><a href="#safety">Safety</a><Link href="/pricing">Prices</Link><Link href="/contact">Contact</Link><Link href="/delete-account">Delete my account</Link></nav>
+        <nav aria-label="Legal"><b>Legal</b><Link href="/privacy">Privacy Policy</Link><Link href="/terms">Terms of Service</Link><Link href="/refunds">Refund Policy</Link></nav>
         <p>Made for the Sarvam Year-End Hackathon</p>
         <p className="google">If you log in with Google in the app, AskByCall uses your name and email only for your account. Read the <Link href="/privacy">Privacy Policy</Link>.</p>
       </footer>
