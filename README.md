@@ -2,7 +2,7 @@
 
 [![AskByCall: finish the calls you keep avoiding](docs/askbycall.png)](https://askbycall.autobot360.com)
 
-Tell it the phone call you keep putting off. You check the plan, the AI has the conversation in a test call, and you get a report. No real phone rings yet.
+Tell it the phone call you keep putting off. You check the plan, the AI has the conversation in a test call, and you get a report. No real phone rings yet when the AI calls for you.
 
 **Live:** https://askbycall.autobot360.com  
 **Watch a call or try it, without an account:** https://askbycall.autobot360.com/demo  
@@ -62,8 +62,10 @@ These are test calls. Rao Clinic and Asha are made up.
 - **AI Receptionist:** the AI answers for you, asks who is calling and why, and takes a message.
 - **11 languages:** both assistants speak Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu. They follow the other person when they change language.
 - **Choose your AI's voice (Android app):** pick Female or Male after sign-up. All 11 languages have both voices, and the AI's words fit the voice, such as "कर रही हूँ" or "कर रहा हूँ". You can change it later in your profile.
-- **One setup (Android app):** five short steps after sign-up: what you use it for, your name and a voice, three questions that you answer by talking, ready settings that you can change, and your phone with call forwarding in one tap. Everything can be changed later in the app.
-- **Knowledge Base (Android app):** answer three questions by talking, in your language. Dictate writes down your words, and 105B puts them into the right boxes of a form. It may use only your own words and numbers, and plain code checks that. You can also type, add a PDF or photo that Document AI reads, or fill in the form yourself, one topic on each page. You check each answer and choose who may hear it: everyone, trusted contacts, ask me first, or private. The AI uses a note only after you approve it. You can also connect your phone's calendar: only busy times are sent, never event names, and the AI never books anything.
+- **One setup (Android app):** one question on each page after sign-up, and every page is saved. You choose your language, what you use the app for, your name, a voice, and what the AI asks callers. The last page is one switch that sends missed calls to your AI. Required answers are marked, and everything can be changed later in the app.
+- **Forward my calls to AI (Android app):** one on/off switch in the setup, on Home and in My Calls. Your phone asks your phone company to send the calls you miss or decline to your AI, and you keep your own number. Each account needs our approval first, because real calls cost money. This is still early: in our first real test, the caller got no answer and the AI took the call.
+- **Wallet (Android app):** shows what each AI job used and what it cost. New accounts start with a small free credit. When it is used up, new AI calls stop. Adding money goes through Razorpay.
+- **Knowledge Base (Android app):** the AI asks about you, one question at a time, in the language you speak best. You answer by talking or typing. Dictate writes down your words, and 105B puts them into the right boxes of a form. It may use only your own words and numbers, and plain code checks that. You can also add a PDF or photo that Document AI reads, or fill in the form yourself, one topic on each page. You check each answer and choose who may hear it: everyone, trusted contacts, ask me first, or private. The AI uses a note only after you approve it. You can also connect your phone's calendar: only busy times are sent, never event names, and the AI never books anything.
 - **Translate Call:** the AI talks to the other person in their language. After the call you read every line in your own language too.
 - **Practice call:** the AI practises the call you avoid with you. You play the other side. This one is in Hindi or English, in the Android app.
 - **Report:** a short summary, the answers in the other person's own words, and things to do. Details that do not match the words of the call are marked for you to check. A booking counts only when a second model agrees that the other person clearly said yes.
@@ -71,7 +73,7 @@ These are test calls. Rao Clinic and Asha are made up.
 - **Sales and scam calls:** the AI Receptionist marks them, and makes no reminder or lead from them.
 - **Teach it with a photo:** the AI Receptionist reads your price list or menu from a photo or PDF. You check the text before it is saved.
 
-**No real phone rings yet.** You watch a test call, or test both assistants by playing the other person.
+**When the AI calls for you, no real phone rings yet.** You watch a test call, or play the other person. Only the AI Receptionist can take real calls, for approved accounts.
 
 Both assistants work in the browser on the Try it page, without an account, and in the Android app (`mobile/`). The website has no accounts: everything you save is in the app.
 
@@ -119,6 +121,8 @@ Fill in `.env.local`:
 - `SARVAM_API_KEY`: needed for both assistants
 - `SARVAM_ORG_ID`, `SARVAM_WORKSPACE_ID`, `SARVAM_APP_ID`, `SARVAM_VOICE_AGENTS_KEY`: needed only for the practice call
 - `GOOGLE_CLIENT_IDS`, `SUPPORT_EMAIL`: optional
+- `PHONE_LINES`: only for real forwarded calls
+- `WALLET` and the `RAZORPAY_` keys: only for the wallet
 
 ```bash
 npm run db:migrate
