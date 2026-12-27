@@ -133,7 +133,8 @@ async function knownCall(call: { id: string | null; caller: string | null }, at 
 
 /** The same for the shared number. */
 export async function settingsForSharedCall(line: string, call: SharedCall) {
-  if (!line || line !== sharedLine()) return null;
+  // Not shared yet, so the number belongs to one person. Sarvam can then send the same request before and after sharing is switched on.
+  if (line !== sharedLine()) return settingsForCall(line);
   // Sarvam may ask twice for one call. The first answer stays, so a call can never move to another person.
   const known = await knownCall(call);
   if (known) return known.joined ? joinedBy(known) : answerFor(known, call.caller);

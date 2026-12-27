@@ -18,10 +18,13 @@ export async function GET(request: Request) {
   return settings ? send(settings) : send({ message: "Not found" }, 404);
 }
 
-/** The shared number. Phone numbers come in the body, so they are never written in a web address or its logs. */
+/** The shared number, and one that is not shared yet. Phone numbers come in the body, so they are never written in a web address or its logs. */
 export async function POST(request: Request) {
   if (!allowed(request)) return send({ message: "Not allowed" }, 401);
   const body = (await request.json().catch(() => null)) as { line?: unknown } | null;
-  const settings = await settingsForSharedCall(String(body?.line ?? ""), readSharedCall(body));
+  const call = readSharedCall(body);
+  // Only if they came, never the numbers themselves.
+  console.log(`Call start: id ${!!call.id}, caller ${!!call.caller}, forwarded from ${!!call.forwardedFrom}`);
+  const settings = await settingsForSharedCall(String(body?.line ?? ""), call);
   return settings ? send(settings) : send({ message: "Not found" }, 404);
 }
