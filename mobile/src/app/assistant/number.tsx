@@ -1,15 +1,15 @@
 import { File } from "expo-file-system";
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, View } from "react-native";
+import { Alert } from "react-native";
 import { AllowConnected } from "@/components/Allow";
-import { box, Flow, Part } from "@/components/Flow";
-import { ConnectCalls } from "@/components/ConnectCalls";
+import { Flow, Part } from "@/components/Flow";
+import { ForwardSwitch } from "@/components/ForwardSwitch";
 import { Forward } from "@/components/Intro";
-import { Button, colors, Dot, Field, Notice, Quiet, T, Waiting } from "@/components/ui";
+import { Button, colors, Field, Notice, Quiet, T, Waiting } from "@/components/ui";
 import SimCalls from "../../../modules/simcalls";
 import { explain, Problem } from "@/lib/api";
-import { askForNumber, getReceptionist, leaveNumber, readPaper, teachReceptionist, type MyLine, type Receptionist } from "@/lib/assistant";
+import { getReceptionist, leaveNumber, readPaper, teachReceptionist, type MyLine, type Receptionist } from "@/lib/assistant";
 
 /** Connect a real number and teach the AI. */
 export default function YourNumber() {
@@ -51,7 +51,7 @@ export default function YourNumber() {
   };
   const type = (part: Partial<typeof text>) => { setNote(""); setText((now) => ({ ...now, ...part })); };
   const askLeave = () =>
-    Alert.alert("Stop real calls?", "First tap Turn off below, or your callers will reach an AI that does not know you.", [
+    Alert.alert("Stop real calls?", "First switch off “Forward my calls to AI”, or your callers will reach an AI that does not know you.", [
       { text: "Keep it", style: "cancel" },
       { text: "Stop", style: "destructive", onPress: () => { SimCalls?.setStraight(false); void change(leaveNumber); } },
     ]);
@@ -65,28 +65,9 @@ export default function YourNumber() {
         <>
           {/* This page can still be opened without them, so the number can always be disconnected. */}
           {line.state === "ready" && !line.shared && !later && <AllowConnected out="Not now" onOut={() => setLater(true)} />}
-          <View style={[box.card, { gap: 14 }]}>
-            {line.state === "ready" ? (
-              <>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Dot color={colors.success} /><T size="strong">Your AI is ready for calls</T></View>
-                <T color={colors.text2}>You need no new number. People call your own number, as always, and the calls you do not take go to your AI.</T>
-                {!line.shared && <Quiet text="Stop real calls" color={colors.errorText} disabled={busy} onPress={askLeave} />}
-              </>
-            ) : line.state === "asked" ? (
-              <>
-                <T size="heading">We are checking your request</T>
-                <T>We check each request ourselves, because real calls cost money. Until then, teach your AI below.</T>
-                <Quiet text="Cancel the request" disabled={busy} onPress={() => change(leaveNumber)} />
-              </>
-            ) : (
-              <>
-                <T size="heading">Ask for real calls</T>
-                <T>People still call your own number, and your AI takes the calls you do not answer.</T>
-                <Button text="Ask" disabled={busy} onPress={() => change(askForNumber)} />
-              </>
-            )}
-          </View>
-          {line.state === "ready" && <ConnectCalls number={line.number} shared={!!line.shared} />}
+          <ForwardSwitch more line={line} onLine={(next) => setPhone((now) => now && { ...now, line: next })} />
+          {line.state === "asked" && <Quiet text="Cancel the request" disabled={busy} onPress={() => change(leaveNumber)} />}
+          {line.state === "ready" && !line.shared && <Quiet text="Stop real calls" color={colors.errorText} disabled={busy} onPress={askLeave} />}
           <Part icon="note" title="Longer text for every caller">
             <Button text={busy ? "Please wait" : "Read a price list or menu"} disabled={busy} onPress={read} color={colors.bg2} on={colors.primary} />
             <T size="small" color={colors.text2}>A photo or PDF, up to 4 MB. Sarvam reads it, and we do not keep the file.</T>

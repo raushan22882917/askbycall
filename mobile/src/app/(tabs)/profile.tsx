@@ -25,7 +25,7 @@ export default function Profile() {
   const used = all?.sessions.filter((row) => Date.parse(row.started_at) > dayAgo).length;
 
   const askOut = () =>
-    Alert.alert("Log out?", SimCalls?.isForwarded() ? "Your missed calls still go to the AI, but it will not know they are yours. To stop that, first open My Calls and tap Turn off." : "Your calls stay in your account. The list of calls on your SIM is removed from this phone.", [
+    Alert.alert("Log out?", SimCalls?.isForwarded() ? "Your missed calls still go to the AI, but it will not know they are yours. To stop that, first switch it off in My Calls." : "Your calls stay in your account. The list of calls on your SIM is removed from this phone.", [
       { text: "Stay", style: "cancel" },
       { text: "Log out", style: "destructive", onPress: () => { setBusy(true); logOut().then(() => leave()).catch((error) => { setTrouble(explain(error).message); setBusy(false); }); } },
     ]);

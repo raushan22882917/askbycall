@@ -2,7 +2,7 @@ import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, BackHandler, Modal, View, type ScrollViewInstance } from "react-native";
 import { explain, finishSetup, logOut, saveSettings, saveSim, type AiVoice } from "@/lib/api";
-import { askForNumber, getOverview, getReceptionist, saveAssistant, type MyLine } from "@/lib/assistant";
+import { getOverview, getReceptionist, saveAssistant, type MyLine } from "@/lib/assistant";
 import { useSession } from "@/lib/session";
 import { tenDigits } from "@/lib/digits";
 import { letItRing } from "@/lib/ring";
@@ -11,7 +11,7 @@ import Ring from "../../modules/ring";
 import SimCalls from "../../modules/simcalls";
 import { Needs, setupNeeds, useNeeds } from "./Allow";
 import { VoiceCards } from "./VoiceCards";
-import { ConnectCalls, isConnected } from "./ConnectCalls";
+import { ForwardSwitch } from "./ForwardSwitch";
 import { box, Toggle } from "./Flow";
 import { Icon, type IconName } from "./Icon";
 import { Forward } from "./Intro";
@@ -38,10 +38,11 @@ const PAGES = [
   { id: "share", must: false, title: "Who may hear about you?", text: "This is about what you told your AI. You can change it at any time." },
   { id: "after", must: false, title: "What should happen after a call?", text: "Your AI always writes a summary for you." },
   { id: "phone", title: "Connect Your Phone", text: "You keep your own number. Your AI takes the calls you miss." },
+  { id: "forward", must: false, title: "Send missed calls to your AI?", text: "One switch. You can turn it on or off at any time, on Home." },
 ] as const;
 type PageId = (typeof PAGES)[number]["id"];
 const at = (id: PageId) => PAGES.findIndex((one) => one.id === id);
-const TALKING = at("talk"), PHONE = at("phone");
+const TALKING = at("talk"), PHONE = at("phone"), FORWARDING = at("forward");
 /** The same as a form, for people who like to write. */
 const BY_HAND = [
   "Write what your AI may use on calls. Every box is optional.", "Your AI can tell callers when to reach you.", "Tell your AI what matters in a call.",
@@ -74,7 +75,6 @@ export function Onboarding() {
   const [hand, setHand] = useState<number | null>(null); // The page of the form, when it is filled in by hand.
   const [side, setSide] = useState(0); // The next page comes from the right, an earlier one from the left.
   const [line, setLine] = useState<MyLine | null>(null);
-  const [connected, setConnected] = useState(isConnected);
   const [voice, setVoice] = useState<AiVoice | null>(me?.ai_voice ?? null);
   const [sim, setSim] = useState<SimChoice | null>(() => (me?.sim ? { id: SimCalls?.chosenSim() ?? "", name: me.sim.name, phone: tenDigits(me.sim.phone) ?? "" } : null));
   const [simError, setSimError] = useState("");
@@ -153,7 +153,7 @@ export function Onboarding() {
       const saved = await saveSim(sim);
       SimCalls?.setChosenSim(sim.id);
       setMe({ ...me, sim: saved.sim });
-      setPicking(false);
+      go(FORWARDING);
     });
   };
   const ringMe = (want: boolean) => run(async () => {
@@ -175,11 +175,8 @@ export function Onboarding() {
   const wait = busy ? "Please wait" : "";
   const edit = answers && { value: answers, onChange: change };
   const loading = note ? <Button text="Try again" onPress={() => { setNote(""); load(); }} /> : <Waiting />;
-  const asking = line?.state === "none";
-  // A phone or a SIM plan that cannot do a step must not lock the person out of the app.
-  const finishing = <Forward text={wait || "Finish"} arrow={false} disabled={busy} onPress={() => void finish()} />;
-  const next = busy || !!known.busy || !answers ? undefined : talking && talk.stage === "start" ? undefined : talking && talk.now ? (talk.busy ? undefined : () => turn(1, () => void talk.next())) : step === TALKING ? () => saveBoxes() : step === PHONE ? undefined : save;
-  const later = <Quiet color={BLUE} text="Do this later" disabled={busy || allow.asking} onPress={() => void finish()} />;
+  const next = busy || !!known.busy || !answers ? undefined : talking && talk.stage === "start" ? undefined : talking && talk.now ? (talk.busy ? undefined : () => turn(1, () => void talk.next())) : step === TALKING ? () => saveBoxes() : step >= PHONE ? undefined : save;
+  const later = <Quiet color={BLUE} text="Do this later" disabled={busy || allow.asking} onPress={() => go(FORWARDING)} />;
   const talkFoot = () => {
       const wait = known.busy ? "Please wait" : "", off = talk.busy || !known.all;
       if (hand !== null) return [<Forward key={`know${hand}`} text={wait || "Continue"} disabled={off} onPress={() => saveBoxes()} />, <Quiet key="skip" color={BLUE} text="Save and skip the rest" disabled={off} onPress={() => saveBoxes(true)} />];
@@ -195,10 +192,11 @@ export function Onboarding() {
   const phoneFoot = () => {
       if (!allowed) return [<Forward key="allow" text={allow.asking ? "Please wait" : allow.refused ? "Open settings" : "Allow"} arrow={false} disabled={allow.asking || !allow.has} onPress={() => void allow.ask()} />, microphone && later];
       if (picking) return [<Forward key="sim" text={wait || "Save"} arrow={false} disabled={!sim || busy} onPress={keepSim} />, later];
-      if (connected || line?.state === "asked") return [finishing];
-      return [asking ? <Forward key="ask" text={wait || "Ask for real calls"} arrow={false} disabled={busy} onPress={() => void run(async () => setLine(await askForNumber()))} /> : finishing, asking && later];
+      return [<Forward key="phone" text="Continue" onPress={() => go(FORWARDING)} />];
   };
-  const [foot, under] = step === TALKING ? talkFoot() : step === PHONE ? phoneFoot() : [
+  const [foot, under] = step === TALKING ? talkFoot() : step === PHONE ? phoneFoot()
+    // A phone or a SIM plan that cannot forward calls must not lock the person out of the app.
+    : step === FORWARDING ? [<Forward key="finish" text={wait || "Finish"} arrow={false} disabled={busy} onPress={() => void finish()} />] : [
     <Forward key={PAGES[step].id} text={wait || "Continue"} disabled={busy || !answers} onPress={save} />,
     // The next pages have answers that suit most people, so they can be passed at once.
     PAGES[step].id === "when" && <Quiet key="usual" color={BLUE} text="Use the usual settings" disabled={busy || !answers} onPress={() => void run(async () => { await keep(); go(PHONE); })} />,
@@ -241,14 +239,9 @@ export function Onboarding() {
             {!allowed ? <Needs cards needs={needs} {...allow} /> : <Done icon="shield" title="Phone permissions" text="All allowed" />}
             {allowed && (picking ? <SimPicker centered value={sim} error={simError} onChange={(next) => { if (next.id !== sim?.id) showEnd(); setSim(next); setSimError(""); }} />
               : <Done icon="sim" title={me?.sim?.name || "Your number"} text={me?.sim ? `+91 ${tenDigits(me.sim.phone) ?? ""}` : ""} onChange={() => setPicking(true)} />)}
-            {allowed && !picking && (!line ? loading : line.state === "ready" ? <ConnectCalls number={line.number} shared={!!line.shared} onChange={setConnected} /> : (
-              <View style={[box.card, { gap: 10 }]}>
-                <T size="heading">{line.state === "asked" ? "We are checking your request" : "Real calls need our OK first"}</T>
-                <T>We check each request ourselves, because real calls cost money. Until then you can talk to your AI in the app.</T>
-              </View>
-            ))}
           </>
         )}
+        {step === FORWARDING && (line ? <ForwardSwitch more line={line} onLine={setLine} /> : loading)}
       </SetupPage>
     </Modal>
   );
