@@ -56,8 +56,17 @@ export const Part = ({ icon, title, children }: { icon: IconName; title: string;
   </View>
 );
 
+/** One of a few choices, with an icon and what it means. */
+export const Option = ({ icon, title, text, on, onPress }: { icon: IconName; title: string; text: string; on: boolean; onPress: () => void }) => (
+  <Press accessibilityRole="radio" accessibilityLabel={`${title}. ${text}`} accessibilityState={{ checked: on }} onPress={onPress} style={[box.card, look.option, on && look.chosen]}>
+    <View style={[box.badge, on && { backgroundColor: colors.white }]}><Icon name={icon} /></View>
+    <View style={{ flex: 1 }}><T size="strong">{title}</T><T size="small" color={colors.text2}>{text}</T></View>
+    <View style={[look.radio, on && { borderColor: colors.primary }]}>{on && <View style={look.dot} />}</View>
+  </Press>
+);
+
 export const Toggle = ({ text, on, onChange }: { text: string; on: boolean; onChange: (on: boolean) => void }) => (
-  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 52 }}>
+  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 52, paddingVertical: 6 }}>
     <T style={{ flex: 1 }}>{text}</T>
     <Switch accessibilityLabel={text} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={colors.white} value={on} onValueChange={onChange} />
   </View>
@@ -76,6 +85,10 @@ export const box = StyleSheet.create({
 });
 
 const look = StyleSheet.create({
+  option: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 20, borderWidth: 1.5, borderColor: "transparent" },
+  chosen: { borderColor: colors.primary, backgroundColor: "#e3eefe" },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
+  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.primary },
   wave: { position: "absolute", left: 0, right: 0, bottom: 0, width: "100%", height: 90 },
   page: { width: "100%", maxWidth: 640, alignSelf: "center", gap: 20 },
   head: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48 },

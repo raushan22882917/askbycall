@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { activeStatus, cleanHandling, manner, rightNow, toFindOut, untilAfter, untilWords, type Handling } from "../src/lib/agents/handling";
+import * as app from "../mobile/src/lib/questions";
+import * as server from "../src/lib/agents/questions";
+import { activeStatus, cleanHandling, manner, mayTell, rightNow, toFindOut, untilAfter, untilWords, type Handling } from "../src/lib/agents/handling";
 
 const all: Handling = { when: "always", days: [1, 2], from: "09:00", to: "18:00", style: "friendly", collect: ["name", "reason", "time", "number"], reminders: true };
 
@@ -23,6 +25,40 @@ test("what is switched off is not asked", () => {
   assert.match(short, /Never ask for .*callback number/);
   assert.equal(manner(null), manner(all));
   assert.match(manner({ ...all, style: "brief" }), /under 12 words/);
+});
+
+test("the app and the server suggest the same questions", () => {
+  assert.deepEqual([app.PEOPLE, app.SUGGESTED, app.MOST_QUESTIONS, app.LONGEST_QUESTION], [server.PEOPLE, server.SUGGESTED, server.MOST_QUESTIONS, server.LONGEST_QUESTION]);
+  for (const list of Object.values(server.SUGGESTED)) assert.deepEqual(server.cleanQuestions(list), list);
+  assert.deepEqual(server.ownQuestions(["Is it urgent?", "Which class?"]), ["Which class?"]);
+});
+
+test("each person has their own questions", () => {
+  const mine = cleanHandling({ ...all, person: "shop", questions: ["  How many\n do you need? ", "", 5, "Which {colour}?", "How many do you need?"] })!;
+  assert.deepEqual(mine.questions, ["How many do you need?", "Which colour ?"]);
+  assert.equal(mine.person, "shop");
+  assert.equal(cleanHandling({ ...all, person: "king" })!.person, undefined);
+  assert.equal(cleanHandling({ ...all, questions: Array.from({ length: 7 }, (_, i) => `Question ${i}?`) }), null);
+  assert.equal(cleanHandling({ ...all, questions: ["a".repeat(121)] }), null);
+  assert.match(toFindOut("Asha", mine), /ask these too[^]*- How many do you need\?/);
+  assert.doesNotMatch(toFindOut("Asha", all), /ask these too/);
+});
+
+test("the company is asked only when the person wants it", () => {
+  for (const handling of [null, all]) assert.match(toFindOut("Asha", handling), /Do not ask which company/);
+  const work = toFindOut("Asha", { ...all, collect: [...all.collect, "company"] });
+  assert.match(work, /Which company or place they call from, only if/);
+  assert.doesNotMatch(work, /Do not ask which company/);
+});
+
+test("sharing can only be made narrower", () => {
+  assert.equal(cleanHandling({ ...all, sharing: "everyone" })!.sharing, undefined);
+  for (const trusted of [true, false]) {
+    assert.equal(mayTell(null, trusted), true);
+    assert.equal(mayTell(all, trusted), true);
+    assert.equal(mayTell(cleanHandling({ ...all, sharing: "trusted" }), trusted), trusted);
+    assert.equal(mayTell(cleanHandling({ ...all, sharing: "private" }), trusted), false);
+  }
 });
 
 test("a status for right now ends by itself", () => {

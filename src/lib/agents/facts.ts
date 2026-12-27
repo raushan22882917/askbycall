@@ -27,12 +27,20 @@ const numbers = (text: string) => (text.normalize("NFKC").replace(/\p{Nd}/gu, (d
 /** The first digit of the same script: Hindi ५ is five after ०. */
 const zeroOf = (code: number) => { let zero = code; while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1)) && code - zero < 9) zero--; return zero; };
 
-/** Keeps only what can be true: a known category, not empty, no code or password, and no number that the person did not give. */
+const wordsIn = (text: string) => text.toLowerCase().normalize("NFC").match(/[\p{L}\p{M}]+/gu) ?? [];
+/** Small words that may be added when one sentence is split in two. */
+const SMALL = new Set("i my me we our us am is are was the a an and or to at on in of for from it he she they मैं मेरा मेरी मेरे मुझे हम हमारा हमारी हमारे हूँ हूं है हैं और का की के को से में पर".split(" "));
+/** The sorter once made up a name and an office. A note may only use the words of the person, also in another form: call and calls. */
+function ownWords(fact: string, given: string[]) {
+  return wordsIn(fact).every((word) => SMALL.has(word) || given.some((mine) => mine === word || (Math.min(mine.length, word.length) > 2 && (mine.startsWith(word) || word.startsWith(mine)))));
+}
+
+/** Keeps only what can be true: a known category, not empty, no code or password, and no word or number that the person did not give. */
 export function trueFacts(found: { category: string; content: string }[], text: string) {
-  const known = new Set(numbers(text));
+  const known = new Set(numbers(text)), given = [...new Set(wordsIn(text))];
   const kept = found.flatMap(({ category, content }) => {
     const fact = cleanFact(content).slice(0, MOST_FACT);
-    const fine = CATEGORIES.includes(category as Category) && fact && !secretIn(fact) && numbers(fact).every((number) => known.has(number));
+    const fine = CATEGORIES.includes(category as Category) && fact && !secretIn(fact) && ownWords(fact, given) && numbers(fact).every((number) => known.has(number));
     return fine ? [{ category: category as Category, content: fact }] : [];
   });
   // The same words in two categories become one note, with the stricter suggestion. Otherwise the looser copy would tell what the other one hides.

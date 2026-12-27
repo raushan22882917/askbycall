@@ -41,3 +41,13 @@ test("a Word file and a text file are read without help, other files are refused
   assert.equal(openPaper(Buffer.from([1, 2, 0, 200, 255]).toString("base64")), null);
   assert.equal(openPaper(Buffer.concat([Buffer.from("PK\x03\x04"), Buffer.alloc(40)]).toString("base64")), null);
 });
+
+test("a note only uses the words of the person", () => {
+  const keep = (content: string, text: string) => trueFacts([{ category: "answers", content }], text).kept.length;
+  assert.equal(keep("My name is John Doe, I speak English", "In an emergency, call my family first"), 0);
+  assert.equal(keep("Ask what the profile is about", "Ask what the call is about"), 0);
+  assert.equal(keep("Ask what the calls are about.", "Ask what the call is about"), 1);
+  assert.equal(keep("I speak Hindi", "We are closed on Sunday and I speak Hindi"), 1);
+  assert.equal(keep("मैं शाम 6 बजे के बाद फ्री हूँ", "मैं शाम 6 बजे के बाद फ्री हूँ और घर पर हूँ"), 1);
+  assert.equal(keep("मैं दिल्ली में हूँ", "मैं शाम को फ्री हूँ"), 0);
+});

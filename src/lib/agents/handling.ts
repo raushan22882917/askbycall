@@ -1,8 +1,10 @@
 // How the person wants their calls answered, from the setup in the app.
 
+import { cleanQuestions, PEOPLE, type Person } from "./questions";
+
 export const AVAILABILITY = ["always", "unanswered", "unavailable", "schedule"] as const;
 export const STYLES = ["friendly", "formal", "brief"] as const;
-export const DETAILS = ["name", "reason", "time", "number"] as const;
+export const DETAILS = ["name", "company", "reason", "time", "number"] as const;
 
 /** `when`, `days` and the times are kept for real calls. A test call is always answered. */
 export type Handling = {
@@ -13,6 +15,9 @@ export type Handling = {
   style: (typeof STYLES)[number];
   collect: (typeof DETAILS)[number][];
   reminders: boolean;
+  person?: Person; // What kind of person it is. It only chose the first questions.
+  sharing?: "trusted" | "private"; // Narrower than what each note allows. Missing means that each note decides.
+  questions?: string[]; // Asked besides the list above.
 };
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -20,11 +25,14 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** Only known choices are kept. Null when something is wrong. */
 export function cleanHandling(input: unknown): Handling | null {
   if (!input || typeof input !== "object") return null;
-  const { when, days, from, to, style, collect, reminders } = input as Record<string, unknown>;
+  const { when, days, from, to, style, collect, reminders, person, questions, sharing } = input as Record<string, unknown>;
+  const asked = cleanQuestions(questions);
+  if (!asked) return null;
   const handling = {
     when, from, to, style, reminders: reminders !== false,
     days: [0, 1, 2, 3, 4, 5, 6].filter((day) => Array.isArray(days) && days.includes(day)),
     collect: DETAILS.filter((detail) => Array.isArray(collect) && collect.includes(detail)),
+    ...(PEOPLE.some(([key]) => key === person) && { person }), ...((sharing === "trusted" || sharing === "private") && { sharing }), ...(asked.length > 0 && { questions: asked }),
   } as Handling;
   const fine = AVAILABILITY.includes(handling.when) && STYLES.includes(handling.style) && typeof from === "string" && TIME.test(from) && typeof to === "string" && TIME.test(to);
   return fine && (when !== "schedule" || (handling.days.length > 0 && from !== to)) ? handling : null;
@@ -37,16 +45,21 @@ const MANNER = {
 };
 export const manner = (handling?: Handling | null) => MANNER[handling?.style ?? "friendly"];
 
+/** What the person wrote for callers is told to nobody, or only to trusted contacts, if they chose so. */
+export const mayTell = (handling: Handling | null | undefined, trusted: boolean) => !handling?.sharing || (handling.sharing === "trusted" && trusted);
+
 /** The list of what to ask. What the person switched off is not on it, but is still noted if the caller says it. */
 export function toFindOut(name: string, handling?: Handling | null) {
   const asks = (detail: Handling["collect"][number]) => !handling || handling.collect.includes(detail);
   const off = [!asks("name") && "who they are", !asks("reason") && "why they call", !asks("time") && "a day, time, price or amount", !asks("number") && "their phone number or a callback number"].filter(Boolean);
   return [
-    asks("name") && "- Who is calling, and from which company or place",
+    asks("name") && "- Who is calling. Ask only for their name",
+    handling?.collect.includes("company") ? "- Which company or place they call from, only if the call is about work" : "- Do not ask which company or place they call from. If they say it, note it",
     asks("reason") ? `- Why they call, and the message for ${name}` : `- The message for ${name}`,
     asks("time") && "- The day, time, price or amount, if there is one",
     `- What ${name} must do${asks("time") ? ", and by when" : ""}`,
     asks("number") && "- A number to call back, only if a call back is needed",
+    handling?.questions?.length && `Then ask these too, in the caller's language and one at a time, even if that makes more than four questions. Skip one that does not fit this call or is already answered:\n${handling.questions.map((one) => `- ${one}`).join("\n")}`,
     off.length && `Never ask for ${off.join(", or ")}. If the caller says it anyway, note it.`,
   ].filter(Boolean).join("\n");
 }

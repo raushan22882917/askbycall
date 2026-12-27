@@ -1,132 +1,163 @@
-import { Ban, BellRing, BookOpen, CirclePlay, Clock, Download as DownloadIcon, Headset, IndianRupee, Mic, PhoneOutgoing } from "lucide-react";
-import Image from "next/image";
+import { ArrowRight, Ban, BellRing, BookOpen, Check, CirclePlay, Clock, Download as DownloadIcon, Headset, IndianRupee, Mic, PhoneOutgoing, Plus, UserRound } from "lucide-react";
+import type { Metadata } from "next";
+import { Plus_Jakarta_Sans } from "next/font/google";
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { CallStage } from "@/components/CallStage";
-import { Header } from "@/components/Header";
-import { Footer } from "@/components/Legal";
-import { BentoGrid, BentoGridItem } from "@/components/ui/bento-grid";
-import { Button } from "@/components/ui/button";
+import { FriendsLeft, FriendsRight, FriendsTogether, PhoneAtRest } from "@/components/Friends";
+import { Logo } from "@/components/Logo";
 import { apkSize } from "@/lib/apk";
+import "./landing.css";
 import answer from "./screens/answer.webp";
+import calendar from "./screens/calendar.webp";
+import home from "./screens/home.webp";
+import knowledge from "./screens/knowledge.webp";
+import plan from "./screens/plan.webp";
+import setup from "./screens/setup.webp";
+import sharing from "./screens/sharing.webp";
+import talk from "./screens/talk.webp";
 
 export const dynamic = "force-dynamic"; // The size of the app is read from the server's disk.
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+const display = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["600"], variable: "--font-display", display: "swap" });
 
 const LANGUAGES = [["हिन्दी", "hi"], ["English", "en"], ["বাংলা", "bn"], ["ગુજરાતી", "gu"], ["ಕನ್ನಡ", "kn"], ["മലയാളം", "ml"], ["मराठी", "mr"], ["ଓଡ଼ିଆ", "or"], ["ਪੰਜਾਬੀ", "pa"], ["தமிழ்", "ta"], ["తెలుగు", "te"]];
-
-const Line = ({ label, text, side }: { label?: string; text: string; side?: string }) => (
-  <p className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border py-3 first:border-t-0">
-    <span>{label && <span className="block text-sm text-muted-foreground">{label}</span>}<span className="font-medium">{text}</span></span>
-    {side && <span className="shrink-0 text-sm text-muted-foreground">{side}</span>}
-  </p>
-);
-
+const HELPERS = [
+  [PhoneOutgoing, "AI Caller", "Asks your questions and brings back the answers"],
+  [Headset, "AI Receptionist", "Asks who is calling and why, and takes the message"],
+  [Mic, "Practice call", "Try the hard call with an AI voice first"],
+  [BellRing, "Ring me when done", "Your phone rings with the result"],
+] as const;
+const ABILITIES = [
+  ["AI Caller", "Say who to call and what to ask. The AI writes a plan, does the talking in a test call, and brings back each answer."],
+  ["AI Receptionist", "It asks who is calling and why, follows the questions you chose, and writes the message down for you."],
+  ["Knowledge Base", "Teach it your timings, prices and people. It uses a note only after you approve it."],
+  ["Calendar", "Connect the calendars on your phone. The AI can say when you are busy, and only what you allow about each event."],
+  ["Practice call", "The AI plays the clinic, the shop or the school, so you can try the hard call before the real one."],
+  ["11 languages", "If the other person changes language, the AI follows. You read every line in your own language too."],
+];
+/** Requests a person could type. They are examples, not the words of users. */
+const ASKS = [
+  ["Clinic", "Ask if a check-up is free tomorrow after 5 PM, and what it costs"], ["Tailor", "मेरा सूट कब तक तैयार होगा, पूछ लो"], ["School", "Ask when the parent meeting is"], ["Electrician", "AC repair ke liye kal kaun aa sakta hai?"],
+  ["Courier", "Ask where my parcel is and when it will come"], ["Restaurant", "रविवार रात 8 बजे चार लोगों की जगह है क्या?"], ["Garage", "Is my bike ready, and how much is the bill?"], ["Landlord", "Paani ki problem kab theek hogi, pucho"],
+];
+const QUESTIONS = [
+  ["Does it call real people?", "Not from this test version. In a test call you play the other person, and no real phone rings. Real calls need our approval first, because they cost money and the other person must agree."],
+  ["Will the other person know it is an AI?", "Yes. It says so in its first sentence, and it never pretends to be human."],
+  ["Can it pay or book for me?", "It never pays. It agrees to a booking only if you allowed that in the plan, and “done” appears only when the other person’s own words confirm it."],
+  ["What does it tell people who call me?", "Only what you approved. For each note and each calendar event you choose who may hear it: everyone, trusted contacts, or nobody."],
+  ["Which phones does it work on?", "Android 7 or newer. There is no iPhone version yet."],
+];
 // Tells search engines and Google's login check the exact name of the app.
 const ABOUT = { "@context": "https://schema.org", "@type": "WebSite", name: "AskByCall", url: "https://askbycall.autobot360.com/" };
 
 function Download({ bytes }: { bytes: number | null }) {
   if (!bytes) return <p className="hint">The Android app is being updated. Please come back in a few minutes.</p>;
-  return (
-    <Button size="lg" asChild>
-      <a href="/download/askbycall.apk" download><DownloadIcon strokeWidth={1.5} aria-hidden />Download for Android<span className="sr">, {Math.round(bytes / 1_000_000)} MB</span></a>
-    </Button>
-  );
+  return <a className="pill" href="/download/askbycall.apk" download><DownloadIcon size={18} strokeWidth={2} aria-hidden />Download for Android<span className="sr">, {Math.round(bytes / 1_000_000)} MB</span></a>;
 }
+const Handset = ({ src, alt }: { src: StaticImageData; alt: string }) => (
+  <div className="stand"><div className="handset"><Image src={src} alt={alt} sizes="300px" /></div></div>
+);
+const Ticks = ({ all }: { all: string[] }) => <ul className="ticks">{all.map((one) => <li key={one}><Check size={18} strokeWidth={2.5} aria-hidden />{one}</li>)}</ul>;
+const Asks = ({ from, back }: { from: number; back?: boolean }) => (
+  <ul className={back ? "asks back" : "asks"}>{ASKS.slice(from, from + 4).map(([who, text]) => <li key={who}><b>{who}</b><span lang={/[\u0900-\u097f]/.test(text) ? "hi" : undefined}>{text}</span></li>)}</ul>
+);
 
 export default async function Home() {
   const apk = await apkSize();
   return (
-    <>
+    <div className={`landing ${display.variable}`}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ABOUT) }} />
-      <Header />
+      <header className="bar">
+        <Link href="/" className="wordmark"><Logo /></Link>
+        <nav aria-label="Main">
+          <span className="wide-only"><a href="#features">Features</a><a href="#safety">Safety</a><a href="#questions">Questions</a></span>
+          <Link href="/demo" className="pill soft small">Watch a call</Link>
+          <a href="#app" className="pill small">Get the app</a>
+        </nav>
+      </header>
       <main>
-        <section className="top">
-          <div className="wrap top-in">
-            <div className="top-copy">
-              <h1><span className="app-name">AskByCall</span> Finish the calls you keep avoiding</h1>
-              <p className="lead">Tell the app who to call and what to ask. The AI does the talking in a test call and brings back the answer.</p>
-              <div className="get-app">
-                <Download bytes={apk} />
-                <Button size="lg" variant="outline" asChild><Link href="/demo"><CirclePlay strokeWidth={1.5} aria-hidden />Watch a test call</Link></Button>
-              </div>
-              <p className="hint">Free test version for Android 7 or newer. No real phone rings yet.</p>
-            </div>
+        <section className="hero">
+          <FriendsLeft />
+          <div className="hero-copy">
+            <h1>Finish the calls you keep avoiding</h1>
+            <p>Tell AskByCall who to call and what to ask. The AI does the talking in a test call and brings back the answer.</p>
+            <div className="acts"><Download bytes={apk} /><Link href="/demo" className="pill soft"><CirclePlay size={18} strokeWidth={2} aria-hidden />Watch a test call</Link></div>
+            <p className="hint">Free for Android 7 or newer. No real phone rings yet.</p>
           </div>
-          <div className="top-scene">
-            <CallStage scene="app"><Image className="flat-app" src={answer} alt="The app shows that 6 PM is free and that the fee is 500 rupees" sizes="280px" priority /></CallStage>
+          <FriendsRight />
+        </section>
+
+        <section className="band" id="features">
+          <h2 className="mid">Phone calls in a whole new way</h2>
+          <div className="cards">
+            <div className="card tall">
+              <div className="show"><ul className="helpers">{HELPERS.map(([Sign, name, text], i) => <li key={name}><i className={`c${i}`}><Sign size={18} strokeWidth={2} aria-hidden /></i><span><b>{name}</b>{text}</span></li>)}</ul></div>
+              <h3>Four helpers</h3><p>Before, during and after a call</p>
+            </div>
+            <div className="card">
+              <div className="show"><p className="says"><Check size={18} strokeWidth={3} aria-hidden />“I am an AI assistant”</p></div>
+              <h3>Honest</h3><p>It says so in the first sentence</p>
+            </div>
+            <div className="card">
+              <div className="show"><ol className="steps"><li>Plan approved<span>You</span></li><li>Clinic answered<span>6:02 PM</span></li><li>Answer ready<span>6:04 PM</span></li></ol></div>
+              <h3>Easy to follow</h3><p>Watch every line while they talk</p>
+            </div>
+            <div className="card">
+              <div className="show"><p className="fact"><span>What is the fee?</span><b>500 rupees</b><q>500 rupaye lagenge</q></p></div>
+              <h3>Exact</h3><p>Each answer with their own words</p>
+            </div>
+            <div className="card">
+              <div className="show"><p className="tongues"><span lang="ta">தமிழ்</span><span lang="hi">हिन्दी</span><span lang="bn">বাংলা</span></p></div>
+              <h3>Local</h3><p>Hindi, English and nine more</p>
+            </div>
           </div>
         </section>
 
-        <section className="languages" aria-labelledby="languages">
-          <h2 id="languages">Speaks 11 languages</h2>
-          <ul>{LANGUAGES.map(([name, code]) => <li key={code} lang={code}>{name}</li>)}</ul>
+        <section className="band line">
+          <h2>Plan, talk, answer.<br />All in one app</h2>
+          <div className="trio">
+            <figure><Handset src={plan} alt="The plan of a call: who is called, the limits, and what the AI may do" /><figcaption><PhoneOutgoing size={16} strokeWidth={2.2} aria-hidden />Check the plan</figcaption></figure>
+            <figure><Handset src={talk} alt="The live talk between the AI and the clinic, as text" /><figcaption><Mic size={16} strokeWidth={2.2} aria-hidden />Follow the talk</figcaption></figure>
+            <figure><Handset src={answer} alt="The call summary: 6 PM is free and the fee is 500 rupees" /><figcaption><Check size={16} strokeWidth={2.6} aria-hidden />Read the answer</figcaption></figure>
+          </div>
         </section>
 
-        <section className="wrap section">
-          <div className="center">
-            <h2>Help before, during and after the call</h2>
-            <p className="lead">You decide what is said, and the AI does the talking</p>
-          </div>
-          <BentoGrid className="mt-12">
-            <BentoGridItem className="md:col-span-4" icon={PhoneOutgoing} title="AI Caller" description="Asks your questions in a test call and brings back each answer, with the words the other person used">
-              <Line label="Which check-up times are free after 5 PM?" text="6 PM is free" side="“6 baje aa sakte hain”" />
-              <Line label="What is the fee?" text="500 rupees" side="“500 rupaye lagenge”" />
-            </BentoGridItem>
-            <BentoGridItem icon={Headset} title="AI Receptionist" description="Asks who is calling and why, and takes the message">
-              <Line label="Caller" text="Parcel delivery" />
-              <Line label="Message" text="Will come at 6 PM" />
-            </BentoGridItem>
-            <BentoGridItem icon={Mic} title="Practice call" description="Try the hard call with an AI voice before the real one">
-              <Line label="AI as the clinic" text="Rao Clinic, boliye" />
-              <Line label="You" text="Kal ka slot chahiye" />
-            </BentoGridItem>
-            <BentoGridItem icon={BookOpen} title="Knowledge Base" description="Teach your AI, and choose who may hear each note">
-              <Line text="Shop hours" side="Everyone" />
-              <Line text="Home address" side="Trusted contacts" />
-              <Line text="Family birthdays" side="Private" />
-            </BentoGridItem>
-            <BentoGridItem icon={BellRing} title="Ring me when done" description="Do something else, and your phone rings with the result">
-              <Line label="Your AI is calling" text="Rao Clinic answered" side="6:04 PM" />
-            </BentoGridItem>
-          </BentoGrid>
+        <section className="grey">
+          <dl className="abilities">{ABILITIES.map(([name, text]) => <div key={name}><dt>{name}</dt><dd>{text}</dd></div>)}</dl>
         </section>
 
-        <section className="wrap features">
-          <div className="feature">
-            <div className="tile" aria-hidden="true">
-              <div className="mini">
-                <p className="mini-head">Its limits</p>
-                <p className="limit"><Clock size={18} strokeWidth={1.5} />Only after 5 PM</p>
-                <p className="limit"><IndianRupee size={18} strokeWidth={1.5} />Not more than 600 rupees</p>
-                <p className="limit"><Ban size={18} strokeWidth={1.5} />No advance payment</p>
-              </div>
-            </div>
-            <div>
-              <h2>You set the limits first</h2>
-              <p>The AI writes a short plan. You change any line, and choose what it may do. It never pays, and never gives out an OTP or card number.</p>
-            </div>
+        <section className="band">
+          <h2 className="mid">See one call, from plan to answer</h2>
+          <div className="scene"><CallStage scene="app"><Image className="flat" src={answer} alt="The app shows that 6 PM is free and that the fee is 500 rupees" sizes="280px" /></CallStage></div>
+          <p className="hint mid">An example, not a real call</p>
+        </section>
+
+        <section className="band line split">
+          <Handset src={home} alt="The home page of the app, with the AI Receptionist and the AI Caller" />
+          <div>
+            <p className="tag">For everyone</p>
+            <h2>One app for all your calls</h2>
+            <p>Use it for yourself, your work, your studies or your shop. The first questions change to fit you, and you can write your own.</p>
+            <Ticks all={["Personal", "Business", "Student", "Shop or service", "Your own setup"]} />
           </div>
-          <div className="feature">
-            <div className="tile" aria-hidden="true">
-              <div className="mini chat">
-                <p>Namaste, main ek AI assistant hoon.</p>
-                <p className="them">Haan, boliye.</p>
-                <p>Kal shaam 5 baje ke baad slot milega?</p>
-                <p className="them">6 baje aa sakte hain.</p>
-              </div>
-            </div>
-            <div>
-              <h2>It talks the way they do</h2>
-              <p>Hindi, English or nine more languages. If the other person changes language, the AI follows. You read every line in your own language too.</p>
-            </div>
+        </section>
+
+        <section className="band line split turn">
+          <div>
+            <p className="tag">In your control</p>
+            <h2>You decide what it says</h2>
+            <p>Connect Google, Outlook, Samsung or any other calendar on your phone. For each event, choose “busy”, its name, or your own words.</p>
+            <Ticks all={["Health and bank events start as “busy”", "Choose who may hear it", "Guests and notes never leave your phone"]} />
           </div>
-          <div className="feature wide">
-            <figure className="tile sample">
-              <CallStage scene="desk">
+          <Handset src={calendar} alt="A doctor visit in the calendar. The AI says only: Out until 6 PM" />
+        </section>
+
+        <section className="band line split proof-part">
+          <figure className="sample">
+            <CallStage scene="desk">
               <div className="slip">
-                <div className="slip-head">
-                  <p><strong>Rao Clinic</strong><br />Check-up, tomorrow after 5 PM</p>
-                  <p className="age"><b>6</b> days waiting</p>
-                </div>
+                <div className="slip-head"><p><strong>Rao Clinic</strong><br />Check-up, tomorrow after 5 PM</p></div>
                 <dl className="talk">
                   <dt>AskByCall</dt><dd>Kal shaam 5 baje ke baad slot milega?</dd>
                   <dt>Clinic</dt><dd>5 baje full hai. 6 baje aa sakte hain.</dd>
@@ -135,44 +166,80 @@ export default async function Home() {
                 </dl>
                 <p className="stamp" lang="hi">हो गया</p>
               </div>
-              </CallStage>
-              <figcaption>An example, not a real call</figcaption>
-            </figure>
+            </CallStage>
+            <figcaption>An example, not a real call</figcaption>
+          </figure>
+          <div>
+            <p className="tag">Checked</p>
+            <h2>“Done” needs proof</h2>
+            <p>The <span lang="hi">हो गया</span> (“done”) stamp appears only when the other person’s own words confirm it. You always see that exact line.</p>
+          </div>
+        </section>
+
+        <section className="band line split" id="safety">
+          <PhoneAtRest />
+          <div>
+            <p className="tag">Safe</p>
+            <h2>Rules it never breaks</h2>
+            <p>The AI works inside the limits you set. If it cannot handle something safely, it stops and leaves the decision to you.</p>
+            <Ticks all={["Says that it is an AI", "Calls only after you tap Call", "Never pays", "Never shares an OTP", "Never invents an answer"]} />
+          </div>
+        </section>
+
+        <section className="band line">
+          <h2>Easy setup.<br />Full control</h2>
+          <div className="trio">
+            <figure><Handset src={setup} alt="Step 1 of the setup: what you want to use AskByCall for" /><figcaption><UserRound size={16} strokeWidth={2.2} aria-hidden />Pick your use</figcaption></figure>
+            <figure><Handset src={knowledge} alt="Step 3 of the setup: six kinds of notes for your AI" /><figcaption><BookOpen size={16} strokeWidth={2.2} aria-hidden />Teach your AI</figcaption></figure>
+            <figure><Handset src={sharing} alt="Step 4 of the setup: who may hear your information" /><figcaption><Ban size={16} strokeWidth={2.2} aria-hidden />Set what is private</figcaption></figure>
+          </div>
+        </section>
+
+        <section className="band line details">
+          <div className="stay"><h2>Details that matter</h2><p>Small things that make a call easy to hand over</p></div>
+          <div className="stack">
+            <div><div className="box"><ul className="mini"><li><Clock size={18} aria-hidden />Only after 5 PM</li><li><IndianRupee size={18} aria-hidden />Not more than 600 rupees</li><li><Ban size={18} aria-hidden />No advance payment</li></ul></div><h3>Limits first</h3><p>The AI writes a short plan. You change any line and choose what it may do before the call starts.</p></div>
+            <div><div className="box"><div className="mini chat"><p>Namaste, main ek AI assistant hoon.</p><p className="them">Can we talk in English?</p><p>Of course. Is 6 PM free tomorrow?</p></div></div><h3>It talks the way they do</h3><p>If the other person changes language, the AI follows at once.</p></div>
+            <div><div className="box"><ul className="mini who"><li>Shop hours<span>Everyone</span></li><li>Home address<span>Trusted contacts</span></li><li>Family birthdays<span>Private</span></li></ul></div><h3>Notes with a lock</h3><p>Choose who may hear each note. Nothing is used before you approve it.</p></div>
+            <div><div className="box"><p className="ring"><i><BellRing size={20} aria-hidden /></i><span>Your AI is calling<b>Rao Clinic answered</b></span></p></div><h3>Ring me when done</h3><p>Do something else. Your phone rings inside the app with the result.</p></div>
+          </div>
+        </section>
+
+        <section className="band line wideband">
+          <div className="inner"><h2>Things you can ask it</h2><p className="lead">Type it or say it, in the way you talk. These are examples.</p></div>
+          <Asks from={0} /><Asks from={4} back />
+          <ul className="inner tongue-list" aria-label="11 languages">{LANGUAGES.map(([name, code]) => <li key={code} lang={code}>{name}</li>)}</ul>
+        </section>
+
+        <section className="band line faq" id="questions">
+          <h2>Frequently asked questions</h2>
+          <div>{QUESTIONS.map(([ask, text]) => <details key={ask} name="faq"><summary><Plus size={18} strokeWidth={2.4} aria-hidden />{ask}</summary><p>{text}</p></details>)}</div>
+        </section>
+
+        <section className="grey" id="app">
+          <div className="get">
             <div>
-              <h2>“Done” needs proof</h2>
-              <p>The <span lang="hi">हो गया</span> (“done”) stamp appears only when the other person’s own words confirm it. You always see that exact line, underlined.</p>
+              <h2>Get AskByCall</h2>
+              <ol>
+                <li>Open this page on your Android phone and tap Download.</li>
+                <li>Open the file. If your phone asks, allow your browser to install apps.</li>
+                <li>Make an account and start your first test call. You play the other person.</li>
+              </ol>
+              <Download bytes={apk} />
+              <p className="hint">{apk ? `${Math.round(apk / 1_000_000)} MB. ` : ""}It is not in the public Play Store yet, so your phone may show a warning.</p>
             </div>
+            <FriendsTogether />
           </div>
         </section>
-
-        <section className="wrap section">
-          <h2 className="center">Three rules it never breaks</h2>
-          <dl className="facts-row">
-            <div><dt>Calls before you tap Call</dt><dd>0</dd><dd>Nothing starts without you</dd></div>
-            <div><dt>Says that it is an AI</dt><dd>1st sentence</dd><dd>It never pretends to be human</dd></div>
-            <div><dt>Payments it can make</dt><dd>0</dd><dd>It never pays and never shares an OTP</dd></div>
-          </dl>
-        </section>
-
-        <section className="install" id="app">
-          <div className="install-copy">
-            <h2>Get the test app</h2>
-            <ol>
-              <li>Open this page on your Android phone and tap Download.</li>
-              <li>Open the downloaded file. If your phone asks, allow your browser to install apps.</li>
-              <li>Make an account and start your first test call. You play the other person.</li>
-            </ol>
-            <Download bytes={apk} />
-            <p className="hint">{apk ? `${Math.round(apk / 1_000_000)} MB. ` : ""}It is not in the public Play Store yet, so your phone may show a warning.</p>
-          </div>
-          <div className="install-view"><Image src={answer} alt="The Call Summary page of the app, with each answer and the clinic’s own words" sizes="360px" /></div>
-        </section>
-
-        <p className="wrap hint google-note">If you log in with Google in the app, AskByCall uses your name and email only for your account. Read the <Link href="/privacy">Privacy Policy</Link>.</p>
       </main>
-      <Footer>
+      <footer className="foot">
+        <Link href="/" className="wordmark"><Logo /></Link>
+        <nav aria-label="Product"><b>Product</b><a href="#features">Features</a><Link href="/demo">Watch a call <ArrowRight size={14} aria-hidden /></Link><a href="#app">Get the app</a></nav>
+        <nav aria-label="Help"><b>Help</b><a href="#questions">Questions</a><a href="#safety">Safety</a><Link href="/delete-account">Delete my account</Link></nav>
+        <nav aria-label="Legal"><b>Legal</b><Link href="/privacy">Privacy Policy</Link><Link href="/terms">Terms of Service</Link></nav>
         <p>Made for the Sarvam Year-End Hackathon</p>
-      </Footer>
-    </>
+        <p className="google">If you log in with Google in the app, AskByCall uses your name and email only for your account. Read the <Link href="/privacy">Privacy Policy</Link>.</p>
+      </footer>
+    </div>
   );
 }

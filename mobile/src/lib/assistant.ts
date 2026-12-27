@@ -1,3 +1,4 @@
+import type { Person } from "./questions";
 import { request } from "./api";
 import type { Line } from "./lines";
 
@@ -32,7 +33,8 @@ export type Overview = { counts: Counts; leads?: { open: number; hot: number }; 
 /** How the AI answers calls. `days` starts at 0 for Sunday, and the times look like 09:00. */
 export type Handling = {
   when: "always" | "unanswered" | "unavailable" | "schedule"; days: number[]; from: string; to: string;
-  style: "friendly" | "formal" | "brief"; collect: ("name" | "reason" | "time" | "number")[]; reminders: boolean;
+  style: "friendly" | "formal" | "brief"; collect: ("name" | "company" | "reason" | "time" | "number")[]; reminders: boolean;
+  /** What kind of person it is. It only suggests the questions. */ person?: Person; questions?: string[]; /** Missing: each note says who may hear it. */ sharing?: "trusted" | "private";
 };
 /** The AI has a result and wants to tell it. */
 export type Waiting = { id: string; contact: string | null; kind: Kind; summary: string };

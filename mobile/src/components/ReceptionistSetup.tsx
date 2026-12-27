@@ -1,14 +1,14 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { BackHandler, Platform, Pressable, StyleSheet, View } from "react-native";
 import { explain } from "@/lib/api";
 import { LANGUAGES, saveAssistant, type Handling, type Overview } from "@/lib/assistant";
+import { LONGEST_QUESTION, MOST_QUESTIONS, PEOPLE, SUGGESTED, type Person } from "@/lib/questions";
 import { Choice, LanguageChoice } from "./Assistant";
-import { box, Flow, Part, Toggle } from "./Flow";
+import { box, Flow, Option, Part, Toggle } from "./Flow";
 import { Icon, type IconName } from "./Icon";
 import { Forward } from "./Intro";
-import { Press } from "./Motion";
-import { Button, colors, Field, Notice, T } from "./ui";
+import { Button, colors, Field, Notice, Quiet, T } from "./ui";
 
 type Settings = Overview["settings"];
 export type Answers = Pick<Settings, "language" | "note"> & { handling: Handling };
@@ -21,7 +21,18 @@ const WHEN: [Handling["when"], IconName, string, string][] = [
   ["schedule", "calendar", "Custom schedule", "On the days and times you choose"],
 ];
 const STYLES = [["friendly", "Friendly"], ["formal", "Formal"], ["brief", "Brief"]] as const;
-const COLLECT: [Handling["collect"][number], string][] = [["name", "Who is calling"], ["reason", "Why they call"], ["time", "Day, time or amount"], ["number", "Number to call back"]];
+const COLLECT: [Handling["collect"][number], string][] = [["name", "Who is calling"], ["company", "Their company or place"], ["reason", "Why they call"], ["time", "Day, time or amount"], ["number", "Number to call back"]];
+/** An example of what callers may be told, for each kind of person. */
+const EXAMPLE: Record<Person, string> = { personal: "I am free after 6 PM", business: "I can start new work next week", student: "I am in class until 4 PM", shop: "We are open from 10 AM to 8 PM", other: "I am free after 6 PM" };
+const KINDS: Record<Person, [IconName, string]> = {
+  personal: ["person", "Handle my personal calls and messages"], business: ["work", "Customer and client enquiries"], student: ["student", "Calls about college, projects and exams"],
+  shop: ["shop", "Order requests, timings and prices"], other: ["grid", "Choose every question myself"],
+};
+const SHARING: [NonNullable<Handling["sharing"]> | "each", IconName, string, string][] = [
+  ["each", "globe", "Share what I approved", "Each note goes only to the people you chose for it"],
+  ["trusted", "people", "Only with trusted contacts", "Other callers can only leave a message"],
+  ["private", "lock", "Keep everything private", "The AI only takes messages"],
+];
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const asDate = (time: string) => new Date(2026, 0, 1, Number(time.slice(0, 2)), Number(time.slice(3)));
@@ -30,12 +41,12 @@ const show = (time: string) => asDate(time).toLocaleTimeString("en-IN", { hour: 
 
 /** What was chosen, in words. Also shown on the page after the setup. */
 export function inWords({ language, note, handling }: Settings): [string, string][] {
-  const { when, days, from, to, style, collect, reminders } = handling ?? NORMAL;
+  const { when, days, from, to, style, collect, reminders, sharing, questions = [] } = handling ?? NORMAL;
   return [
     ["Answers", when === "schedule" ? `${days.length === 7 ? "Every day" : days.map((day) => DAYS[day].slice(0, 3)).join(", ")}, ${show(from)} to ${show(to)}` : WHEN.find(([key]) => key === when)![2]],
     ["Speaks", `${LANGUAGES.find(([key]) => key === language)?.[1] ?? "Hindi"} first, ${STYLES.find(([key]) => key === style)![1].toLowerCase()}`],
-    ["Asks", collect.length ? COLLECT.filter(([key]) => collect.includes(key)).map(([, text]) => text).join(", ") : "Only for the message"],
-    ["May tell callers", note.trim() || "Nothing private"],
+    ["Asks", [...COLLECT.filter(([key]) => collect.includes(key)).map(([, text]) => text), ...questions].join(", ") || "Only for the message"],
+    ["May tell callers", sharing === "private" ? "Nothing" : `${note.trim() || "Only what you approved"}${sharing === "trusted" ? ", to trusted contacts" : ""}`],
     ["Reminders", reminders ? "Added after each call" : "Off"],
   ];
 }
@@ -44,26 +55,30 @@ export const asAnswers = ({ language, note, handling }: Settings): Answers => ({
 /** What must be corrected before saving, or an empty text. */
 export const wrongTimes = ({ handling: { when, days, from, to } }: Answers) => (when !== "schedule" ? "" : !days.length ? "Choose at least one day." : from === to ? "Choose two different times." : "");
 
-/** How the AI answers callers. Used in the first setup and in the settings. */
-export function AnswerChoices({ value, onChange }: { value: Answers; onChange: (value: Answers) => void }) {
-  const { language, note, handling } = value;
+type Editing = { value: Answers; onChange: (value: Answers) => void };
+const setter = ({ value, onChange }: Editing) => (part: Partial<Handling>) => onChange({ ...value, handling: { ...value.handling, ...part } });
+const flip = <V,>(list: V[], one: V) => (list.includes(one) ? list.filter((item) => item !== one) : [...list, one]);
+
+/** What the AI is used for. It chooses the first questions. */
+export function KindChoice(props: Editing) {
+  const { person, questions = [] } = props.value.handling, set = setter(props);
+  // The questions of the old kind go, and what the person wrote stays.
+  const become = (to: Person) => {
+    if (to === person) return;
+    const own = questions.filter((one) => !Object.values(SUGGESTED).some((list) => list.includes(one)));
+    set({ person: to, questions: [...SUGGESTED[to].slice(0, MOST_QUESTIONS - own.length), ...own] });
+  };
+  return <View accessibilityRole="radiogroup" style={{ gap: 8 }}>{PEOPLE.map(([key, name]) => <Option key={key} icon={KINDS[key][0]} title={name} text={KINDS[key][1]} on={person === key} onPress={() => become(key)} />)}</View>;
+}
+
+export function WhenChoice(props: Editing) {
+  const { handling } = props.value, set = setter(props);
   const [picking, setPicking] = useState<"from" | "to" | null>(null);
-  const set = (part: Partial<Handling>) => onChange({ ...value, handling: { ...handling, ...part } });
-  const flip = <V,>(list: V[], one: V) => (list.includes(one) ? list.filter((item) => item !== one) : [...list, one]);
   return (
-    <>
+    <View style={{ gap: 12 }}>
       <T size="heading">When should the AI answer?</T>
       <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
-        {WHEN.map(([key, icon, title, text]) => {
-          const on = handling.when === key;
-          return (
-            <Press key={key} accessibilityRole="radio" accessibilityLabel={`${title}. ${text}`} accessibilityState={{ checked: on }} onPress={() => { setPicking(null); set({ when: key }); }} style={[box.card, look.option, on && { borderColor: colors.primary }]}>
-              <View style={box.badge}><Icon name={icon} /></View>
-              <View style={{ flex: 1 }}><T size="strong">{title}</T><T size="small" color={colors.text2}>{text}</T></View>
-              <View style={[look.radio, on && { borderColor: colors.primary }]}>{on && <View style={look.dot} />}</View>
-            </Press>
-          );
-        })}
+        {WHEN.map(([key, icon, title, text]) => <Option key={key} icon={icon} title={title} text={text} on={handling.when === key} onPress={() => { setPicking(null); set({ when: key }); }} />)}
       </View>
       {handling.when === "schedule" && (
         <View style={[box.card, { gap: 14 }]}>
@@ -89,22 +104,94 @@ export function AnswerChoices({ value, onChange }: { value: Answers; onChange: (
         </View>
       )}
       <T size="small" color={colors.text2}>Your phone decides which calls reach the AI.</T>
-      <Part icon="chat" title="Conversation style">
-        <Choice label="How it speaks" value={handling.style} options={STYLES} onChange={(style) => set({ style })} />
-        <LanguageChoice label="First language" value={language} onChange={(to) => onChange({ ...value, language: to })} />
-        <T size="small" color={colors.text2}>It changes to the caller’s language by itself.</T>
-      </Part>
-      <Part icon="note" title="What it asks">
-        <View>
-          {COLLECT.map(([key, text]) => <Toggle key={key} text={text} on={handling.collect.includes(key)} onChange={() => set({ collect: flip(handling.collect, key) })} />)}
+    </View>
+  );
+}
+
+export function SpeakChoice(props: Editing) {
+  const { value, onChange } = props;
+  return (
+    <Part icon="translate" title="How it speaks">
+      <LanguageChoice label="First language" value={value.language} onChange={(language) => onChange({ ...value, language })} />
+      <T size="small" color={colors.text2}>It changes to the caller’s language by itself.</T>
+      <Choice label="Style" value={value.handling.style} options={STYLES} onChange={(style) => setter(props)({ style })} />
+    </Part>
+  );
+}
+
+export function SharingChoice(props: Editing) {
+  const { value: { handling, note }, onChange, value } = props;
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Icon name="lock" /><T size="heading" style={{ flex: 1 }}>Information sharing</T></View>
+      <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
+        {SHARING.map(([key, icon, title, text]) => <Option key={key} icon={icon} title={title} text={text} on={(handling.sharing ?? "each") === key} onPress={() => setter(props)({ sharing: key === "each" ? undefined : key })} />)}
+      </View>
+      {handling.sharing !== "private" && <Field label="What it may tell callers" hint="Leave this empty to share nothing more" placeholder={EXAMPLE[handling.person ?? "personal"]} value={note} onChangeText={(to) => onChange({ ...value, note: to })} maxLength={400} multiline />}
+    </View>
+  );
+}
+
+export function AskChoice(props: Editing) {
+  const { handling } = props.value, { person, questions = [] } = handling, set = setter(props);
+  return (
+    <Part icon="question" title="What it asks">
+      <View>{COLLECT.map(([key, text]) => <Toggle key={key} text={text} on={handling.collect.includes(key)} onChange={() => set({ collect: flip(handling.collect, key) })} />)}</View>
+      <Questions key={person} suggested={person ? SUGGESTED[person] : []} value={questions} onChange={(next) => set({ questions: next })} />
+    </Part>
+  );
+}
+
+/** What happens after a call. The setup adds one more switch. */
+export const AfterChoice = ({ children, ...props }: Editing & { children?: ReactNode }) => (
+  <Part icon="bolt" title="Key preferences">
+    <View>
+      <Toggle text="Add reminders for things to do" on={props.value.handling.reminders} onChange={(reminders) => setter(props)({ reminders })} />
+      {children}
+    </View>
+    <T size="small" color={colors.text2}>The summary is always written. The AI never pays, books or promises anything for you.</T>
+  </Part>
+);
+
+/** All of it on one page, for changes. The setup shows the same parts one step at a time. */
+const AnswerChoices = (props: Editing) => (
+  <>
+    <View style={{ gap: 12 }}><T size="heading">What do you use it for?</T><KindChoice {...props} /></View>
+    <WhenChoice {...props} />
+    <SpeakChoice {...props} />
+    <AskChoice {...props} />
+    <SharingChoice {...props} />
+    <AfterChoice {...props} />
+  </>
+);
+
+/** Suggested questions to switch on or off, and the person's own. */
+function Questions({ suggested, value, onChange }: { suggested: readonly string[]; value: string[]; onChange: (value: string[]) => void }) {
+  const [words, setWords] = useState("");
+  const [error, setError] = useState("");
+  const add = () => {
+    const one = words.replace(/\s+/g, " ").trim();
+    if (!one) return;
+    if (value.includes(one)) return setError("This question is already there.");
+    if (value.length >= MOST_QUESTIONS) return setError(`Up to ${MOST_QUESTIONS} questions. Take one out first.`);
+    onChange([...value, one]);
+    setWords("");
+    setError("");
+  };
+  const full = value.length >= MOST_QUESTIONS;
+  return (
+    <View style={{ gap: 8 }}>
+      <T size="strong">More questions</T>
+      {suggested.map((one) => <Toggle key={one} text={one} on={value.includes(one)} onChange={(on) => { if (on && full) return setError(`Up to ${MOST_QUESTIONS} questions. Take one out first.`); setError(""); onChange(on ? [...value, one] : value.filter((item) => item !== one)); }} />)}
+      {value.filter((one) => !suggested.includes(one)).map((one) => (
+        <View key={one} style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <T style={{ flex: 1 }}>{one}</T>
+          <Quiet text="Remove" label={`Remove ${one}`} color={colors.errorText} onPress={() => { setError(""); onChange(value.filter((item) => item !== one)); }} />
         </View>
-        <Field label="What it may tell callers" hint="Leave this empty to keep everything private" placeholder="I am free after 6 PM" value={note} onChangeText={(to) => onChange({ ...value, note: to })} maxLength={400} multiline />
-      </Part>
-      <Part icon="bolt" title="After the call">
-        <Toggle text="Add reminders for things to do" on={handling.reminders} onChange={(reminders) => set({ reminders })} />
-        <T size="small" color={colors.text2}>The summary is always written. The AI never pays, books or promises anything for you.</T>
-      </Part>
-    </>
+      ))}
+      <Field label="Your own question" error={error} placeholder="Which class is your child in?" value={words} onChangeText={(text) => { setWords(text); setError(""); }} maxLength={LONGEST_QUESTION} returnKeyType="done" onSubmitEditing={add} />
+      <Button text="Add question" color={colors.bg2} on={colors.primary} disabled={!words.trim()} onPress={add} />
+    </View>
   );
 }
 
@@ -145,8 +232,5 @@ export const Chosen = ({ settings }: { settings: Settings }) => (
 );
 
 const look = StyleSheet.create({
-  option: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderWidth: 1.5, borderColor: "transparent" },
-  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
-  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.primary },
   day: { flex: 1, minHeight: 48, borderRadius: 16, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", backgroundColor: colors.input },
 });

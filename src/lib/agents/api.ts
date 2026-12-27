@@ -28,12 +28,12 @@ export async function answer(request: Request, user: User, path: string[]) {
     case "GET overview": return reply(await overview(user));
     case "POST settings": return reply(await saveSettings(user, body));
     case "GET knowledge": return reply(await getKnowledge(user));
-    case "POST knowledge": return reply(await addKnowledge(user, { text: body.text, source: body.source }));
+    case "POST knowledge": return reply(await addKnowledge(user, { text: body.text, source: body.source, category: body.category }));
     case "POST knowledge/:id": return reply(await saveFact(user, id, body));
     case "DELETE knowledge/:id": return reply(await deleteFact(user, id));
     case "POST contacts": return reply(await addContact(user, { name: body.name, phone: body.phone }));
     case "DELETE contacts/:id": return reply(await deleteContact(user, id));
-    case "POST calendar": return reply(await saveCalendar(user, { busy: body.busy, permission: body.permission }));
+    case "POST calendar": return reply(await saveCalendar(user, { busy: body.busy, permission: body.permission, named: body.named, names: body.names, days: body.days, choice: body.choice }));
     case "DELETE calendar": return reply(await deleteCalendar(user));
     case "POST voice-note": return reply(await hearRequest(user, body.audio));
     case "POST tasks": return reply(await addTask(user, body.request, body));

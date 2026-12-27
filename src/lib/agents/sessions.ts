@@ -5,6 +5,7 @@ import { cleanRequest, isUuid, todayInIndia } from "../validate";
 import { clean, nextReply, type Heard } from "./engine";
 import { mustNotSay, secretIn, withoutSecrets } from "./guard";
 import { activeStatus, cleanHandling, MOST_STATUS, untilAfter, type Handling, type Status } from "./handling";
+import { ownQuestions } from "./questions";
 import { incoming } from "./incoming";
 import { isLanguage, type AiVoice, type Language } from "./language";
 import { settingsFor } from "./knowledge";
@@ -119,7 +120,24 @@ export async function saveSettings(user: User, input: Record<string, unknown>) {
   if (!isLanguage(input.language) || note.length > 400) return { problem: "Please check the language and the note." };
   if (secretIn(note)) return { problem: "Please take the code or password out of the note." };
   const handling = input.handling === undefined ? null : cleanHandling(input.handling);
-  if (input.handling !== undefined && !handling) return { problem: "Please check when the AI should answer." };
+  if (input.handling !== undefined && !handling) return { problem: "Please check when the AI should answer, and the questions." };
+  // The suggested questions are safe. New ones that the person wrote are read first.
+  const asked = ownQuestions(handling?.questions ?? []);
+  if (asked.length) {
+    const before = (await getSettings(user)).handling?.questions ?? [];
+    const fresh = asked.filter((one) => !before.includes(one));
+    if (fresh.some(secretIn)) return { problem: "Please take the code or password out of your question." };
+    if (fresh.length) {
+      if (await overLimit(user, "receptionist-save", SAVES_PER_DAY)) return { problem: "You have changed this many times today. Please add your own questions tomorrow." };
+      try {
+        const wrong = await againstTheRules("", fresh.map((one) => `Ask the caller: ${one.replace(/[.!?।]+\s+/g, ", ")}`).join("\n"));
+        if (wrong) return { problem: Object.values(wrong)[0].replace("Ask the caller: ", "") };
+      } catch (error) {
+        log("Rules check", error);
+        return { problem: "We could not check your question yet, so it is not saved. Please try again." };
+      }
+    }
+  }
   // Without new choices, the earlier ones stay.
   await query(
     `insert into ai_agent_settings (user_id, language, caller_note, handling) values ($1, $2, $3, $4)

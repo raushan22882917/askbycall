@@ -251,7 +251,7 @@ create table if not exists knowledge_facts (
   updated_at timestamptz not null default now()
 );
 create index if not exists knowledge_facts_user on knowledge_facts (user_id, created_at);
--- The busy times of the person's calendar: {"busy": [[start, end]], "permission", "synced_at"}. Never what an event is about.
+-- The person's calendar: {"busy": [[start, end]], "permission", "synced_at", "days", "choice"}. What an event is about is in "named": [[start, end, words]], only if they chose so, for the people in "names".
 alter table ai_agent_settings add column if not exists calendar jsonb;
 -- People who may hear the notes marked "trusted contacts". The last ten digits of their number.
 create table if not exists trusted_contacts (

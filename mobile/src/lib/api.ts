@@ -1,4 +1,5 @@
 import * as SecureStore from "expo-secure-store";
+import { forgetChoice } from "./calendarFile";
 import Ring from "../../modules/ring";
 import SimCalls from "../../modules/simcalls";
 import { readProblem, type Line } from "./lines";
@@ -105,6 +106,7 @@ export async function logOut() {
 }
 export async function deleteAccount(proof: { password: string } | { google: string }) {
   await app("POST", "delete-account", proof);
+  forgetChoice();
   await keep(null);
 }
 

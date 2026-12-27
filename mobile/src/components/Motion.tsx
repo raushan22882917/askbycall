@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { cancelAnimation, Easing, FadeInDown, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSpring, withTiming } from "react-native-reanimated";
 
 /** One spring for the whole app: quick, and it hardly swings past its end. */
 export const SPRING = { damping: 22, stiffness: 260, mass: 0.8, reduceMotion: ReduceMotion.System } as const;
@@ -16,10 +16,14 @@ export function Press({ style, deep = 0.97, onPressIn, onPressOut, ...rest }: Om
   );
 }
 
-/** The parts of a page come in one after the other, once. */
-export const Rise = ({ at = 0, style, children }: { at?: number; style?: StyleProp<ViewStyle>; children: ReactNode }) => (
-  <Animated.View style={style} entering={FadeInDown.duration(280).delay(Math.min(at, 6) * 45).easing(Easing.out(Easing.cubic)).withInitialValues({ opacity: 0, transform: [{ translateY: 14 }] }).reduceMotion(ReduceMotion.System)}>{children}</Animated.View>
-);
+/** The parts of a page come in one after the other, once. Only the look moves: an entering animation would also hold on to the old height when the content changes meanwhile, and taps below it were lost. */
+export function Rise({ at = 0, style, children }: { at?: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const still = useReducedMotion();
+  const shown = useSharedValue(still ? 1 : 0);
+  useEffect(() => { shown.set(withDelay(Math.min(at, 6) * 45, withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) }))); }, [at, shown]);
+  const come = useAnimatedStyle(() => ({ opacity: shown.get(), transform: [{ translateY: 14 * (1 - shown.get()) }] }));
+  return <Animated.View style={[style, come]}>{children}</Animated.View>;
+}
 
 /** A ring that leaves the robot while the line is open. It stands still when the phone asks for less motion. */
 export function Ring({ size, wait = 0, on, color }: { size: number; wait?: number; on: boolean; color: string }) {

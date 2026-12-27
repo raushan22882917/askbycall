@@ -84,7 +84,7 @@ Write everything in ${reader === "hi" ? "simple Hindi, in Devanagari" : "simple 
 - ${summaryKey}: one or two short sentences for ${name}: who called and what they want.
 - caller_name, caller_phone, organization: as OTHER said them. caller_phone only if a number was said.
 - reason: why they called, in a few words.
-- message: the important message.
+- message: the important message.${!joined && context.handling?.questions?.length ? ` Include what OTHER answered to these, if they did: ${context.handling.questions.join(" ")}` : ""}
 - when: the day and time that matters, with the date from the calendar, written as people say it.
 - amount: only the price or amount.
 - commitment: what OTHER said they will do, not what ${name} must do.
