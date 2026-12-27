@@ -2,12 +2,13 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import { useEffect, useState, type ReactNode } from "react";
 import { BackHandler, Platform, Pressable, StyleSheet, View } from "react-native";
 import { explain } from "@/lib/api";
-import { LANGUAGES, saveAssistant, type Handling, type Overview } from "@/lib/assistant";
+import { LANGUAGES, saveAssistant, type Handling, type Language, type Overview } from "@/lib/assistant";
 import { LONGEST_QUESTION, MOST_QUESTIONS, PEOPLE, SUGGESTED, type Person } from "@/lib/questions";
-import { Choice, LanguageChoice } from "./Assistant";
+import { Choice } from "./Assistant";
 import { box, Flow, Option, Part, Toggle } from "./Flow";
 import { Icon, type IconName } from "./Icon";
 import { Forward } from "./Intro";
+import { Press } from "./Motion";
 import { Button, colors, Field, Notice, Quiet, T } from "./ui";
 
 type Settings = Overview["settings"];
@@ -21,6 +22,7 @@ const WHEN: [Handling["when"], IconName, string, string][] = [
   ["schedule", "calendar", "Custom schedule", "On the days and times you choose"],
 ];
 const STYLES = [["friendly", "Friendly"], ["formal", "Formal"], ["brief", "Brief"]] as const;
+const STYLE_CARDS: Record<Handling["style"], [IconName, string]> = { friendly: ["person", "Warm, as with someone you know"], formal: ["work", "Polite, for work calls"], brief: ["bolt", "Short, only what is needed"] };
 const COLLECT: [Handling["collect"][number], string][] = [["name", "Who is calling"], ["company", "Their company or place"], ["reason", "Why they call"], ["time", "Day, time or amount"], ["number", "Number to call back"]];
 /** An example of what callers may be told, for each kind of person. */
 const EXAMPLE: Record<Person, string> = { personal: "I am free after 6 PM", business: "I can start new work next week", student: "I am in class until 4 PM", shop: "We are open from 10 AM to 8 PM", other: "I am free after 6 PM" };
@@ -71,12 +73,14 @@ export function KindChoice(props: Editing & { missing?: boolean }) {
   return <View accessibilityRole="radiogroup" style={{ gap: 8 }}>{PEOPLE.map(([key, name]) => <Option key={key} icon={KINDS[key][0]} title={name} text={KINDS[key][1]} missing={props.missing} on={person === key} onPress={() => become(key)} />)}</View>;
 }
 
-export function WhenChoice(props: Editing) {
+/** `bare`: the page of the setup already asks the question above it. */
+type Bare = { bare?: boolean };
+export function WhenChoice({ bare, ...props }: Editing & Bare) {
   const { handling } = props.value, set = setter(props);
   const [picking, setPicking] = useState<"from" | "to" | null>(null);
   return (
     <View style={{ gap: 12 }}>
-      <T size="heading">When should the AI answer?</T>
+      {!bare && <T size="heading">When should the AI answer?</T>}
       <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
         {WHEN.map(([key, icon, title, text]) => <Option key={key} icon={icon} title={title} text={text} on={handling.when === key} onPress={() => { setPicking(null); set({ when: key }); }} />)}
       </View>
@@ -103,51 +107,76 @@ export function WhenChoice(props: Editing) {
           )}
         </View>
       )}
-      <T size="small" color={colors.text2}>Your phone decides which calls reach the AI.</T>
+      {!bare && <T size="small" color={colors.text2}>Your phone decides which calls reach the AI.</T>}
     </View>
   );
 }
 
-export function SpeakChoice(props: Editing) {
-  const { value, onChange } = props;
-  return (
-    <Part icon="translate" title="How it speaks">
-      <LanguageChoice label="First language" value={value.language} onChange={(language) => onChange({ ...value, language })} />
-      <T size="small" color={colors.text2}>It changes to the caller’s language by itself.</T>
-      <Choice label="Style" value={value.handling.style} options={STYLES} onChange={(style) => setter(props)({ style })} />
-    </Part>
+const OWN_NAMES: Record<Language, string> = { hi: "हिन्दी", en: "English", bn: "বাংলা", gu: "ગુજરાતી", kn: "ಕನ್ನಡ", ml: "മലയാളം", mr: "मराठी", od: "ଓଡ଼ିଆ", pa: "ਪੰਜਾਬੀ", ta: "தமிழ்", te: "తెలుగు" };
+
+/** The first thing asked about a person, because the AI asks all its questions in this language. */
+export function MainLanguage({ value, onChange, bare }: Editing & Bare) {
+  const list = (
+    <View accessibilityRole="radiogroup" accessibilityLabel="Your main language" style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+      {LANGUAGES.map(([key, english]) => {
+        const on = value.language === key;
+        return (
+          <Press key={key} accessibilityRole="radio" accessibilityLabel={english} accessibilityState={{ checked: on }} onPress={() => onChange({ ...value, language: key })} style={[look.language, on && look.chosen]}>
+            <T size="strong" color={on ? colors.primary : colors.text}>{OWN_NAMES[key]}</T>
+            {key !== "en" && <T size="small" color={colors.text2}>{english}</T>}
+          </Press>
+        );
+      })}
+    </View>
   );
+  return bare ? list : <Part icon="translate" title="Your main language">{list}</Part>;
 }
 
-export function SharingChoice(props: Editing) {
+/** One card for each way of speaking. */
+export const StyleCards = (props: Editing) => (
+  <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
+    {STYLES.map(([key, name]) => <Option key={key} icon={STYLE_CARDS[key][0]} title={name} text={STYLE_CARDS[key][1]} on={props.value.handling.style === key} onPress={() => setter(props)({ style: key })} />)}
+  </View>
+);
+
+export const StyleChoice = (props: Editing) => (
+  <Part icon="speaker" title="How it speaks">
+    <T size="small" color={colors.text2}>It changes to the caller’s language by itself.</T>
+    <Choice label="Style" value={props.value.handling.style} options={STYLES} onChange={(style) => setter(props)({ style })} />
+  </Part>
+);
+
+export function SharingChoice({ bare, ...props }: Editing & Bare) {
   const { value: { handling, note }, onChange, value } = props;
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Icon name="lock" /><T size="heading" style={{ flex: 1 }}>Information sharing</T></View>
+      {!bare && <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Icon name="lock" /><T size="heading" style={{ flex: 1 }}>Information sharing</T></View>}
       <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
         {SHARING.map(([key, icon, title, text]) => <Option key={key} icon={icon} title={title} text={text} on={(handling.sharing ?? "each") === key} onPress={() => setter(props)({ sharing: key === "each" ? undefined : key })} />)}
       </View>
-      {handling.sharing !== "private" && <Field label="What it may tell callers" hint="Leave this empty to share nothing more" placeholder={EXAMPLE[handling.person ?? "personal"]} value={note} onChangeText={(to) => onChange({ ...value, note: to })} maxLength={400} multiline />}
+      {!bare && handling.sharing !== "private" && <Field label="What it may tell callers" hint="Leave this empty to share nothing more" placeholder={EXAMPLE[handling.person ?? "personal"]} value={note} onChangeText={(to) => onChange({ ...value, note: to })} maxLength={400} multiline />}
     </View>
   );
 }
 
-export function AskChoice(props: Editing) {
-  const { handling } = props.value, { person, questions = [] } = handling, set = setter(props);
-  return (
-    <Part icon="question" title="What it asks">
-      <View>{COLLECT.map(([key, text]) => <Toggle key={key} text={text} on={handling.collect.includes(key)} onChange={() => set({ collect: flip(handling.collect, key) })} />)}</View>
-      <Questions key={person} suggested={person ? SUGGESTED[person] : []} value={questions} onChange={(next) => set({ questions: next })} />
-    </Part>
-  );
-}
+const Collect = (props: Editing) => <View>{COLLECT.map(([key, text]) => <Toggle key={key} text={text} on={props.value.handling.collect.includes(key)} onChange={() => setter(props)({ collect: flip(props.value.handling.collect, key) })} />)}</View>;
+const More = (props: Editing & Bare) => {
+  const { person, questions = [] } = props.value.handling;
+  return <Questions key={person} bare={props.bare} suggested={person ? SUGGESTED[person] : []} value={questions} onChange={(next) => setter(props)({ questions: next })} />;
+};
+export const AskChoice = (props: Editing) => <Part icon="question" title="What it asks"><Collect {...props} /><More {...props} /></Part>;
+/** The same in two pages of the setup. */
+export const CollectPage = (props: Editing) => <View style={box.card}><Collect {...props} /></View>;
+export const MorePage = (props: Editing) => <View style={box.card}><More {...props} bare /></View>;
 
-/** What happens after a call. The setup adds one more switch. */
-export const AfterChoice = ({ children, ...props }: Editing & { children?: ReactNode }) => (
+/** What happens after a call. The page of the setup adds one more switch. */
+export const AfterPage = ({ children, ...props }: Editing & { children?: ReactNode }) => (
+  <View style={box.card}><Toggle text="Add reminders for things to do" on={props.value.handling.reminders} onChange={(reminders) => setter(props)({ reminders })} />{children}</View>
+);
+export const AfterChoice = (props: Editing) => (
   <Part icon="bolt" title="Key preferences">
     <View>
       <Toggle text="Add reminders for things to do" on={props.value.handling.reminders} onChange={(reminders) => setter(props)({ reminders })} />
-      {children}
     </View>
     <T size="small" color={colors.text2}>The summary is always written. The AI never pays, books or promises anything for you.</T>
   </Part>
@@ -158,7 +187,8 @@ const AnswerChoices = (props: Editing) => (
   <>
     <View style={{ gap: 12 }}><T size="heading">What do you use it for?</T><KindChoice {...props} /></View>
     <WhenChoice {...props} />
-    <SpeakChoice {...props} />
+    <MainLanguage {...props} />
+    <StyleChoice {...props} />
     <AskChoice {...props} />
     <SharingChoice {...props} />
     <AfterChoice {...props} />
@@ -166,7 +196,7 @@ const AnswerChoices = (props: Editing) => (
 );
 
 /** Suggested questions to switch on or off, and the person's own. */
-function Questions({ suggested, value, onChange }: { suggested: readonly string[]; value: string[]; onChange: (value: string[]) => void }) {
+function Questions({ suggested, value, onChange, bare }: Bare & { suggested: readonly string[]; value: string[]; onChange: (value: string[]) => void }) {
   const [words, setWords] = useState("");
   const [error, setError] = useState("");
   const add = () => {
@@ -181,7 +211,7 @@ function Questions({ suggested, value, onChange }: { suggested: readonly string[
   const full = value.length >= MOST_QUESTIONS;
   return (
     <View style={{ gap: 8 }}>
-      <T size="strong">More questions</T>
+      {!bare && <T size="strong">More questions</T>}
       {suggested.map((one) => <Toggle key={one} text={one} on={value.includes(one)} onChange={(on) => { if (on && full) return setError(`Up to ${MOST_QUESTIONS} questions. Take one out first.`); setError(""); onChange(on ? [...value, one] : value.filter((item) => item !== one)); }} />)}
       {value.filter((one) => !suggested.includes(one)).map((one) => (
         <View key={one} style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -232,5 +262,7 @@ export const Chosen = ({ settings }: { settings: Settings }) => (
 );
 
 const look = StyleSheet.create({
+  language: { flexGrow: 1, minWidth: 92, minHeight: 56, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.input, alignItems: "center", justifyContent: "center" },
+  chosen: { borderColor: colors.primary, backgroundColor: "#e3eefe" },
   day: { flex: 1, minHeight: 48, borderRadius: 16, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", backgroundColor: colors.input },
 });

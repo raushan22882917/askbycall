@@ -30,7 +30,39 @@ export const FORM: readonly Box[] = [
   { key: "emergency", category: "safety", label: "What to do in an emergency", note: "In an emergency", example: "Tell the caller to ring my family first", hears: "private" },
 ];
 
-/** What the app asks, one after the other. The person answers by talking, and the AI fills the boxes. */
+/** How the AI asks for each box, why it needs the answer, and what a good answer has in it. The voices in mobile/assets/ask say the first part. */
+export const ASK: Record<string, { ask: string; why: string; tell: string }> = {
+  work: { ask: "What work do you do?", why: "Callers often want to know who they have reached.", tell: "Say your job and where you work." },
+  course: { ask: "What do you study, and where?", why: "Callers often want to know who they have reached.", tell: "Say your year, your course and your college." },
+  shop: { ask: "What is your shop or service?", why: "New customers ask what you do before they come.", tell: "Say the name of your shop and what you sell or do." },
+  city: { ask: "Which city are you in?", why: "Your AI can then tell callers if you are near them.", tell: "Say only the city or area, not your full address." },
+  languages: { ask: "Which languages do you speak?", why: "Your AI can tell callers how they can talk to you.", tell: "Say every language you are happy to talk in." },
+  free: { ask: "When are you free?", why: "Your AI can tell your trusted contacts when to reach you.", tell: "Say the days and the times." },
+  busy: { ask: "When are you busy?", why: "Your AI can tell your trusted contacts why you do not pick up.", tell: "Say the days, and from when to when." },
+  callback: { ask: "When is the best time to call you back?", why: "Your trusted contacts then know when to try again.", tell: "Say a time of the day, and a day if it matters." },
+  urgent: { ask: "Which calls are urgent for you?", why: "Your AI marks these calls as urgent in your report.", tell: "Say what cannot wait. Everything else is a normal message." },
+  ask: { ask: "What should your AI ask every caller?", why: "You then have the details you need when you call back.", tell: "Say the one detail that is often missing." },
+  family: { ask: "Who is in your family?", why: "This stays private until you change who may hear it.", tell: "Say each name, and who they are to you." },
+  others: { ask: "Which friends or colleagues call you often?", why: "This stays private until you change who may hear it.", tell: "Say each name, and how you know them." },
+  hours: { ask: "When are you open?", why: "Your AI can then answer this for you, at any time.", tell: "Say when you open, when you close, and the day you are closed." },
+  prices: { ask: "What do your main things cost?", why: "Your AI tells callers only the prices you give it.", tell: "Say each thing with its price in rupees." },
+  place: { ask: "Where do customers find you?", why: "Your AI can then tell customers the way.", tell: "Say a place nearby that people know, and the floor." },
+  common: { ask: "What do people often ask you, and what do you answer?", why: "Your AI can then give your answer, in your words.", tell: "Say the question first, and then your answer." },
+  common2: { ask: "What else do people ask you, and what do you answer?", why: "Your AI can then give your answer, in your words.", tell: "Say the question first, and then your answer." },
+  contact: { ask: "Who should be called in an emergency?", why: "This stays private until you change who may hear it.", tell: "Say the name, and who they are to you." },
+  emergency: { ask: "What should happen in an emergency?", why: "This stays private until you change who may hear it.", tell: "Say the first thing to do, in one sentence." },
+};
+
+/** What the AI asks during the setup, one after the other. The other boxes can be asked later. */
+export const FIRST: Record<Who, readonly string[]> = {
+  personal: ["work", "city", "languages", "busy", "callback", "urgent", "ask", "common"],
+  business: ["work", "city", "hours", "prices", "callback", "urgent", "ask", "common"],
+  student: ["course", "city", "languages", "busy", "callback", "urgent", "ask", "common"],
+  shop: ["shop", "city", "hours", "place", "prices", "urgent", "ask", "common"],
+  other: ["work", "city", "languages", "busy", "callback", "urgent", "ask", "common"],
+};
+
+/** The three longer questions of older versions of the app, which are still on some phones. */
 export const TALK: Record<Who, readonly [string, string, string]> = {
   personal: ["What do you do, and which city are you in?", "When are you free, and when are you busy?", "What do people call you about, and what is urgent?"],
   business: ["What is your work, and which city are you in?", "When do you work, and when should people call back?", "What do clients ask, and what should your AI tell them?"],
@@ -43,7 +75,9 @@ export const PRIVATE = /\b(hospital|medical|medicine|disease|doctor|salary|incom
 
 export const boxesFor = (who: Who | undefined, category: Box["category"]) => FORM.filter((box) => box.category === category && (!box.only || box.only.includes(who ?? "other")));
 /** Our suggestion for who may hear an answer. The person sees it below the box and can change it. */
-export const hears = (box: Box, answer: string) => (PRIVATE.test(answer) ? "private" : box.hears);
+/** "Open until 8" uses the same Hindi word as "lives in". */
+const OPEN = /\b(khul[aie]|band|free|busy|open|closed?) (rehta|rehti|rahta|rahti)\b|(खुला|खुली|बंद|फ्री|बिज़ी|व्यस्त) (रहता|रहती)/giu;
+export const hears = (box: Box, answer: string) => (PRIVATE.test(answer.replace(OPEN, "")) ? "private" : box.hears);
 export const asNote = (box: Box, answer: string) => `${box.note}: ${answer}`;
 export const asAnswer = (box: Box, note: string) => (note.startsWith(`${box.note}: `) ? note.slice(box.note.length + 2) : note);
 export const LONGEST_ANSWER = 300; // letters

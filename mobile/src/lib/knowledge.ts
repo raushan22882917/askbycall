@@ -28,8 +28,8 @@ export const getKnowledge = () => send("GET", "knowledge");
 /** Splits the words into notes. They wait for the person's yes. */
 export const addKnowledge = (text: string, source: Fact["source"], category?: Category) => send("POST", "knowledge", { text, source, category });
 export const saveFact = ({ id, content, category, permission }: Fact, approved: boolean) => send("POST", `knowledge/${id}`, { content, category, permission, approved });
-/** Puts what was said into the boxes. Nothing is saved until the person has seen it. `asked` is the number of the question. */
-export const fillForm = (text: string, who?: Person, asked?: number) => request<{ filled: Record<string, string>; heard: string; left_out: boolean }>("POST", "/api/assistant/form-fill", { text, who, asked });
+/** Puts what was said into the boxes. Nothing is saved until the person has seen it. `box` is what the AI asked about. "missed" means that its answer was not found. */
+export const fillForm = (text: string, who?: Person, box?: string) => request<{ filled: Record<string, string>; heard: string; left_out: boolean; missed?: boolean }>("POST", "/api/assistant/form-fill", { text, who, box });
 /** What was written in boxes of the form. An empty answer deletes the note. */
 export const saveForm = (answers: { field: string; value: string; permission: Permission }[]) => send("POST", "form", { answers });
 export const deleteFact = (id: string) => send("DELETE", `knowledge/${id}`);

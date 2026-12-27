@@ -1,3 +1,4 @@
+import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, BackHandler, Modal, View, type ScrollViewInstance } from "react-native";
 import { explain, finishSetup, logOut, saveSettings, saveSim, type AiVoice } from "@/lib/api";
@@ -11,34 +12,46 @@ import SimCalls from "../../modules/simcalls";
 import { Needs, setupNeeds, useNeeds } from "./Allow";
 import { VoiceCards } from "./ChooseVoice";
 import { ConnectCalls, isConnected } from "./ConnectCalls";
-import { box, Part, Toggle } from "./Flow";
+import { box, Toggle } from "./Flow";
 import { Icon, type IconName } from "./Icon";
 import { Forward } from "./Intro";
 import { CATEGORIES } from "@/lib/knowledge";
-import { Talk, Topic, useKnowledge, Waits } from "./KnowledgeBase";
-import { AfterChoice, AskChoice, asAnswers, inWords, KindChoice, SharingChoice, SpeakChoice, WhenChoice, wrongTimes, type Answers } from "./ReceptionistSetup";
+import { Interview, interviewText, useInterview } from "./Interview";
+import { Topic, useKnowledge, Waits } from "./KnowledgeBase";
+import { AfterPage, asAnswers, CollectPage, KindChoice, MainLanguage, MorePage, SharingChoice, StyleCards, WhenChoice, wrongTimes, type Answers } from "./ReceptionistSetup";
 import { SetupPage } from "./SetupPage";
 import { SimPicker } from "./SimPicker";
-import { Button, colors, Field, Must, Notice, Quiet, T, Waiting } from "./ui";
+import { Button, colors, Field, Notice, Quiet, T, Waiting } from "./ui";
 
-const STEPS = ["Use", "About you", "Knowledge Base", "Preferences", "Your phone"], TOPICS = CATEGORIES.map(([, title]) => title);
-const TALKING = 2, PREFERENCES = 3, PHONE = 4; // Where these pages are.
-const TEXT = [
-  { art: require("../../assets/robot-out.png"), must: true, title: "Let’s Personalize Your AI", text: "Tell us how you want to use AskByCall. Your AI then asks callers the right questions." },
-  { title: "Your Basic Information", text: "This helps your AI introduce itself and speak for you on calls." },
-  { must: false, title: "Tell Your AI About You", text: "Just talk. Your AI writes it down, and you check it. You can also do this later." },
-  { must: false, title: "Permissions & Preferences", text: "These settings suit most people. Change what you like, or just continue." },
-  { title: "Connect Your Phone", text: "You keep your own number. Your AI takes the calls you miss." },
-];
+const TOPICS = CATEGORIES.map(([, title]) => title);
+/** One question on each page. Every page is saved before the next one comes. */
+const PAGES = [
+  { id: "language", must: true, title: "Which language do you speak best?", text: "Your AI asks its questions in this language, and you answer in it. It also speaks it first on calls." },
+  { id: "kind", must: true, title: "What will you use AskByCall for?", text: "Your AI then asks callers the right questions." },
+  { id: "name", must: true, title: "What is your name?", text: "Your AI says this name to callers." },
+  { id: "voice", must: true, title: "Which voice should your AI have?", text: "Tap a voice to hear it." },
+  { id: "style", must: false, title: "How should your AI speak?", text: "It changes to the caller’s language by itself." },
+  { id: "talk", title: "", text: "" }, // The AI asks its own questions here. The words come from interviewText.
+  { id: "when", must: false, title: "When should your AI answer?", text: "Your phone decides which calls reach the AI." },
+  { id: "collect", must: false, title: "What should your AI ask callers?", text: "These suit most people. Switch off what you do not need." },
+  { id: "more", must: false, title: "Should it ask anything else?", text: "Choose from these, or write your own question." },
+  { id: "share", must: false, title: "Who may hear about you?", text: "This is about what you told your AI. You can change it at any time." },
+  { id: "after", must: false, title: "What should happen after a call?", text: "Your AI always writes a summary for you." },
+  { id: "phone", title: "Connect Your Phone", text: "You keep your own number. Your AI takes the calls you miss." },
+] as const;
+type PageId = (typeof PAGES)[number]["id"];
+const at = (id: PageId) => PAGES.findIndex((one) => one.id === id);
+const TALKING = at("talk"), PHONE = at("phone");
 /** The same as a form, for people who like to write. */
 const BY_HAND = [
   "Write what your AI may use on calls. Every box is optional.", "Your AI can tell callers when to reach you.", "Tell your AI what matters in a call.",
   "Your AI then knows who is who.", "Your AI gives these answers in your words.", "What your AI should know if something goes wrong.",
 ].map((text, i) => ({ tag: `Knowledge Base, ${i + 1} of ${CATEGORIES.length}`, title: TOPICS[i], text }));
-const SETTING: Record<string, string> = { Answers: "When it answers", Asks: "What it asks", "May tell callers": "What it may tell callers", Reminders: "Reminders" };
-/** A long list in short: the first two, and how many more. */
-const inShort = (words: string, many: number) => (many > 3 ? `${words.split(", ").slice(0, 2).join(", ")} and ${many - 2} more` : words);
 const BLUE = "#16429a"; // Dark enough to read on the waves.
+
+/** Where this person stopped, so closing the app loses nothing. It is only a page name. */
+const PLACE = "setup-page";
+const stoppedAt = (id?: string) => { try { const [who, page] = (SecureStore.getItem(PLACE) ?? "").split(":"); return who === id ? Math.max(0, PAGES.findIndex((one) => one.id === page)) : 0; } catch { return 0; } };
 
 const Wrong = ({ text }: { text: string }) => <View accessibilityRole="alert" accessibilityLiveRegion="polite"><T size="strong" color={colors.errorText}>{text}</T></View>;
 
@@ -57,9 +70,8 @@ export function Onboarding() {
   const page = useRef<ScrollViewInstance>(null);
   const [needs] = useState(setupNeeds);
   const allow = useNeeds(needs);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => stoppedAt(me?.id));
   const [hand, setHand] = useState<number | null>(null); // The page of the form, when it is filled in by hand.
-  const [open, setOpen] = useState<string | null>(null); // The setting that is being changed.
   const [side, setSide] = useState(0); // The next page comes from the right, an earlier one from the left.
   const [line, setLine] = useState<MyLine | null>(null);
   const [connected, setConnected] = useState(isConnected);
@@ -73,6 +85,7 @@ export function Onboarding() {
   const [answers, setAnswers] = useState<Answers | null>(null);
   const [rings, setRings] = useState(() => !!Ring?.isOn());
   const known = useKnowledge(answers?.handling.person);
+  const talk = useInterview(known, voice, answers?.language ?? "hi");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
 
@@ -83,12 +96,13 @@ export function Onboarding() {
   }, []);
   useEffect(load, [load]);
   function go(to: number, form: number | null = null) {
+    talk.stop();
     setNote("");
     known.setNote("");
     setSide(to < step || (to === step && (form ?? -1) < (hand ?? -1)) ? -1 : 1);
     setStep(to);
+    if (me) void SecureStore.setItemAsync(PLACE, `${me.id}:${PAGES[to].id}`).catch(() => {});
     setHand(form);
-    setOpen(null);
     page.current?.scrollTo({ y: 0, animated: false });
   }
   /** What must be filled in is at the end of the page, and may be out of sight. */
@@ -104,34 +118,30 @@ export function Onboarding() {
     setBusy(false);
   }
   const keep = async () => { if (answers) await saveAssistant(answers.language, answers.note, answers.handling); };
-  const saveKind = () => {
-    if (!answers?.handling.person) { setMissing("kind"); page.current?.scrollTo({ y: 0 }); return; }
-    void run(async () => { await keep(); go(1); });
-  };
-  const saveBasics = () => {
-    const mine = name.replace(/\s+/g, " ").trim();
+  /** Checks the answer on this page, saves it and goes on. */
+  const save = () => {
     if (!me || !answers) return;
-    if (!mine) setNameError("Enter your name.");
-    if (!voice) setMissing("voice");
-    if (!mine) return page.current?.scrollTo({ y: 0 });
-    if (!voice) return showEnd(); // The voices are at the end of the page.
-    void run(async () => {
-      await saveSettings(mine, me.language, voice);
-      await keep();
-      setMe({ ...me, first_name: mine, ai_voice: voice });
-      go(TALKING);
-    });
-  };
-  const savePreferences = () => {
-    if (!answers) return;
-    const wrong = wrongTimes(answers);
+    const { id } = PAGES[step], mine = name.replace(/\s+/g, " ").trim();
+    if (id === "kind" && !answers.handling.person) { setMissing("kind"); return page.current?.scrollTo({ y: 0 }); }
+    if (id === "name" && !mine) return setNameError("Enter your name.");
+    if (id === "voice" && !voice) return setMissing("voice");
+    const wrong = id === "when" && wrongTimes(answers);
     if (wrong) return setNote(wrong);
-    void run(async () => { await keep(); go(PHONE); });
+    void run(async () => {
+      if (id === "name" || id === "voice") {
+        await saveSettings(mine || me.first_name, me.language, voice ?? undefined);
+        setMe({ ...me, first_name: mine || me.first_name, ai_voice: voice });
+      } else await keep();
+      go(step + 1);
+    });
   };
   const topic = hand === null ? undefined : CATEGORIES[hand][0];
   /** Saves all boxes and goes on, to the next page of the form or to the preferences. */
-  const saveBoxes = (skip?: boolean) => void known.save().then((done) => { if (done) { if (hand !== null && !skip && hand + 1 < TOPICS.length) go(TALKING, hand + 1); else go(PREFERENCES); } });
-  const back = () => (hand === null ? go(step - 1) : go(TALKING, hand ? hand - 1 : null));
+  const saveBoxes = (skip?: boolean) => void known.save().then((done) => { if (done) { if (hand !== null && !skip && hand + 1 < TOPICS.length) go(TALKING, hand + 1); else go(TALKING + 1); } });
+  const talking = step === TALKING && hand === null;
+  /** The questions are pages of their own: they come in from the side and start at the top. */
+  const turn = (to: 1 | -1, work: () => void) => { setSide(to); work(); page.current?.scrollTo({ y: 0, animated: false }); };
+  const back = () => (talking && talk.stage !== "start" ? turn(-1, talk.back) : hand === null ? go(step - 1) : go(TALKING, hand ? hand - 1 : null));
   const keepSim = () => {
     if (!me || !sim) return;
     if (!tenDigits(sim.phone)) {
@@ -154,6 +164,7 @@ export function Onboarding() {
   });
   const finish = () => run(async () => {
     await finishSetup();
+    await SecureStore.deleteItemAsync(PLACE).catch(() => {});
     if (me) setMe({ ...me, set_up: true });
   });
   const askOut = () => Alert.alert("Log out?", "You can log in again and finish the setup later.", [{ text: "Stay", style: "cancel" }, { text: "Log out", onPress: () => out() }]);
@@ -167,48 +178,56 @@ export function Onboarding() {
   const asking = line?.state === "none";
   // A phone or a SIM plan that cannot do a step must not lock the person out of the app.
   const finishing = <Forward text={wait || "Finish"} arrow={false} disabled={busy} onPress={() => void finish()} />;
-  const next = busy || !!known.busy || !answers ? undefined : step === TALKING ? () => saveBoxes() : step === PREFERENCES ? savePreferences : [saveKind, saveBasics][step];
+  const next = busy || !!known.busy || !answers ? undefined : talking && talk.stage === "start" ? undefined : talking && talk.now ? (talk.busy ? undefined : () => turn(1, () => void talk.next())) : step === TALKING ? () => saveBoxes() : step === PHONE ? undefined : save;
   const later = <Quiet color={BLUE} text="Do this later" disabled={busy || allow.asking} onPress={() => void finish()} />;
-  const [foot, under] = [
-    () => [<Forward key="kind" text={wait || "Continue"} disabled={busy || !answers} onPress={saveKind} />],
-    () => [<Forward key="basics" text={wait || "Continue"} disabled={busy || !answers} onPress={saveBasics} />],
-    () => [
-      // Talking is the main thing on that page, so skipping it is a quiet button.
-      hand === null && !known.answered().length ? <Button key="later" text={known.busy ? "Please wait" : "Skip for now"} color={colors.white} on={colors.primary} disabled={!!known.busy || !known.all} onPress={() => saveBoxes()} />
-        : <Forward key={`know${hand}`} text={known.busy ? "Please wait" : hand === null ? "Save and continue" : "Continue"} disabled={!!known.busy || !known.all} onPress={() => saveBoxes()} />,
-      hand !== null && <Quiet key="skip" color={BLUE} text="Save and skip the rest" disabled={!!known.busy} onPress={() => saveBoxes(true)} />,
-    ],
-    () => [<Forward key="prefs" text={wait || "Continue"} disabled={busy || !answers} onPress={savePreferences} />],
-    () => {
+  const talkFoot = () => {
+      const wait = known.busy ? "Please wait" : "", off = talk.busy || !known.all;
+      if (hand !== null) return [<Forward key={`know${hand}`} text={wait || "Continue"} disabled={off} onPress={() => saveBoxes()} />, <Quiet key="skip" color={BLUE} text="Save and skip the rest" disabled={off} onPress={() => saveBoxes(true)} />];
+      const { words } = talk, hold = known.busy ? words.wait : "";
+      if (talk.stage === "start") return [<Forward key="start" text={hold || words.start} disabled={off} onPress={() => turn(1, () => void talk.start(false))} />, <Quiet key="later" color={BLUE} text={words.later} disabled={off} onPress={() => go(TALKING + 1)} />];
+      if (!talk.now) return [<Forward key="check" text={hold || words.continue} disabled={off} onPress={() => saveBoxes()} />];
+      const next = () => turn(1, () => void talk.next());
+      return [
+        talk.answered ? <Forward key="right" text={hold || words.right} disabled={off} onPress={next} /> : <Button key="pass" text={hold || words.skip} color={colors.white} on={colors.primary} disabled={off} onPress={next} />,
+        <Quiet key="rest" color={BLUE} text={words.rest} disabled={off} onPress={() => turn(1, talk.skipAll)} />,
+      ];
+  };
+  const phoneFoot = () => {
       if (!allowed) return [<Forward key="allow" text={allow.asking ? "Please wait" : allow.refused ? "Open settings" : "Allow"} arrow={false} disabled={allow.asking || !allow.has} onPress={() => void allow.ask()} />, microphone && later];
       if (picking) return [<Forward key="sim" text={wait || "Save"} arrow={false} disabled={!sim || busy} onPress={keepSim} />, later];
       if (connected || line?.state === "asked") return [finishing];
       return [asking ? <Forward key="ask" text={wait || "Ask for real calls"} arrow={false} disabled={busy} onPress={() => void run(async () => setLine(await askForNumber()))} /> : finishing, asking && later];
-    },
-  ][step]();
+  };
+  const [foot, under] = step === TALKING ? talkFoot() : step === PHONE ? phoneFoot() : [
+    <Forward key={PAGES[step].id} text={wait || "Continue"} disabled={busy || !answers} onPress={save} />,
+    // The next pages have answers that suit most people, so they can be passed at once.
+    PAGES[step].id === "when" && <Quiet key="usual" color={BLUE} text="Use the usual settings" disabled={busy || !answers} onPress={() => void run(async () => { await keep(); go(PHONE); })} />,
+  ];
+  const { id: here, ...words } = PAGES[step];
 
   return (
     <Modal animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => (step ? back() : BackHandler.exitApp())}>
-      <SetupPage page={page} step={hand ?? step} names={hand === null ? STEPS : TOPICS} side={side} must={step === PHONE && microphone ? false : undefined} {...(hand === null ? TEXT[step] : BY_HAND[hand])} onBack={step && !known.busy ? back : undefined} onNext={next} onLeave={step ? undefined : askOut} note={<Notice text={note || (step === TALKING && known.note)} />} foot={foot} under={under}>
-        {step === 0 && (edit ? <>{missing === "kind" && <Wrong text="Choose one to go on. You can change it later." />}<KindChoice {...edit} missing={missing === "kind"} /></> : loading)}
-        {step === 1 && (!edit ? loading : (
+      <SetupPage page={page} step={hand ?? (talking && talk.now ? talk.at : step)} names={hand !== null ? TOPICS : talking && talk.now ? talk.list.map((one) => one.label) : PAGES.map((one) => one.title || "About you")} side={side} must={step === PHONE && microphone ? false : undefined} {...(talking ? interviewText(talk) : hand === null ? words : BY_HAND[hand])} onBack={step && !known.busy ? back : undefined} onNext={next} onLeave={step ? undefined : askOut} note={<Notice text={note || (step === TALKING && known.note)} />} foot={foot} under={under}>
+        {!talking && step < PHONE && step !== TALKING && !edit && loading}
+        {edit && here === "language" && <MainLanguage {...edit} bare />}
+        {edit && here === "kind" && <>{missing === "kind" && <Wrong text="Choose one to go on. You can change it later." />}<KindChoice {...edit} missing={missing === "kind"} /></>}
+        {edit && here === "name" && (
           <>
-            <Part icon="person" title="About you">
-              <Field label="Your name" must error={nameError} autoComplete="name-given" maxLength={40} value={name} onChangeText={(to) => { setName(to); setNameError(""); }} />
-              <View style={{ gap: 6 }}>
-                <T size="strong">How your AI introduces you</T>
-                <View style={{ padding: 14, borderRadius: 16, backgroundColor: colors.bg2 }}><T>{`Hello! I’m the AI assistant for ${name.trim() || "you"}. ${name.trim() || "The person you called"} is not available right now, so I will write down your message.`}</T></View>
-                <T size="small" color={colors.text2}>It says this in the caller’s language. It always says that it is an AI.</T>
-              </View>
-            </Part>
-            <SpeakChoice {...edit} />
-            <View style={{ gap: 12 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Icon name="speaker" /><T size="heading" style={{ flex: 1 }}>Voice of your AI</T><Must yes /></View>
-              <VoiceCards value={voice} missing={missing === "voice"} onChange={(to) => { setNote(""); setMissing(null); setVoice(to); }} />
-              {missing === "voice" && <Wrong text="Choose a voice for your AI." />}
+            <Field label="Your name" error={nameError} autoComplete="name-given" returnKeyType="done" maxLength={40} value={name} onChangeText={(to) => { setName(to); setNameError(""); }} onSubmitEditing={save} />
+            <View style={[box.card, { gap: 8 }]}>
+              <T size="strong">How your AI introduces you</T>
+              <T>{`Hello! I’m the AI assistant for ${name.trim() || "you"}.`}</T>
+              <T size="small" color={colors.text2}>It always says that it is an AI.</T>
             </View>
           </>
-        ))}
+        )}
+        {edit && here === "voice" && <><VoiceCards value={voice} missing={missing === "voice"} onChange={(to) => { setNote(""); setMissing(null); setVoice(to); }} />{missing === "voice" && <Wrong text="Choose a voice for your AI." />}</>}
+        {edit && here === "style" && <StyleCards {...edit} />}
+        {edit && here === "when" && <WhenChoice {...edit} bare />}
+        {edit && here === "collect" && <CollectPage {...edit} />}
+        {edit && here === "more" && <MorePage {...edit} />}
+        {edit && here === "share" && <SharingChoice {...edit} bare />}
+        {edit && here === "after" && <><AfterPage {...edit}>{!!Ring && <Toggle text="Ring my phone with the result, inside the app" on={rings} onChange={(want) => void ringMe(want)} />}</AfterPage><T size="small" color={colors.text2}>The AI never pays, books or promises anything for you.</T></>}
         {!!topic && (
           <>
             <Waits known={known} />
@@ -216,22 +235,7 @@ export function Onboarding() {
             <T size="small" color={colors.text2}>Never write a password, OTP or bank detail.</T>
           </>
         )}
-        {step === TALKING && hand === null && <Talk known={known} onHand={() => go(TALKING, 0)} toTop={() => page.current?.scrollTo({ y: 0 })} />}
-        {step === PREFERENCES && (!edit ? loading : (
-          <>
-            {inWords(edit.value).filter(([key]) => key !== "Speaks").map(([key, words]) => (
-              <View key={key} style={{ gap: 12 }}>
-                <View style={[box.card, { flexDirection: "row", alignItems: "center", gap: 12 }]}>
-                  <View style={{ flex: 1 }}><T size="small" color={colors.text2}>{SETTING[key]}</T><T size="strong">{key === "Asks" ? inShort(words, edit.value.handling.collect.length + (edit.value.handling.questions?.length ?? 0)) : words}</T></View>
-                  <Quiet text={open === key ? "Close" : "Change"} label={`${open === key ? "Close" : "Change"} ${SETTING[key]}`} onPress={() => setOpen(open === key ? null : key)} />
-                </View>
-                {open === key && (key === "Answers" ? <WhenChoice {...edit} /> : key === "Asks" ? <AskChoice {...edit} /> : key === "May tell callers" ? <SharingChoice {...edit} />
-                  : <AfterChoice {...edit}>{!!Ring && <Toggle text="Ring my phone with the result, inside the app" on={rings} onChange={(want) => void ringMe(want)} />}</AfterChoice>)}
-              </View>
-            ))}
-            <T size="small" color={colors.text2}>The AI never pays, books or promises anything for you.</T>
-          </>
-        ))}
+        {talking && <Interview talk={talk} known={known} onHand={() => go(TALKING, 0)} />}
         {step === PHONE && (
           <>
             {!allowed ? <Needs cards needs={needs} {...allow} /> : <Done icon="shield" title="Phone permissions" text="All allowed" />}

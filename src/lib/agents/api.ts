@@ -29,7 +29,7 @@ export async function answerPaid(request: Request, user: User, path: string[]) {
 
 /** Who gets nothing pays nothing. A new call is remembered by its id, so all its parts become one line in the wallet. */
 function said(body: object, call = false) {
-  if ("problem" in body || "wrong" in body || "errors" in body) forFree();
+  if ("problem" in body || "wrong" in body || "errors" in body || "missed" in body) forFree();
   else if (call && "id" in body) about(String(body.id));
   return reply(body);
 }
@@ -53,7 +53,7 @@ export async function answer(request: Request, user: User, path: string[]) {
     case "POST knowledge": return said(await addKnowledge(user, { text: body.text, source: body.source, category: body.category }));
     case "POST knowledge/:id": return reply(await saveFact(user, id, body));
     case "DELETE knowledge/:id": return reply(await deleteFact(user, id));
-    case "POST form-fill": return said(await fillForm(user, { text: body.text, who: body.who, asked: body.asked }));
+    case "POST form-fill": return said(await fillForm(user, { text: body.text, who: body.who, asked: body.asked, box: body.box }));
     case "POST form": return said(await saveForm(user, body.answers));
     case "POST contacts": return reply(await addContact(user, { name: body.name, phone: body.phone }));
     case "DELETE contacts/:id": return reply(await deleteContact(user, id));

@@ -26,6 +26,7 @@ import { noted, summed, type Done } from "./work";
 const PER_DAY = 40; // conversations for each person
 const ALL_PER_DAY = 400; // for the whole app, so the cost has a ceiling
 const PLANS_PER_DAY = 40;
+const NOTES_PER_DAY = 80; // Spoken answers of the setup are such notes.
 const LONGEST = 5 * 60; // seconds
 const MOST_SOUND = 30 * 32_000; // Sarvam takes 30 seconds at once.
 export const LOCK = 7002;
@@ -153,7 +154,7 @@ export async function saveSettings(user: User, input: Record<string, unknown>) {
 export async function hearRequest(user: User, audio: unknown) {
   const sound = readSound(audio);
   if (!sound) return { problem: "Nothing was heard. Please say it again." };
-  if (await overLimit(user, "voice-note", PLANS_PER_DAY)) return TOMORROW;
+  if (await overLimit(user, "voice-note", NOTES_PER_DAY)) return TOMORROW;
   try {
     // Dictate writes what the person meant. If it is down, the plain words will do.
     const text = await dictate(sound).catch((error) => { log("Dictate", error); return listen(sound).then((heard) => heard.text); });

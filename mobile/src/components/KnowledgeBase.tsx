@@ -1,9 +1,11 @@
 import { File } from "expo-file-system";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
+import { isPass } from "@/lib/said";
 import { explain, Problem } from "@/lib/api";
+import { askUi } from "@/lib/askWords";
 import { readPaper, recently } from "@/lib/assistant";
-import { asAnswer, boxesFor, hears, joined, LONGEST_ANSWER, TALK, type Box } from "@/lib/form";
+import { asAnswer, boxesFor, hears, joined, LONGEST_ANSWER, type Box } from "@/lib/form";
 import { addContact, addKnowledge, CATEGORIES, type Category, deleteContact, deleteFact, fillForm, getKnowledge, MEANS, PERMISSIONS, saveFact, saveForm, type Fact, type Knowledge, type Permission } from "@/lib/knowledge";
 import type { Person } from "@/lib/questions";
 import { useVoiceNote } from "@/lib/useVoiceNote";
@@ -15,8 +17,8 @@ import { Icon } from "./Icon";
 import { Press } from "./Motion";
 import { Button, colors, Field, Notice, Quiet, T, Waiting } from "./ui";
 
-const MOST_FILE = 4 * 1024 * 1024;
-const FILES = ["application/pdf", "text/plain", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "image/jpeg", "image/png"];
+export const MOST_FILE = 4 * 1024 * 1024;
+export const FILES = ["application/pdf", "text/plain", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "image/jpeg", "image/png"];
 const FROM = { voice: "You said it", text: "You typed it", document: "From a document" };
 
 type Draft = { value?: string; permission?: Permission };
@@ -53,6 +55,7 @@ export function useKnowledge(who?: Person) {
   };
   const changed = (box: Box) => {
     const fact = saved(box), { value, permission } = read(box);
+    if (!fact && isPass(value)) return false; // "I don’t know" is not an answer.
     return fact ? value.trim() !== asAnswer(box, fact.content) || (!!value.trim() && permission !== fact.permission) : !!value.trim();
   };
   /** The boxes of one topic, or of all, that are not saved yet. */
@@ -60,25 +63,26 @@ export function useKnowledge(who?: Person) {
   /** Saves them. True when everything is saved. */
   async function save(category?: Category) {
     const boxes = unsaved(category);
+    setDrafts((old) => Object.fromEntries(Object.entries(old).filter(([key, { value }]) => !isPass(value ?? "") || boxes.some((box) => box.key === key))));
     if (!boxes.length) return true;
-    const done = await run("Saving", () => saveForm(boxes.map((box) => ({ field: box.key, ...read(box) }))));
+    const done = await run("Saving", () => saveForm(boxes.map((box) => { const { value, permission } = read(box); return { field: box.key, permission, value: isPass(value) ? "" : value }; })));
     if (done) setDrafts((old) => Object.fromEntries(Object.entries(old).filter(([key]) => !boxes.some((box) => box.key === key))));
     return done;
   }
   const write = (box: Box, to: Draft) => { setNote(""); setDrafts((old) => ({ ...old, [box.key]: { ...old[box.key], ...to } })); };
-  /** Puts what was said into the boxes, behind what is there already. True when something was found. */
-  async function fill(text: string, asked?: number) {
-    setBusy("Writing it into your form");
+  /** Puts what was said into the boxes. The answer to the question about `asked` takes the place of the old one, and all else goes behind what is there already. Gives back the filled boxes. */
+  async function fill(text: string, asked?: string) {
+    setBusy("Writing it down");
     setNote("");
     try {
-      const { filled, left_out } = await fillForm(text, who, asked);
+      const { filled, left_out, missed } = await fillForm(text, who, asked);
       const boxes = CATEGORIES.flatMap(([key]) => boxesFor(who, key)).filter(({ key }) => filled[key]);
-      setDrafts((old) => ({ ...old, ...Object.fromEntries(boxes.map((box) => [box.key, { ...old[box.key], value: joined(old[box.key]?.value ?? read(box).value, filled[box.key]) }])) }));
+      setDrafts((old) => ({ ...old, ...Object.fromEntries(boxes.map((box) => [box.key, { ...old[box.key], value: box.key === asked ? filled[box.key] : joined(old[box.key]?.value ?? read(box).value, filled[box.key]) }])) }));
       if (left_out) setNote("Some parts found no place, or had a code or password. Please check your answers.");
-      return true;
+      return { boxes: boxes.map(({ key }) => key), missed: !!missed };
     } catch (error) {
       setNote(explain(error).message);
-      return false;
+      return null;
     } finally {
       setBusy("");
     }
@@ -89,23 +93,23 @@ export function useKnowledge(who?: Person) {
   const more = (category: Category) => (all?.facts ?? []).filter((fact) => fact.category === category && fact.verification === "verified" && !boxesFor(who, category).some(({ key }) => key === fact.field));
   return { who, all, busy, note, setNote, load, run, read, write, unsaved, save, fill, answered, more };
 }
-type Known = ReturnType<typeof useKnowledge>;
+export type Known = ReturnType<typeof useKnowledge>;
 
 /** One box of the form, with who may hear the answer below it. */
-function Answer({ box: one, known }: { box: Box; known: Known }) {
+export function Answer({ box: one, known, label = one.label, example = one.example }: { box: Box; known: Known; label?: string; example?: string }) {
   const [choosing, setChoosing] = useState(false);
   const { value, permission } = known.read(one);
-  const calls = one.category === "calls", asks = calls ? "Use it for calls from" : "Who may hear it";
-  const options = calls ? PERMISSIONS.filter(([key]) => key !== "ask") : PERMISSIONS;
+  const calls = one.category === "calls", words = askUi, asks = calls ? words.calls : words.hears;
+  const options = PERMISSIONS.filter(([key]) => !calls || key !== "ask").map(([key, name]) => [key, name] as const);
   return (
     <View style={{ gap: 4 }}>
-      <Field label={one.label} multiline maxLength={LONGEST_ANSWER} placeholder={one.example && `Example: ${one.example}`} value={value} onChangeText={(to) => known.write(one, { value: to })} style={{ minHeight: 48 }} />
+      <Field label={label} multiline maxLength={LONGEST_ANSWER} placeholder={example && `${words.example}: ${example}`} value={value} onChangeText={(to) => known.write(one, { value: to })} style={{ minHeight: 48 }} />
       {!!value.trim() && (
         <>
-          <Press accessibilityRole="button" accessibilityState={{ expanded: choosing }} accessibilityLabel={`${asks}: ${PERMISSIONS.find(([key]) => key === permission)?.[1]}. Change`} onPress={() => setChoosing(!choosing)} style={look.hears}>
+          <Press accessibilityRole="button" accessibilityState={{ expanded: choosing }} accessibilityLabel={`${asks}: ${options.find(([key]) => key === permission)?.[1]}. ${words.change}`} onPress={() => setChoosing(!choosing)} style={look.hears}>
             <Icon name={permission === "public" ? "globe" : permission === "trusted" ? "people" : "lock"} size={18} color={colors.text2} />
-            <T size="small" color={colors.text2} style={{ flex: 1 }}>{`${asks}: ${PERMISSIONS.find(([key]) => key === permission)?.[1]}`}</T>
-            <T size="small" color={colors.primary}>{choosing ? "Close" : "Change"}</T>
+            <T size="small" color={colors.text2} style={{ flex: 1 }}>{`${asks}: ${options.find(([key]) => key === permission)?.[1]}`}</T>
+            <T size="small" color={colors.primary}>{choosing ? words.close : words.change}</T>
           </Press>
           {choosing && <Choice fit label={asks} value={permission} options={options} onChange={(to) => { known.write(one, { permission: to }); setChoosing(false); }} />}
           {(permission === "private" || permission === "ask") && <T size="small" color={colors.text2}>{MEANS[permission]}</T>}
@@ -167,70 +171,6 @@ export function Waits({ known }: { known: Known }) {
     <View style={{ gap: 12 }}>
       <View><T size="heading">Check these first</T><T color={colors.text2}>Your AI uses a note only after you approve it.</T></View>
       {waiting.map((fact) => <Edit key={fact.id} fact={fact} known={known} />)}
-    </View>
-  );
-}
-
-const LONG_PAUSE = 60; // 2.4 seconds: people stop to think when they talk about themselves.
-/** Three questions, answered by talking. The AI fills the boxes and the person checks them, so nobody has to type. */
-export function Talk({ known, onHand, toTop }: { known: Known; /** The next question is at the top. */ toTop: () => void; /** Opens the form with all boxes. */ onHand: () => void }) {
-  const { who, all, busy, run } = known;
-  const [at, setAt] = useState(0);
-  const [heard, setHeard] = useState<[string, string] | null>(null); // Where the words come from, and the words.
-  const [typing, setTyping] = useState(false);
-  const [words, setWords] = useState("");
-  const asks = TALK[who ?? "other"], question = asks[at];
-  async function take(said: string, asked?: number, from = "You said") {
-    setHeard(said.length > 400 ? null : [from, said]);
-    if (!(await known.fill(said, asked))) return false;
-    if (asked !== undefined) setAt(Math.min(asked + 1, asks.length));
-    setTimeout(toTop, 120); // After the new answers are on the page.
-    return true;
-  }
-  const voice = useVoiceNote((said) => void take(said, question ? at : undefined), LONG_PAUSE);
-  const type = async () => { if (await take(words, question ? at : undefined, "You wrote")) { setWords(""); setTyping(false); } };
-  async function upload() {
-    const picked = await File.pickFileAsync({ mimeTypes: FILES }).catch(() => null);
-    if (!picked || picked.canceled) return;
-    if (picked.result.size > MOST_FILE) return known.setNote("Please choose a file of up to 4 MB.");
-    let text = "";
-    const done = await run("Reading", async () => { text = (await readPaper(await picked.result.base64())).text; return getKnowledge(); });
-    if (done) await take(text, undefined, "From your file");
-  }
-  if (!all) return known.note ? <Button text="Try again" onPress={known.load} /> : <Waiting />;
-  const listening = voice.state === "listening", blocked = !!busy || voice.state !== "idle", answers = known.answered();
-  return (
-    <View style={{ gap: 16 }}>
-      <View style={[box.card, { gap: 14, backgroundColor: "#e3eefe" }]}>
-        <View style={{ gap: 4 }}>
-          <T size="small" color={colors.text2}>{question ? `Question ${at + 1} of ${asks.length}` : "All questions done"}</T>
-          <T size="heading">{question ?? "Do you want to add anything else?"}</T>
-          <T size="small" color={colors.text2}>{listening ? "Listening. Take your time, up to 30 seconds." : "Answer in Hindi, English or another Indian language, as you like."}</T>
-        </View>
-        <Button text={listening ? "Stop, I am done" : voice.state === "writing" ? "Writing it down" : busy || "Tap and speak"} disabled={!!busy || voice.state === "writing"} onPress={() => (listening ? voice.finish() : void voice.listen())} style={{ minHeight: 60 }} />
-        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" }}>
-          <Quiet text={typing ? "Close" : "Type it"} disabled={blocked} onPress={() => setTyping(!typing)} style={{ paddingHorizontal: 0 }} />
-          <Quiet text="Photo or file" label="Add a photo or file" disabled={blocked} onPress={() => void upload()} style={{ paddingHorizontal: 0 }} />
-          {!!question && <Quiet text="Next question" disabled={blocked} onPress={() => { known.setNote(""); setAt(at + 1); }} style={{ paddingHorizontal: 0 }} />}
-        </View>
-        {typing && (
-          <>
-            <Field label="Your answer" multiline maxLength={6000} value={words} onChangeText={setWords} />
-            <Button text={busy || "Add"} color={colors.white} on={colors.primary} disabled={blocked || !words.trim()} onPress={() => void type()} />
-          </>
-        )}
-        {heard && <View accessibilityLiveRegion="polite"><T size="small" color={colors.text2}>{heard[0]}</T><T>{heard[1]}</T></View>}
-        <Notice text={voice.problem?.message} />
-      </View>
-      {at === 1 && <View style={box.card}><CalendarLink link={all.calendar} busy={!!busy} run={run} /></View>}
-      {answers.length > 0 && (
-        <View style={[box.card, { gap: 18 }]}>
-          <View><T size="heading">Check your answers</T><T color={colors.text2}>Change anything that is wrong. Your AI uses them after you tap Save and continue.</T></View>
-          {answers.map((one) => <Answer key={one.key} box={one} known={known} />)}
-        </View>
-      )}
-      <Quiet text={answers.length ? "See all boxes" : "I want to fill it in myself"} disabled={blocked} onPress={onHand} />
-      <T size="small" color={colors.text2}>Never say or write a password, OTP or bank detail. We do not keep your voice or file.</T>
     </View>
   );
 }
