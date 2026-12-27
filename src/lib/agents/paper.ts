@@ -1,6 +1,7 @@
 import "server-only";
 import { inflateRawSync } from "node:zlib";
 import { setting } from "../sarvam";
+import { used } from "../wallet/meter";
 
 // Reads a price list, menu or leaflet with Sarvam Document AI, so nobody has to type it again.
 
@@ -74,7 +75,9 @@ export async function readPaper({ bytes, ending, type }: Paper): Promise<string>
     if (Date.now() > end) throw new Error("Sarvam Document AI took too long");
   }
   const { documents } = (await get("results")) as { documents?: { pages?: { blocks?: Block[] }[] }[] };
-  return (documents ?? []).flatMap(({ pages }) => pages ?? []).flatMap(({ blocks }) => blocks ?? []).map(({ text }) => (typeof text === "string" ? text : "")).filter(Boolean).join("\n");
+  const pages = (documents ?? []).flatMap(({ pages }) => pages ?? []);
+  used("paper", Math.max(1, pages.length));
+  return pages.flatMap(({ blocks }) => blocks ?? []).map(({ text }) => (typeof text === "string" ? text : "")).filter(Boolean).join("\n");
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: " ", gt: " ", quot: '"', "#39": "'", nbsp: " " };

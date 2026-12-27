@@ -8,6 +8,8 @@ import { oneAtATime, query } from "./db";
 import { readLines, type Call } from "./phone";
 import { callerDigits, onlyOne, type SharedCall } from "./router";
 import { hash, type User } from "./session";
+import { used } from "./wallet/meter";
+import { metered } from "./wallet/wallet";
 
 // Connects real phone numbers to people. With SHARED_LINE everyone uses one number. Without it, each person has a number of their own.
 // Each number has its own copy of the Sarvam agent, because Sarvam does not tell us at the start which number was dialled.
@@ -169,5 +171,10 @@ export async function saveCall(call: Call) {
       await run("insert into call_transcripts (session_id, no, speaker, content, language) values ($1, $2, $3, $4, $5)", [session.id, i + 1, said.speaker, said.content, said.language]);
     return session.id;
   });
-  return id ? () => finishSession(user, id) : null;
+  const seconds = (call.ended.getTime() - call.started.getTime()) / 1000;
+  return id ? () => metered(user, "phone", id, () => {
+    used("agent", seconds);
+    used("phone", seconds);
+    return finishSession(user, id);
+  }) : null;
 }

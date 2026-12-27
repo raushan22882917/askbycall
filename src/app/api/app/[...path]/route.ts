@@ -5,6 +5,7 @@ import { query } from "@/lib/db";
 import { askForLine, expectJoin, leaveLine, myLine } from "@/lib/lines";
 import { currentUser, endSession, newToken, type User } from "@/lib/session";
 import { isUuid, todayInIndia } from "@/lib/validate";
+import { EMPTY, getWallet, hasCredit, metered, paymentState, startPayment } from "@/lib/wallet/wallet";
 
 // Everything the Android app needs. The voice address itself comes from /api/practice.
 
@@ -69,6 +70,12 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
     case "POST line": await askForLine(user); return reply({ line: await myLine(user) });
     case "DELETE line": await leaveLine(user); return reply({ line: await myLine(user) });
     case "POST join": return reply(await expectJoin(user));
+    case "GET wallet": return reply(await getWallet(user));
+    case "POST wallet": return reply(await startPayment(user, body.rupees));
+    case "GET wallet/:id": {
+      const payment = await paymentState(user, id);
+      return payment ? reply(payment) : reply({ message: "This payment was not found." }, 404);
+    }
     case "GET calls":
       return reply({ user, calls: await calls(user) });
     case "POST calls":
@@ -81,7 +88,7 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
       await query("delete from tasks where id = $1 and user_id = $2", [id, user.id]);
       return reply({});
     case "POST calls/:id/plan":
-      return reply(await prepareCard(id));
+      return (await hasCredit(user)) ? reply(await metered(user, "plan", null, () => prepareCard(id))) : reply(EMPTY);
     case "POST calls/:id/start":
       return reply(await startPractice(id, body as Parameters<typeof startPractice>[1]));
     case "POST practice/:id/conversation":

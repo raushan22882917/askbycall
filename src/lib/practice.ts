@@ -4,8 +4,10 @@ import { oneAtATime, query } from "@/lib/db";
 import { belongsToCall } from "@/lib/interaction";
 import { decide, type Line, type Result } from "@/lib/proof";
 import { draftCard, fetchTranscript, readTranscript } from "@/lib/sarvam";
-import { requireUser } from "@/lib/session";
+import { requireUser, type User } from "@/lib/session";
 import { isUuid, todayInIndia } from "@/lib/validate";
+import { forFree, used } from "@/lib/wallet/meter";
+import { EMPTY, hasCredit, metered } from "@/lib/wallet/wallet";
 
 const PER_DAY = 10; // for each person
 const ALL_PER_DAY = 60; // for the whole app, so the cost has a ceiling
@@ -49,6 +51,7 @@ export async function startPractice(taskId: string, input: Card): Promise<Starte
   if (!task) return { problem: "This call is no longer on your list." };
   const { card, wrong } = cleanCard(input ?? {});
   if (!card) return { wrong };
+  if (!(await hasCredit(user))) return EMPTY;
   return oneAtATime(7001, async (run) => {
     const [now] = await run<{ mine: number; everyone: number; live: number; talking: boolean }>(
       `select count(*) filter (where user_id = $1 and connected_at is not null)::int as mine,
@@ -83,13 +86,22 @@ export type Finished = { result: Result; lines: Line[] };
 export async function finishPractice(callId: string): Promise<Finished | Problem> {
   const user = await requireUser();
   if (!isUuid(callId)) return { problem: "This practice call was not found." };
-  const [call] = await query<{ card: Card; interaction_id: string | null; result: Result | null; transcript: Line[] | null }>(
+  return metered(user, "practice", callId, () => finishFor(user, callId));
+}
+
+const LONGEST = 200; // seconds. The phone tells us late when its app was closed.
+async function finishFor(user: User, callId: string): Promise<Finished | Problem> {
+  const [call] = await query<{ seconds: number | null; card: Card; interaction_id: string | null; result: Result | null; transcript: Line[] | null }>(
     `update practice_calls set ended_at = coalesce(ended_at, now()) where id = $1 and user_id = $2
-     returning card, interaction_id, result, transcript`,
+     returning card, interaction_id, result, transcript,
+               (select extract(epoch from now() - old.connected_at)::int from practice_calls old where old.id = practice_calls.id and old.ended_at is null) as seconds`,
     [callId, user.id],
   );
   if (!call) return { problem: "This practice call was not found." };
   if (call.result && call.transcript) return { result: call.result, lines: call.transcript };
+  // Counted once, when the call ends.
+  if (call.seconds) used("agent", Math.min(call.seconds, LONGEST));
+  if (!call.interaction_id) forFree();
   if (!call.interaction_id) return { problem: "The call ended before it connected. Please try again." };
   try {
     let lines = await fetchTranscript(call.interaction_id);

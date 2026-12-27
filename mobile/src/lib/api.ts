@@ -86,6 +86,15 @@ export async function enterWithGoogle(proof: string) {
   await keep(reply.token);
   return reply.user;
 }
+export type Feature = "talk" | "phone" | "practice" | "callback" | "plan" | "teach" | "paper" | "report";
+export type WalletUse = { service: "talk" | "think" | "backup" | "judge" | "ears" | "dictate" | "voice" | "translate" | "paper" | "agent" | "phone"; amount: number; out: number };
+export type WalletEntry = { id: string; kind: "gift" | "recharge" | "use" | "refund"; feature: Feature | null; amount: number; used: WalletUse[]; at: string };
+export type Wallet = { on: boolean; /** False until the owner has set up Razorpay. */ pays: boolean; test: boolean; balance: number; low: boolean; packs: number[]; least: number; most: number; month: { feature: Feature; spent: number; times: number }[]; entries: WalletEntry[] };
+export const getWallet = () => app<Wallet>("GET", "wallet");
+/** Razorpay's page opens in the browser, where the phone's UPI apps can be used. */
+export const addMoney = async (rupees: number) => { const { id, page } = await app<{ id: string; page: string }>("POST", "wallet", { rupees }); return { id, page: SERVER + page }; };
+export const checkPayment = (id: string) => app<{ state: "paid" | "waiting"; rupees: number }>("GET", `wallet/${id}`);
+
 export const getCalls = () => app<{ user: Person; calls: CallRow[] }>("GET", "calls");
 export const addCall = (request: string, since: string) => app("POST", "calls", { request, since });
 export const getCall = (id: string) => app<CallDetail>("GET", `calls/${id}`);

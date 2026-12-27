@@ -17,9 +17,10 @@ const PARTS = [
   ["Your calendar", "If you connect your calendar, you choose which calendars on your phone are used. The app sends the start and end times of your busy hours for the next 30 days, and your AI may say that you are busy or free. It sends an event name, a place or your own words about an event only if you choose that, and you choose who may hear it. Guests and notes always stay on your phone. The times are updated when you open the app, and you can disconnect it at any time."],
   ["Your SIM and mobile number", "If you choose a SIM, we save its number and the name of the phone company, so the app knows which number people call you on. We do not check it with a code yet, and we do not show it to callers or give it to the AI."],
   ["Price lists and menus you add", "When you let the AI read a photo or PDF, we send the file to Sarvam AI without its name and do not keep it. Sarvam AI deletes it after about 8 days. We save only the text, after you check it and press Save. Our own server reads Word and text files, and does not keep them. Do not add papers with ID numbers or bank details."],
+  ["Your wallet", "We save your credit, each use with its price and how much AI it needed, but no words of a call. If you add money, Razorpay takes the payment and receives your payment details. We never see your card number or UPI PIN. We save the amount, the date and Razorpay’s payment number. When you delete your account, your wallet is deleted. The payment record stays without your name, because a business must keep it."],
   ["Who can see your calls", "Other users cannot see your calls. The owner of AskByCall runs the server and can open saved text when it is needed to fix a problem."],
   ["Cookies", "The website has no login. It uses one cookie, only for the demo. There are no ad or tracking cookies."],
-  ["Deleting", "Deleting a call removes its plan, text and result. Deleting your account in the app, under Profile, removes everything we saved about you in our database, including what Google gave us."],
+  ["Deleting", "Deleting a call removes its plan, text and result. Deleting your account in the app, under Profile, removes everything we saved about you in our database, including what Google gave us. Only payment records stay, without your name."],
 ] as const;
 
 export default function Privacy() {

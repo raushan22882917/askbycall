@@ -33,6 +33,7 @@ export default function Profile() {
   const rows: [IconName, string, Href, string?][] = [
     ["call", "My Calls", "/assistant/number", SimCalls?.isForwarded() ? "On" : undefined],
     ...(SimCalls ? [["sim", "My SIM", "/account/sim", me?.sim?.name.split(",")[0] || undefined] as [IconName, string, Href, string?]] : []),
+    ["rupee", "Wallet & Usage", "/account/wallet"],
     ["note", "Knowledge Base", "/assistant/knowledge"],
     ["robot", "AI Receptionist Settings", { pathname: "/assistant/incoming", params: { change: "yes" } }],
     ["chat", "What Callers Hear Now", "/assistant/status", all?.settings.status?.text],
@@ -65,7 +66,7 @@ export default function Profile() {
       <View accessible style={[box.card, look.plan]}>
         <View style={[look.icon, { width: 48, height: 48, borderRadius: 24 }]}><Icon name="sparkle" /></View>
         <View style={{ flex: 1, gap: 2 }}>
-          <T size="strong">Free test version</T>
+          <T size="strong">Your AI calls today</T>
           <T size="small" color={colors.text2}>{used == null ? `Up to ${PER_DAY} AI calls a day` : `${Math.min(used, PER_DAY)} of ${PER_DAY} AI calls used in the last 24 hours`}</T>
           <View style={look.track}><View style={[look.fill, { width: `${Math.min(100, ((used ?? 0) / PER_DAY) * 100)}%` }]} /></View>
         </View>

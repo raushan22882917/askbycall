@@ -264,3 +264,41 @@ create table if not exists trusted_contacts (
   phone text not null,
   unique (user_id, phone)
 );
+
+-- The wallet. Money is counted in millionths of a rupee, because one answer of the AI costs less than one paisa.
+create table if not exists wallets (
+  user_id uuid primary key references users (id) on delete cascade,
+  balance bigint not null default 0,
+  updated_at timestamptz not null default now()
+);
+-- Every change of a balance. One call is one row that grows, so the list stays short. The balance is always the sum of these rows.
+create table if not exists wallet_entries (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users (id) on delete cascade,
+  -- What it is about, such as "talk:" and the id of the call. The same thing is never counted twice.
+  ref text not null,
+  kind text not null check (kind in ('gift', 'recharge', 'use', 'refund')),
+  feature text,
+  amount bigint not null,
+  -- What Sarvam charges us for it, and the numbers behind it: [[service, amount, ...]]. No words of the call.
+  cost bigint not null default 0,
+  used jsonb not null default '[]',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id, ref)
+);
+create index if not exists wallet_entries_user on wallet_entries (user_id, updated_at);
+-- Payments stay when an account is deleted, because a business must keep its records. They then belong to nobody.
+create table if not exists payments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references users (id) on delete set null,
+  order_id text not null unique,
+  payment_id text unique,
+  paise int not null check (paise > 0),
+  test boolean not null,
+  status text not null default 'created' check (status in ('created', 'paid')),
+  refunded int not null default 0,
+  created_at timestamptz not null default now(),
+  paid_at timestamptz
+);
+create index if not exists payments_user on payments (user_id, created_at);

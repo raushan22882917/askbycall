@@ -2,6 +2,7 @@ import "server-only";
 import { setting } from "../sarvam";
 import { checkedAsIs, LANGUAGES, writtenIn, type Language } from "./language";
 import type { Said } from "./types";
+import { used } from "../wallet/meter";
 import { timed } from "./work";
 
 // Sarvam Translate. People read a call in their own language, and our checks read it in English.
@@ -23,6 +24,7 @@ async function translateOnce(text: string, from: Language, to: Language) {
     response = await send();
   }
   if (!response.ok) throw new Error(`Sarvam Translate answered ${response.status}`);
+  used("translate", Math.min(text.length, MOST));
   return String((await response.json()).translated_text ?? "").trim();
 }
 

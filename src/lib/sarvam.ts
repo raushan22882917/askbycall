@@ -1,6 +1,8 @@
 import "server-only";
 import type { Card } from "./card";
 import { timed } from "./agents/work";
+import { used } from "./wallet/meter";
+import { tokens } from "./wallet/prices";
 import { findProof, inventsNumber, type Line, type Reading } from "./proof";
 
 export const setting = (name: string) => process.env[name] || (() => { throw new Error(`${name} is missing`); })();
@@ -53,6 +55,7 @@ async function askOnce<T>(model: string, name: string, properties: Record<string
   });
   if (!response.ok) throw new Error(`Sarvam chat answered ${response.status}`);
   const reply = await response.json();
+  used(...tokens(model === BACKUP ? "backup" : "think", reply.usage, system + user, String(reply.choices?.[0]?.message?.content ?? "")));
   return JSON.parse(reply.choices[0].message.content) as T;
 }
 

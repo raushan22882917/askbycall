@@ -9,6 +9,7 @@ const PAGES = {
     parts: [
       ["What AskByCall does", "You tell it about a call you are putting off. It writes a plan, and you can practice that call with an AI voice. Two AI assistants can also take messages for you and ask questions for you, as a test in the app. It does not ring real phones today."],
       ["Your account", "Use your own email and keep your password private. You can delete your account at any time in Profile, Privacy & Security."],
+      ["Your AI credit", "AI work uses credit from the wallet in the app. New accounts get some credit as a gift. The wallet shows the price of each use and what was used. You can use the credit only for AI work in AskByCall. It cannot be sent to others or taken out as money."],
       ["Use it fairly", "Do not use it to cheat, threaten or trouble anyone, or to pretend to be someone else."],
       ["Check what the AI says", "The AI can make mistakes. Check important things, like prices, dates and medical or legal matters, yourself."],
       ["An early version", "AskByCall is new. It may change or stop working at times, so do not depend on it for anything urgent."],
@@ -25,8 +26,9 @@ const PAGES = {
       ["If you switch on Calls on your SIM", "Android tells the app the number and time of each incoming call. The app keeps this list for 30 days on your phone only, and removes it when you log out. It does not answer or record them. It declines them only while you are busy and chose to send them to your AI. If you tap Forward my calls to AI, the app sends a code to your phone company that forwards the calls you do not take. For this it asks for the phone permission. It uses that for nothing else. With the shared AI number, your phone also tells our server the number that is ringing you, so the AI knows the call is yours. We save it only in a scrambled form and delete it after about 10 minutes."],
       ["When your AI rings you", "Your phone asks our server if a call is finished, with a key that can do nothing else. We save the words of that talk and what you decided, not the sound. A locked phone shows no names and no results. You can switch this off in Profile."],
       ["Who helps us", "Sarvam AI writes the plans and results, and runs the voice in practice and assistant calls. It receives your request, your plan and your voice during the call."],
+      ["Your wallet", "We save your credit, each use with its price and how much AI it needed, but no words of a call. If you add money, Razorpay takes the payment and receives your payment details. We never see your card number or UPI PIN. We save the amount, the date and Razorpay’s payment number. When you delete your account, your wallet is deleted. The payment record stays without your name, because a business must keep it."],
       ["Who can see your calls", "Other users cannot see your calls. The owner of AskByCall runs the server and can open saved text when it is needed to fix a problem."],
-      ["Deleting", "Deleting a call removes its plan, text, result and recording. Deleting your account in Profile, Privacy & Security removes everything we saved about you on our server, and the recordings on this phone."],
+      ["Deleting", "Deleting a call removes its plan, text, result and recording. Deleting your account in Profile, Privacy & Security removes everything we saved about you on our server, and the recordings on this phone. Only payment records stay, without your name."],
     ],
   },
 } as const;

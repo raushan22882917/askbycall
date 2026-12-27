@@ -1,11 +1,15 @@
 import "server-only";
 import { BACKUP, setting } from "../sarvam";
 import { maybeMisheard, words, writtenIn, type AiVoice, type Language } from "./language";
+import { used } from "../wallet/meter";
+import { tokens } from "../wallet/prices";
 import { timed } from "./work";
 
 // Sarvam's three separate services: ears, thoughts and voice.
 const RATE = 16_000;
 const key = () => ({ "api-subscription-key": setting("SARVAM_API_KEY") });
+
+const secondsOf = (sound: Buffer) => sound.length / (RATE * 2);
 
 /** Raw 16-bit sound needs a short header before it is a wav file. */
 function wav(sound: Buffer) {
@@ -40,6 +44,7 @@ async function hearOnce(sound: Buffer, language: string) {
   form.append("language_code", language);
   const response = await fetch("https://api.sarvam.ai/speech-to-text", { method: "POST", headers: key(), body: form, signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new Error(`Sarvam speech to text answered ${response.status}`);
+  used("ears", secondsOf(sound));
   const { transcript, language_code, language_probability } = await response.json();
   return { text: String(transcript ?? "").trim(), heard: language_code as string | null, sure: (language_probability as number | null) ?? 1 };
 }
@@ -53,6 +58,7 @@ export async function dictate(sound: Buffer) {
   form.append("style", JSON.stringify({ rules: TIDY }));
   const response = await fetch("https://api.sarvam.ai/v2/dictate", { method: "POST", headers: key(), body: form, signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new Error(`Sarvam Dictate answered ${response.status}`);
+  used("dictate", secondsOf(sound));
   const { text, transcript } = await response.json();
   return String(text || transcript || "").trim();
 }
@@ -68,6 +74,7 @@ async function speakOnce(text: string, voice: string, now: Language, who: AiVoic
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new Error(`Sarvam text to speech answered ${response.status}`);
+  used("voice", text.length);
   const file = Buffer.from((await response.json()).audios[0], "base64");
   return file.subarray(file.indexOf("data") + 8);
 }
@@ -96,5 +103,8 @@ async function reply(model: string, system: string, talk: Talk) {
     signal: AbortSignal.timeout(12_000),
   });
   if (!response.ok) throw new (response.status === 429 || response.status >= 500 ? Error : Refusal)(`Sarvam chat answered ${response.status}`);
-  return String((await response.json()).choices[0].message.content ?? "");
+  const { choices, usage } = await response.json();
+  const answer = String(choices[0].message.content ?? "");
+  used(...tokens(model === BACKUP ? "backup" : "talk", usage, system + JSON.stringify(talk), answer));
+  return answer;
 }

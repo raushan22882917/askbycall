@@ -1,6 +1,8 @@
 import "server-only";
 import { setting } from "../sarvam";
 import type { Action } from "./types";
+import { used } from "../wallet/meter";
+import { tokens } from "../wallet/prices";
 import { timed } from "./work";
 
 // A second opinion from Sarvam Prism. It writes no text. It only says how likely "yes" is, from 0 to 1.
@@ -46,7 +48,8 @@ async function judgeOnce<Q extends Questions>(words: string, questions: Q) {
     signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) throw new Error(`Sarvam Prism answered ${response.status}`);
-  const { answers } = await response.json();
+  const { answers, usage } = await response.json();
+  used(...tokens("judge", usage, words + JSON.stringify(questions)));
   const found = Object.entries<Question>(questions).map(([id, question]) => [id, question.type === "choice" ? answers?.[id]?.probabilities?.[question.want] : answers?.[id]?.noul] as const);
   if (found.some(([, sure]) => typeof sure !== "number" || !(sure >= 0 && sure <= 1))) throw new Error("Sarvam Prism sent an unexpected answer");
   return Object.fromEntries(found) as Record<keyof Q, number>;
