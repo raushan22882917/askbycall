@@ -40,7 +40,7 @@ const asTime = (date: Date) => `${String(date.getHours()).padStart(2, "0")}:${St
 const show = (time: string) => asDate(time).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }).toUpperCase();
 
 /** What was chosen, in words. Also shown on the page after the setup. */
-export function inWords({ language, note, handling }: Settings): [string, string][] {
+export function inWords({ language, note, handling }: Pick<Settings, "language" | "note" | "handling">): [string, string][] {
   const { when, days, from, to, style, collect, reminders, sharing, questions = [] } = handling ?? NORMAL;
   return [
     ["Answers", when === "schedule" ? `${days.length === 7 ? "Every day" : days.map((day) => DAYS[day].slice(0, 3)).join(", ")}, ${show(from)} to ${show(to)}` : WHEN.find(([key]) => key === when)![2]],

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { deflateRawSync } from "node:zlib";
-import { CATEGORIES, MOST_FACT, suggest, toldTo, trueFacts } from "../src/lib/agents/facts";
-import { asAnswer, asNote, boxesFor, FORM, hears, LONGEST_ANSWER } from "../src/lib/agents/form";
+import { CATEGORIES, intoBoxes, MOST_FACT, suggest, toldTo, trueFacts } from "../src/lib/agents/facts";
+import { asAnswer, asNote, boxesFor, FORM, hears, joined, LONGEST_ANSWER, TALK } from "../src/lib/agents/form";
 import { cleanPaper, openPaper } from "../src/lib/agents/paper";
 
 const fact = (content: string, permission: "public" | "trusted" | "private" | "ask", verification: "pending" | "verified" | "rejected" = "verified", category: "answers" | "calls" = "answers") => ({ category, content, permission, verification });
@@ -73,4 +73,16 @@ test("the form suggests private for people, safety, health and home, and never a
   assert.equal(hears(box("busy"), "In hospital until Friday"), "private");
   assert.equal(hears(box("prices"), "450 rupees"), "public");
   assert.ok(!boxesFor("student", "answers").some(({ key }) => key === "prices"));
+});
+
+test("speech fills only the boxes with the person's own words, and never writes over an answer", () => {
+  const boxes = boxesFor("shop", "profile").concat(boxesFor("shop", "answers"));
+  const said = "I have a tailor shop in Jaipur, blouse is 450 rupees and suit is 900 rupees";
+  const { filled, left_out } = intoBoxes([{ box: "shop", answer: "tailor shop" }, { box: "city", answer: "Jaipur" }, { box: "prices", answer: "blouse is 450 rupees" }, { box: "prices", answer: "suit is 900 rupees" }, { box: "hours", answer: "10 AM to 8 PM" }, { box: "languages", answer: "Hindi" }, { box: "other", answer: "tailor" }], boxes, said);
+  assert.deepEqual(filled, { shop: "tailor shop", city: "Jaipur", prices: "blouse is 450 rupees, suit is 900 rupees" });
+  assert.ok(left_out);
+  assert.equal(joined("After 6 PM", "after 6 pm"), "After 6 PM");
+  assert.equal(joined("", "Jaipur"), "Jaipur");
+  assert.equal(joined("x".repeat(LONGEST_ANSWER), "more"), "x".repeat(LONGEST_ANSWER));
+  assert.ok(Object.values(TALK).every((asks) => asks.length === 3 && asks.every((one) => one.endsWith("?"))));
 });

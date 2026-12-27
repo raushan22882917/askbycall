@@ -9,7 +9,7 @@ import { closeVoice, openVoice } from "./useAssistantCall";
 const PATIENCE = 8 / 0.04;
 
 /** Listens to one spoken request and gives back its words. It stops by itself when the person stops. `finish` keeps what was said, `cancel` throws it away. */
-export function useVoiceNote(onWords: (words: string) => void) {
+export function useVoiceNote(onWords: (words: string) => void, /** How long a pause may be, in pieces of sound. */ pause = THINKING) {
   const [state, setState] = useState<"idle" | "listening" | "writing">("idle");
   const [problem, setProblem] = useState<Problem | null>(null);
   const stop = useRef<(() => void) | null>(null);
@@ -29,7 +29,7 @@ export function useVoiceNote(onWords: (words: string) => void) {
   async function listen() {
     if (stop.current) return;
     const sound = new Promise<string>((ready) => (done.current = ready));
-    ears.current = makeEars(THINKING);
+    ears.current = makeEars(pause);
     stop.current = () => done.current("");
     setProblem(null);
     setState("listening");

@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 import { explain, Problem } from "@/lib/api";
 import { readPaper, recently } from "@/lib/assistant";
-import { asAnswer, boxesFor, hears, LONGEST_ANSWER, type Box } from "@/lib/form";
-import { addContact, addKnowledge, CATEGORIES, type Category, deleteContact, deleteFact, getKnowledge, MEANS, PERMISSIONS, saveFact, saveForm, type Fact, type Knowledge, type Permission } from "@/lib/knowledge";
+import { asAnswer, boxesFor, hears, joined, LONGEST_ANSWER, TALK, type Box } from "@/lib/form";
+import { addContact, addKnowledge, CATEGORIES, type Category, deleteContact, deleteFact, fillForm, getKnowledge, MEANS, PERMISSIONS, saveFact, saveForm, type Fact, type Knowledge, type Permission } from "@/lib/knowledge";
 import type { Person } from "@/lib/questions";
 import { useVoiceNote } from "@/lib/useVoiceNote";
 import SimCalls from "../../modules/simcalls";
@@ -66,9 +66,28 @@ export function useKnowledge(who?: Person) {
     return done;
   }
   const write = (box: Box, to: Draft) => { setNote(""); setDrafts((old) => ({ ...old, [box.key]: { ...old[box.key], ...to } })); };
+  /** Puts what was said into the boxes, behind what is there already. True when something was found. */
+  async function fill(text: string, asked?: number) {
+    setBusy("Writing it into your form");
+    setNote("");
+    try {
+      const { filled, left_out } = await fillForm(text, who, asked);
+      const boxes = CATEGORIES.flatMap(([key]) => boxesFor(who, key)).filter(({ key }) => filled[key]);
+      setDrafts((old) => ({ ...old, ...Object.fromEntries(boxes.map((box) => [box.key, { ...old[box.key], value: joined(old[box.key]?.value ?? read(box).value, filled[box.key]) }])) }));
+      if (left_out) setNote("Some parts found no place, or had a code or password. Please check your answers.");
+      return true;
+    } catch (error) {
+      setNote(explain(error).message);
+      return false;
+    } finally {
+      setBusy("");
+    }
+  }
+  /** The boxes with an answer. An emptied box stays until it is saved, so it does not vanish while someone types. */
+  const answered = () => CATEGORIES.flatMap(([key]) => boxesFor(who, key)).filter((box) => saved(box) || drafts[box.key]?.value !== undefined);
   /** Approved notes of a topic that are not in one of its boxes. */
   const more = (category: Category) => (all?.facts ?? []).filter((fact) => fact.category === category && fact.verification === "verified" && !boxesFor(who, category).some(({ key }) => key === fact.field));
-  return { who, all, busy, note, setNote, load, run, read, write, unsaved, save, more };
+  return { who, all, busy, note, setNote, load, run, read, write, unsaved, save, fill, answered, more };
 }
 type Known = ReturnType<typeof useKnowledge>;
 
@@ -148,6 +167,70 @@ export function Waits({ known }: { known: Known }) {
     <View style={{ gap: 12 }}>
       <View><T size="heading">Check these first</T><T color={colors.text2}>Your AI uses a note only after you approve it.</T></View>
       {waiting.map((fact) => <Edit key={fact.id} fact={fact} known={known} />)}
+    </View>
+  );
+}
+
+const LONG_PAUSE = 60; // 2.4 seconds: people stop to think when they talk about themselves.
+/** Three questions, answered by talking. The AI fills the boxes and the person checks them, so nobody has to type. */
+export function Talk({ known, onHand, toTop }: { known: Known; /** The next question is at the top. */ toTop: () => void; /** Opens the form with all boxes. */ onHand: () => void }) {
+  const { who, all, busy, run } = known;
+  const [at, setAt] = useState(0);
+  const [heard, setHeard] = useState<[string, string] | null>(null); // Where the words come from, and the words.
+  const [typing, setTyping] = useState(false);
+  const [words, setWords] = useState("");
+  const asks = TALK[who ?? "other"], question = asks[at];
+  async function take(said: string, asked?: number, from = "You said") {
+    setHeard(said.length > 400 ? null : [from, said]);
+    if (!(await known.fill(said, asked))) return false;
+    if (asked !== undefined) setAt(Math.min(asked + 1, asks.length));
+    setTimeout(toTop, 120); // After the new answers are on the page.
+    return true;
+  }
+  const voice = useVoiceNote((said) => void take(said, question ? at : undefined), LONG_PAUSE);
+  const type = async () => { if (await take(words, question ? at : undefined, "You wrote")) { setWords(""); setTyping(false); } };
+  async function upload() {
+    const picked = await File.pickFileAsync({ mimeTypes: FILES }).catch(() => null);
+    if (!picked || picked.canceled) return;
+    if (picked.result.size > MOST_FILE) return known.setNote("Please choose a file of up to 4 MB.");
+    let text = "";
+    const done = await run("Reading", async () => { text = (await readPaper(await picked.result.base64())).text; return getKnowledge(); });
+    if (done) await take(text, undefined, "From your file");
+  }
+  if (!all) return known.note ? <Button text="Try again" onPress={known.load} /> : <Waiting />;
+  const listening = voice.state === "listening", blocked = !!busy || voice.state !== "idle", answers = known.answered();
+  return (
+    <View style={{ gap: 16 }}>
+      <View style={[box.card, { gap: 14, backgroundColor: "#e3eefe" }]}>
+        <View style={{ gap: 4 }}>
+          <T size="small" color={colors.text2}>{question ? `Question ${at + 1} of ${asks.length}` : "All questions done"}</T>
+          <T size="heading">{question ?? "Do you want to add anything else?"}</T>
+          <T size="small" color={colors.text2}>{listening ? "Listening. Take your time, up to 30 seconds." : "Answer in Hindi, English or another Indian language, as you like."}</T>
+        </View>
+        <Button text={listening ? "Stop, I am done" : voice.state === "writing" ? "Writing it down" : busy || "Tap and speak"} disabled={!!busy || voice.state === "writing"} onPress={() => (listening ? voice.finish() : void voice.listen())} style={{ minHeight: 60 }} />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" }}>
+          <Quiet text={typing ? "Close" : "Type it"} disabled={blocked} onPress={() => setTyping(!typing)} style={{ paddingHorizontal: 0 }} />
+          <Quiet text="Photo or file" label="Add a photo or file" disabled={blocked} onPress={() => void upload()} style={{ paddingHorizontal: 0 }} />
+          {!!question && <Quiet text="Next question" disabled={blocked} onPress={() => { known.setNote(""); setAt(at + 1); }} style={{ paddingHorizontal: 0 }} />}
+        </View>
+        {typing && (
+          <>
+            <Field label="Your answer" multiline maxLength={6000} value={words} onChangeText={setWords} />
+            <Button text={busy || "Add"} color={colors.white} on={colors.primary} disabled={blocked || !words.trim()} onPress={() => void type()} />
+          </>
+        )}
+        {heard && <View accessibilityLiveRegion="polite"><T size="small" color={colors.text2}>{heard[0]}</T><T>{heard[1]}</T></View>}
+        <Notice text={voice.problem?.message} />
+      </View>
+      {at === 1 && <View style={box.card}><CalendarLink link={all.calendar} busy={!!busy} run={run} /></View>}
+      {answers.length > 0 && (
+        <View style={[box.card, { gap: 18 }]}>
+          <View><T size="heading">Check your answers</T><T color={colors.text2}>Change anything that is wrong. Your AI uses them after you tap Save and continue.</T></View>
+          {answers.map((one) => <Answer key={one.key} box={one} known={known} />)}
+        </View>
+      )}
+      <Quiet text={answers.length ? "See all boxes" : "I want to fill it in myself"} disabled={blocked} onPress={onHand} />
+      <T size="small" color={colors.text2}>Never say or write a password, OTP or bank detail. We do not keep your voice or file.</T>
     </View>
   );
 }

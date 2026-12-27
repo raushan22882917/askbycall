@@ -190,7 +190,7 @@ export default async function Home() {
           <h2>Easy setup.<br />Full control</h2>
           <div className="trio">
             <figure><Handset src={setup} alt="Step 1 of the setup: what you want to use AskByCall for" /><figcaption><UserRound size={16} strokeWidth={2.2} aria-hidden />Pick your use</figcaption></figure>
-            <figure><Handset src={knowledge} alt="The Knowledge Base form in the setup: your shop, your city and your languages, and who may hear each answer" /><figcaption><BookOpen size={16} strokeWidth={2.2} aria-hidden />Teach your AI</figcaption></figure>
+            <figure><Handset src={knowledge} alt="The setup page where you answer three questions by talking, and your AI writes it down" /><figcaption><BookOpen size={16} strokeWidth={2.2} aria-hidden />Teach your AI</figcaption></figure>
             <figure><Handset src={sharing} alt="The setup page for who may hear your information" /><figcaption><Ban size={16} strokeWidth={2.2} aria-hidden />Set what is private</figcaption></figure>
           </div>
         </section>

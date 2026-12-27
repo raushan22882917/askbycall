@@ -49,7 +49,7 @@ export function SetupPage({ page, step, names, side, art, tag, title, text, onBa
       </View>
       <GestureHandlerRootView style={{ flex: 1 }}><GestureDetector gesture={swipe}><View collapsable={false} style={{ flex: 1 }}>
         <ScrollView ref={page} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 8, paddingBottom: 24 }}>
-          <View key={step} style={[look.width, { gap: 18 }]}>
+          <View key={title} style={[look.width, { gap: 18 }]}>
             <Rise side={side} style={{ alignItems: art ? "center" : "flex-start" }}>
               {art && tall && <Image source={art} style={{ width: 129, height: 90, marginBottom: 4 }} resizeMode="contain" accessible={false} />}
               {!!tag && <T size="strong" color="#16429a" maxFontSizeMultiplier={1.3}>{tag}</T>}

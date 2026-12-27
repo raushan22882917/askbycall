@@ -1,4 +1,4 @@
-import { PRIVATE } from "./form";
+import { joined, LONGEST_ANSWER, PRIVATE, type Box } from "./form";
 import { secretIn } from "./guard";
 
 // The parts of the knowledge base that need no database or network, so they can be tested.
@@ -51,6 +51,23 @@ export function trueFacts(found: { category: string; content: string }[], text: 
     if (!other || strict(fact) > strict(other)) once.set(same(fact.content), fact);
   }
   return { kept: [...once.values()], left_out: kept.length < found.length };
+}
+
+/** What may go into the boxes: only words and numbers of the person, each fact once, no code or password. A fact without a box counts as left out. */
+export function intoBoxes(found: { box: string; answer: string }[], boxes: Box[], text: string) {
+  const filled: Record<string, string> = {}, seen = new Set<string>();
+  let left_out = false;
+  for (const { box: key, answer } of found) {
+    const box = boxes.find((one) => one.key === key), [fact] = trueFacts([{ category: box?.category ?? "answers", content: answer.replace(/[\s.,;।]+$/u, "") }], text).kept;
+    const same = fact?.content.toLowerCase().replace(/[\p{P}\s]+/gu, " ").trim();
+    if (!box || !fact || fact.content.length > LONGEST_ANSWER) { left_out = true; continue; }
+    if (seen.has(same)) continue;
+    seen.add(same);
+    const both = joined(filled[key] ?? "", fact.content);
+    if (both === filled[key] && !both.toLowerCase().includes(fact.content.toLowerCase())) left_out = true;
+    filled[key] = both;
+  }
+  return { filled, left_out };
 }
 
 type Told = Pick<Fact, "category" | "content" | "permission" | "verification">;
