@@ -80,7 +80,7 @@ export default function RightNow() {
   const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   return (
-    <Flow title="Right now" onBack={leave} foot={phone && <><Notice text={note} /><Forward text={busy ? "Checking" : "Save"} onPress={save} disabled={busy} arrow={false} /></>}>
+    <Flow title="What Callers Hear" onBack={leave} foot={phone && <><Notice text={note} /><Forward text={busy ? "Checking" : "Save"} onPress={save} disabled={busy} arrow={false} /></>}>
       {!phone ? (note ? <><Notice text={note} /><Button text="Try again" onPress={() => { setNote(""); load(); }} /></> : <Waiting />) : (
         <>
           <T color={colors.text2}>When your AI answers a call for you, it says this first and then takes a message.</T>

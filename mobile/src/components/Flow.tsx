@@ -1,5 +1,5 @@
 import { Children, type ReactNode, type Ref } from "react";
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View, type ScrollViewInstance } from "react-native";
+import { Pressable, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View, type ScrollViewInstance } from "react-native";
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "./Icon";
@@ -65,11 +65,12 @@ export const Option = ({ icon, title, text, on, missing, onPress }: { /** Nothin
   </Press>
 );
 
+/** The whole row can be tapped, because a switch alone is small. */
 export const Toggle = ({ text, on, onChange }: { text: string; on: boolean; onChange: (on: boolean) => void }) => (
-  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 52, paddingVertical: 6 }}>
+  <Pressable accessibilityRole="switch" accessibilityLabel={text} accessibilityState={{ checked: on }} onPress={() => onChange(!on)} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 56, paddingVertical: 6 }}>
     <T style={{ flex: 1 }}>{text}</T>
-    <Switch accessibilityLabel={text} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={colors.white} value={on} onValueChange={onChange} />
-  </View>
+    <View pointerEvents="none" importantForAccessibility="no-hide-descendants"><Switch trackColor={{ true: colors.primary, false: colors.border }} thumbColor={colors.white} value={on} /></View>
+  </Pressable>
 );
 
 /** Rows that belong together share one card, with a thin line between them. */

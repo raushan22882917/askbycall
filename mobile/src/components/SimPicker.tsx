@@ -47,7 +47,8 @@ export function SimPicker({ value, onChange, error, centered }: { centered?: boo
   }
 
   if (state === "looking") return <Waiting />;
-  const typing = !!value?.id || state === "refused" || (state === "shown" && !sims?.length);
+  // A saved number is shown too when its SIM is not in this phone.
+  const typing = !!value || state === "refused" || (state === "shown" && !sims?.length);
   return (
     <View style={{ gap: 16 }}>
       {state === "ask" && (

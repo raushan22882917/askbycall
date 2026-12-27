@@ -60,7 +60,7 @@ export default function YourNumber() {
   const line = phone?.line;
   const changed = !!phone && (text.knowledge !== phone.knowledge || text.wishes !== phone.wishes);
   return (
-    <Flow title="Your calls" onBack={leave} foot={phone && <><Notice text={note || problem?.message} /><Forward text={busy ? "Please wait" : "Save"} onPress={save} disabled={busy || !changed} arrow={false} /></>}>
+    <Flow title="My Calls" onBack={leave} foot={phone && <><Notice text={note || problem?.message} /><Forward text={busy ? "Please wait" : "Save"} onPress={save} disabled={busy || !changed} arrow={false} /></>}>
       {!line ? (problem ? <><Notice text={problem.message} /><Button text="Try again" onPress={() => { setProblem(null); load(); }} /></> : <Waiting />) : (
         <>
           {/* This page can still be opened without them, so the number can always be disconnected. */}

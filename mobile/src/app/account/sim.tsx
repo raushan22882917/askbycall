@@ -7,7 +7,7 @@ import { colors, Notice, T } from "@/components/ui";
 import { explain, saveSim } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { tenDigits } from "@/lib/digits";
-import type { SimChoice } from "@/lib/sim";
+import { findSims, type SimChoice } from "@/lib/sim";
 import SimCalls from "../../../modules/simcalls";
 
 export default function MySim() {
@@ -20,6 +20,7 @@ export default function MySim() {
   async function save() {
     if (!me || !choice) return;
     if (!tenDigits(choice.phone)) return setError("Enter a 10 digit mobile number.");
+    if ((await findSims(false).catch(() => null))?.length && !choice.id) return setError("Tap your SIM above first.");
     setBusy(true);
     try {
       const { sim } = await saveSim(choice);

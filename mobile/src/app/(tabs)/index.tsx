@@ -6,7 +6,8 @@ import { STATUS } from "@/components/Assistant";
 import { box, Group } from "@/components/Flow";
 import { Icon, type IconName } from "@/components/Icon";
 import { ResultCard } from "@/components/ResultCard";
-import { ForwardCard } from "@/components/ForwardCard";
+import { useHomeForward } from "@/components/ForwardCard";
+import { ForwardMini, ForwardPanel } from "@/components/ForwardSwitch";
 import { StatusCard } from "@/components/StatusCard";
 import { Press, Rise } from "@/components/Motion";
 import { Skeleton } from "@/components/Skeleton";
@@ -41,6 +42,7 @@ function Dashboard() {
   const edge = useSafeAreaInsets();
   const { all, trouble, pulling, pull } = useOverview();
   const [hello, setHello] = useState(greet);
+  const forward = useHomeForward();
 
   useEffect(() => {
     const watcher = AppState.addEventListener("change", (now) => now === "active" && setHello(greet()));
@@ -62,8 +64,9 @@ function Dashboard() {
             <Image source={require("../../../assets/emblem.png")} style={{ width: 44, height: 44, marginLeft: -4 }} accessible={false} />
             <View style={{ flex: 1 }}>
               <T size="heading" maxFontSizeMultiplier={1.2} style={{ lineHeight: 27 }}>AskByCall</T>
-              <T size="small" maxFontSizeMultiplier={1.2} numberOfLines={1} color={colors.text2} style={{ fontSize: 13, lineHeight: 17 }}>Your Personal AI Calling Assistant</T>
+              <T size="small" maxFontSizeMultiplier={1.2} numberOfLines={1} color={colors.text2} style={{ fontSize: 13, lineHeight: 17 }}>AI Calling Assistant</T>
             </View>
+            {forward && <ForwardMini forward={forward} />}
             <Press deep={0.92} accessibilityRole="button" accessibilityLabel={waiting ? `Things to do, ${waiting}` : "Things to do"} onPress={() => router.navigate({ pathname: "/tasks", params: { show: "follow" } })} hitSlop={4} style={look.round}>
               <Icon name="bell" color={colors.text} size={22} />
               {waiting > 0 && <View style={look.unread} />}
@@ -86,7 +89,7 @@ function Dashboard() {
             <Helper art={require("../../../assets/robot-out.png")} title="AI Caller" text="Makes calls on your behalf to get things done." tag="Outgoing" tagIcon="out" tagColor={PURPLE} color={PURPLE} action="Create a Task" icon="plus" to={{ pathname: "/assistant/outgoing", params: { mode: "new" } }} back="linear-gradient(140deg, #e6defc 0%, #bfc3fb 100%)" />
           </Rise>
 
-          <ForwardCard />
+          {forward && <ForwardPanel forward={forward} />}
 
           {all?.settings.status !== undefined && <Rise at={2}><StatusCard status={all.settings.status} /></Rise>}
 
