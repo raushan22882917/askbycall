@@ -46,6 +46,7 @@ export function Onboarding() {
   const [needs] = useState(setupNeeds);
   const allow = useNeeds(needs);
   const [step, setStep] = useState(0);
+  const [side, setSide] = useState(0); // The next page comes from the right, an earlier one from the left.
   const [line, setLine] = useState<MyLine | null>(null);
   const [connected, setConnected] = useState(isConnected);
   const [voice, setVoice] = useState<AiVoice | null>(me?.ai_voice ?? null);
@@ -67,6 +68,7 @@ export function Onboarding() {
   useEffect(load, [load]);
   function go(to: number) {
     setNote("");
+    setSide(to < step ? -1 : 1);
     setStep(to);
     page.current?.scrollTo({ y: 0, animated: false });
   }
@@ -140,6 +142,7 @@ export function Onboarding() {
   const asking = line?.state === "none";
   // A phone or a SIM plan that cannot do a step must not lock the person out of the app.
   const finishing = <Forward text={wait || "Finish"} arrow={false} disabled={busy} onPress={() => void finish()} />;
+  const next = busy || (step !== 2 && !answers) ? undefined : [saveKind, saveBasics, () => go(3), savePreferences][step];
   const later = <Quiet color={BLUE} text="Do this later" disabled={busy || allow.asking} onPress={() => void finish()} />;
   const [foot, under] = [
     () => [<Forward key="kind" text={wait || "Continue"} disabled={busy || !answers} onPress={saveKind} />],
@@ -156,7 +159,7 @@ export function Onboarding() {
 
   return (
     <Modal animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => (step ? go(step - 1) : BackHandler.exitApp())}>
-      <SetupPage page={page} step={step} names={STEPS} {...TEXT[step]} onBack={step ? () => go(step - 1) : undefined} onLeave={step ? undefined : askOut} note={<Notice text={note} />} foot={foot} under={under}>
+      <SetupPage page={page} step={step} names={STEPS} side={side} {...TEXT[step]} onBack={step ? () => go(step - 1) : undefined} onNext={next} onLeave={step ? undefined : askOut} note={<Notice text={note} />} foot={foot} under={under}>
         {step === 0 && (edit ? <KindChoice {...edit} /> : loading)}
         {step === 1 && (!edit ? loading : (
           <>

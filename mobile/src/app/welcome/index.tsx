@@ -54,7 +54,7 @@ export default function Welcome() {
           <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/welcome/login", params: { mode: "login" } })} style={({ pressed }) => [look.login, pressed && { backgroundColor: colors.bg2 }]}>
             <T style={{ fontSize: 16 }}>Log In</T>
           </Pressable>
-          <Dots />
+          <Dots at={0} of={2} />
         </View>
       </ScrollView>
     </View>

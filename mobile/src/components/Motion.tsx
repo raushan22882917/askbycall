@@ -16,12 +16,12 @@ export function Press({ style, deep = 0.97, onPressIn, onPressOut, ...rest }: Om
   );
 }
 
-/** The parts of a page come in one after the other, once. Only the look moves: an entering animation would also hold on to the old height when the content changes meanwhile, and taps below it were lost. */
-export function Rise({ at = 0, style, children }: { at?: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+/** The parts of a page come in one after the other, once: from below, or with "side" from the right (1) or the left (-1). Only the look moves: an entering animation would also hold on to the old height when the content changes meanwhile, and taps below it were lost. */
+export function Rise({ at = 0, side = 0, style, children }: { at?: number; side?: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const still = useReducedMotion();
   const shown = useSharedValue(still ? 1 : 0);
   useEffect(() => { shown.set(withDelay(Math.min(at, 6) * 45, withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) }))); }, [at, shown]);
-  const come = useAnimatedStyle(() => ({ opacity: shown.get(), transform: [{ translateY: 14 * (1 - shown.get()) }] }));
+  const come = useAnimatedStyle(() => ({ opacity: shown.get(), transform: side ? [{ translateX: 56 * side * (1 - shown.get()) }] : [{ translateY: 14 * (1 - shown.get()) }] }));
   return <Animated.View style={[style, come]}>{children}</Animated.View>;
 }
 

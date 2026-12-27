@@ -20,7 +20,7 @@ export default function Steps() {
         <Image source={require("../../../assets/steps-waves.png")} style={{ position: "absolute", bottom: 0, width: "100%", height: 190 }} resizeMode="stretch" accessible={false} />
         <View style={{ flexGrow: 1, width: "100%", maxWidth: 480, alignSelf: "center", paddingHorizontal: 18, gap: 20 }}>
           <View style={{ minHeight: 48, justifyContent: "center" }}>
-            <Dots />
+            <Dots at={1} of={2} />
             <Pressable accessibilityRole="button" onPress={signUp} style={({ pressed }) => [look.skip, pressed && { backgroundColor: colors.bg2 }]}>
               <T color="#16429a" style={{ fontSize: 16 }}>Skip</T>
             </Pressable>

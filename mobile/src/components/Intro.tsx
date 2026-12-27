@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "./Icon";
 import { Press } from "./Motion";
@@ -21,9 +22,17 @@ export function Forward({ text, onPress, disabled, arrow = true, icon }: { text:
   );
 }
 
-export const Dots = () => (
-  <View accessible={false} style={{ flexDirection: "row", justifyContent: "center", gap: 10, paddingVertical: 4 }}>
-    {[colors.primary, "#cbe0fa", "#cbe0fa"].map((color, i) => <View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />)}
+/** The page the person is on is a long dot. */
+function Dot({ here, past }: { here: boolean; past: boolean }) {
+  const move = { duration: 260, reduceMotion: ReduceMotion.System };
+  const grow = useAnimatedStyle(() => ({ width: withTiming(here ? 28 : 8, move), backgroundColor: withTiming(here ? colors.primary : past ? "#7fb0f5" : "#c3dcfb", move) }));
+  return <Animated.View style={[{ height: 8, borderRadius: 4 }, grow]} />;
+}
+
+/** Page dots. "at" counts from 0. */
+export const Dots = ({ at, of, name }: { at: number; of: number; name?: string }) => (
+  <View accessible accessibilityLabel={`Page ${at + 1} of ${of}${name ? `, ${name}` : ""}`} style={{ flexDirection: "row", justifyContent: "center", gap: 8, paddingVertical: 6 }}>
+    {Array.from({ length: of }, (_, i) => <Dot key={i} here={i === at} past={i < at} />)}
   </View>
 );
 
