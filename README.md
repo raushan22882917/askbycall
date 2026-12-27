@@ -2,7 +2,7 @@
 
 [![AskByCall: finish the calls you keep avoiding](docs/askbycall.png)](https://askbycall.autobot360.com)
 
-Tell it the phone call you keep putting off. You check the plan, the AI has the conversation in a test call, and you get a report. No real phone rings yet when the AI calls for you.
+Tell it the phone call you keep putting off. You check the plan, the AI has the conversation in a test call, and you get a report. Real calls to your contacts are new and in early testing.
 
 **Live:** https://askbycall.autobot360.com  
 **Watch a call or try it, without an account:** https://askbycall.autobot360.com/demo  
@@ -73,7 +73,7 @@ These are test calls. Rao Clinic and Asha are made up.
 - **Sales and scam calls:** the AI Receptionist marks them, and makes no reminder or lead from them.
 - **Teach it with a photo:** the AI Receptionist reads your price list or menu from a photo or PDF. You check the text before it is saved.
 
-**When the AI calls for you, no real phone rings yet.** You watch a test call, or play the other person. Only the AI Receptionist can take real calls, for accounts with credit in the wallet.
+**Real calls to your contacts are new.** After you check the plan and say yes, the app can ring an Indian mobile number, now or at a set time, from 9 AM to 9 PM. It is built and tested without a real phone, and the first real calls are still to come. In a test call you watch, or play the other person, and no real phone rings. Real calls need credit in the wallet.
 
 Both assistants work in the browser on the Try it page, without an account, and in the Android app (`mobile/`). The website has no accounts: everything you save is in the app.
 

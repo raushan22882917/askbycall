@@ -42,7 +42,7 @@ const ASKS = [
   ["Courier", "Ask where my parcel is and when it will come"], ["Restaurant", "रविवार रात 8 बजे चार लोगों की जगह है क्या?"], ["Garage", "Is my bike ready, and how much is the bill?"], ["Landlord", "Paani ki problem kab theek hogi, pucho"],
 ];
 const QUESTIONS = [
-  ["Does it call real people?", "Not from this test version. In a test call you play the other person, and no real phone rings. Real calls need our approval first, because they cost money and the other person must agree."],
+  ["Does it call real people?", "This is new and in early testing. With the next update of the app, the AI can ring a contact of yours, now or at a time you set, but only after you check the plan and say yes. It rings Indian mobile numbers from 9 AM to 9 PM, and the call is paid from your wallet. In a test call no real phone rings."],
   ["Will the other person know it is an AI?", "Yes. It says so in its first sentence, and it never pretends to be human."],
   ["Can it pay or book for me?", "It never pays. It agrees to a booking only if you allowed that in the plan, and “done” appears only when the other person’s own words confirm it."],
   ["What does it tell people who call me?", "Only what you approved. For each note and each calendar event you choose who may hear it: everyone, trusted contacts, or nobody."],
@@ -83,7 +83,7 @@ export default async function Home() {
             <h1>Finish the calls you keep avoiding</h1>
             <p>Tell AskByCall who to call and what to ask. The AI does the talking in a test call and brings back the answer.</p>
             <div className="acts"><Download bytes={apk} /><Link href="/demo" className="pill soft"><CirclePlay size={18} strokeWidth={2} aria-hidden />Watch a test call</Link></div>
-            <p className="hint">Free for Android 7 or newer. No real phone rings yet.</p>
+            <p className="hint">Free for Android 7 or newer. Real calls are in early testing.</p>
           </div>
           <FriendsRight />
         </section>

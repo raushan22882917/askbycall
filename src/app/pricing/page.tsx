@@ -18,7 +18,7 @@ export default function Pricing() {
     return answered === rupees(0) ? asked : `${asked} read, ${known} read again, ${answered} written`;
   };
   const rows = [
-    ["A phone call to your AI number", "each started minute", rupees(((PRICES.agent + 2 * PRICES.phone) * times) / RUPEE)],
+    ["A phone call to your AI number, or a real call it makes for you", "each started minute", rupees(((PRICES.agent + 2 * PRICES.phone) * times) / RUPEE)],
     ["AI voice, when it speaks in the app", "1,000 letters", each("voice", 1000)],
     ["Listening to you in a call", "1 minute", each("ears", 60)],
     ["Writing down what you say in a box", "1 minute", each("dictate", 60)],
