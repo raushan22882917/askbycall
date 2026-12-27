@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Anek_Devanagari } from "next/font/google";
+import { Anek_Devanagari, Inter } from "next/font/google";
 import "./globals.css";
 
-// One family for both scripts, so Hindi and English sit together naturally.
-const anek = Anek_Devanagari({ subsets: ["latin", "devanagari"], axes: ["wdth"], variable: "--font-anek", display: "swap" });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+// Inter has no Hindi letters.
+const anek = Anek_Devanagari({ subsets: ["devanagari"], variable: "--font-anek", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://askbycall.autobot360.com"), // For the picture that is shown with a shared link.
@@ -14,11 +15,11 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
-export const viewport: Viewport = { themeColor: "#f2f6fe" };
+export const viewport: Viewport = { themeColor: "#ffffff" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={anek.variable}>
+    <html lang="en" className={`${inter.variable} ${anek.variable}`}>
       <body>{children}</body>
     </html>
   );

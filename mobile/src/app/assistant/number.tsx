@@ -11,7 +11,7 @@ import SimCalls from "../../../modules/simcalls";
 import { explain, Problem } from "@/lib/api";
 import { askForNumber, getReceptionist, leaveNumber, readPaper, teachReceptionist, type MyLine, type Receptionist } from "@/lib/assistant";
 
-/** Connect a real number and teach the AI. The website has the same page, with the same saved text. */
+/** Connect a real number and teach the AI. */
 export default function YourNumber() {
   const [phone, setPhone] = useState<Receptionist | null>(null);
   const [text, setText] = useState({ knowledge: "", wishes: "" });

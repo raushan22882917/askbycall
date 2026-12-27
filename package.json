@@ -18,22 +18,27 @@
     "dub:video": "node --env-file=.env.local scripts/dub-video.mjs"
   },
   "dependencies": {
-    "@sarvam/voice-agents-sdk": "0.0.42",
-    "firebase": "^13.5.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
     "jose": "^6.3.1",
+    "lucide-react": "^1.96.0",
     "next": "^16.5.3",
     "pg": "^8.23.1",
+    "radix-ui": "^1.10.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
+    "tailwind-merge": "^3.7.3",
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^20.19.43",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.188.0",
+    "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3"
   }

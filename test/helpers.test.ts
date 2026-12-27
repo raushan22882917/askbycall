@@ -5,7 +5,6 @@ import { finishReport } from "../src/lib/agents/outgoing";
 import { cleanPaper, openPaper } from "../src/lib/agents/paper";
 import { dictate, think } from "../src/lib/agents/speech";
 import type { OutgoingContext, Said } from "../src/lib/agents/types";
-import { cleanSteps } from "../src/lib/planner";
 import { BACKUP } from "../src/lib/sarvam";
 
 process.env.SARVAM_API_KEY = "test";
@@ -63,11 +62,4 @@ test("a file is known by its first bytes, not by its name", () => {
 test("tables become plain lines", () => {
   assert.equal(cleanPaper("# Asha Tailors\n| Work | Price |\n| --- | --- |\n| Blouse | ₹450 |"), "Asha Tailors\nWork, Price\nBlouse, ₹450");
   assert.equal(cleanPaper("<table><tr><th>Work</th><th>Price</th></tr><tr><td>Kurta &amp; pants</td><td>₹600</td></tr></table>"), "Work, Price\nKurta & pants, ₹600");
-});
-
-test("the day plan holds only real items, once, without made-up numbers", () => {
-  const items = [{ key: "r1", text: "Keep 200 rupees ready", detail: "due today", href: "/a" }, { key: "t1", text: "Call the dentist", detail: "call put off for 9 days", href: "/b" }];
-  const steps = cleanSteps({ first: [{ key: "t1", why: "It has waited 9 days.", start: "Pay 500 rupees." }, { key: "t1", why: "", start: "" }, { key: "x9", why: "", start: "" }, { key: "r1", why: "Due today.", start: "Put the money by the door." }] }, items, "2026-12-26");
-  assert.deepEqual(steps, [{ text: "Call the dentist", href: "/b", why: "It has waited 9 days.", start: "" }, { text: "Keep 200 rupees ready", href: "/a", why: "Due today.", start: "Put the money by the door." }]);
-  assert.deepEqual(cleanSteps(null, items, "2026-12-26"), []);
 });

@@ -1,25 +1,14 @@
 import Link from "next/link";
-import { logOut } from "@/app/actions";
 import { Logo } from "./Logo";
-import type { User } from "@/lib/session";
+import { Button } from "./ui/button";
 
-export function Header({ user }: { user: User | null }) {
+export function Header() {
   return (
     <header className="header wrap">
       <Link href="/" className="wordmark"><Logo /></Link>
       <nav aria-label="Main">
-        {user ? (
-          <>
-            <Link href="/dashboard" className="navlink">Dashboard</Link>
-            <form action={logOut}><button className="navlink">Log out</button></form>
-          </>
-        ) : (
-          <>
-            <Link href="/demo" className="navlink">Try it</Link>
-            <Link href="/login" className="navlink">Log in</Link>
-            <Link href="/signup" className="button">Sign up</Link>
-          </>
-        )}
+        <Link href="/demo" className="navlink">Watch a call</Link>
+        <Button variant="outline" asChild><Link href="/#app">Get the app</Link></Button>
       </nav>
     </header>
   );

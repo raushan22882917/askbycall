@@ -65,20 +65,19 @@ These are test calls. Rao Clinic and Asha are made up.
 - **One setup (Android app):** four short steps: phone access, your SIM, a female or male voice, and what the AI may tell callers. You can skip the last one.
 - **Knowledge Base (Android app):** teach your AI by talking, typing or adding a file. Dictate writes down your words, Document AI reads a PDF or photo, and 105B sorts it into six groups. You check each note and choose who may hear it: everyone, trusted contacts, ask me first, or private. The AI uses a note only after you approve it.
 - **Translate Call:** the AI talks to the other person in their language. After the call you read every line in your own language too.
-- **Practice call:** the AI practises the call you avoid with you. You play the other side. This one is in Hindi or English, and also works on the website.
+- **Practice call:** the AI practises the call you avoid with you. You play the other side. This one is in Hindi or English, in the Android app.
 - **Report:** a short summary, the answers in the other person's own words, and things to do. Details that do not match the words of the call are marked for you to check. A booking counts only when a second model agrees that the other person clearly said yes.
-- **Add to calendar and Share:** the report on the website puts the day and time in Google, Apple or Outlook calendar, or goes to someone as text. An entry says "Booked" only with proof, and "Test" for a test call.
+- **Add to calendar and Share:** the report on the Try it page puts the day and time in Google, Apple or Outlook calendar, or goes to someone as text. An entry says "Booked" only with proof, and "Test" for a test call.
 - **Sales and scam calls:** the AI Receptionist marks them, and makes no reminder or lead from them.
 - **Teach it with a photo:** the AI Receptionist reads your price list or menu from a photo or PDF. You check the text before it is saved.
-- **What should I do first?** An agent picks three from your open calls and reminders, with a first tiny step for each.
 
 **No real phone rings yet.** You watch a test call, or test both assistants by playing the other person.
 
-Both assistants work in the browser on the Try it page, without an account, and in the Android app (`mobile/`). The website also has accounts, the call list and the practice call.
+Both assistants work in the browser on the Try it page, without an account, and in the Android app (`mobile/`). The website has no accounts: everything you save is in the app.
 
 ## How it uses Sarvam
 
-Eleven Sarvam products, each with a real job. The first four are at work in the calls you can watch.
+Ten Sarvam products, each with a real job. The first four are at work in the calls you can watch.
 
 | Sarvam product | What it does here | Where you see it | Code |
 |---|---|---|---|
@@ -89,9 +88,8 @@ Eleven Sarvam products, each with a real job. The first four are at work in the 
 | **Saaras** (`saaras:v4`) | Turns speech into text and finds the language | AI Caller and AI Receptionist, when you speak | [`speech.ts`](src/lib/agents/speech.ts) |
 | **Dictate** | Turns a spoken request into clean text, without the ums and corrections | The **Speak** button of AI Caller | [`speech.ts`](src/lib/agents/speech.ts) |
 | **Token Factory** (`gemma4`) | The backup when 105B is busy, so a call does not break off | In "What Sarvam did", only when it had to help | [`sarvam.ts`](src/lib/sarvam.ts) |
-| **Document AI** | Reads a price list or menu from a photo or PDF | AI Receptionist, with an account | [`paper.ts`](src/lib/agents/paper.ts) |
-| **Managed Agents** | Picks what to do first from your open calls. Each session is deleted right after | Dashboard, with an account | [`planner.ts`](src/lib/planner.ts) |
-| **Voice Agents** | Practises the call with you | Practice call, with an account | [`usePracticeCall.ts`](src/components/usePracticeCall.ts) |
+| **Document AI** | Reads a price list or menu from a photo or PDF | AI Receptionist and Knowledge Base, in the app | [`paper.ts`](src/lib/agents/paper.ts) |
+| **Voice Agents** | Practises the call with you | Practice call, in the app | [`practice.ts`](src/lib/practice.ts) |
 | **Content Studio** (dubbing API) | Turned the English narrator of our demo video into Hindi. The voices in the calls are not dubbed | The [Hindi demo video](https://youtu.be/iEveBhF5RGI) | [`dub-video.mjs`](scripts/dub-video.mjs) |
 
 **What happens in one call**

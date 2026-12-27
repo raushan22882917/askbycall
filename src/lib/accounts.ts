@@ -62,27 +62,7 @@ export async function googleAccount({ googleId, email, name }: GooglePerson): Pr
     [name, email, googleId],
   );
   // Never joined to a password account: we do not check emails at sign-up, so someone else may have made that account.
-  return user ?? (await find()) ?? { message: "This email already has an account with a password. Log in with your password. Then you can connect Google in Settings on the website." };
-}
-
-/** Lets a person with a password also log in with Google. They prove both: the password of this account, and the Google account with the same email. */
-export async function connectGoogle(user: { id: string; email: string | null }, proof: unknown, password: unknown): Promise<Refused> {
-  const person = await readGoogleProof(proof);
-  return person ? linkGoogle(user, person, password) : { message: "Google did not answer. Please try again." };
-}
-
-export async function linkGoogle(user: { id: string; email: string | null }, person: GooglePerson, password: unknown): Promise<Refused> {
-  if (!user.email) return { message: "This account uses a mobile number." };
-  if (person.email !== user.email) return { message: `Choose the Google account ${user.email}. You chose ${person.email}.` };
-  if (await loginBlocked(user.email)) return { message: WAIT };
-  const [row] = await query<{ password_hash: string | null }>("select password_hash from users where id = $1", [user.id]);
-  if (!(await checkPassword(text(password).slice(0, 200), row?.password_hash))) return { errors: { password: "The password is not right. Google was not connected." } };
-  await loginSucceeded(user.email);
-  const [linked] = await query(
-    "update users set google_id = $2 where id = $1 and (google_id is null or google_id = $2) and not exists (select 1 from users where google_id = $2 and id <> $1) returning id",
-    [user.id, person.googleId],
-  );
-  return linked ? {} : { message: "This Google account already belongs to another AskByCall account." };
+  return user ?? (await find()) ?? { message: "This email already has an account with a password. Log in with your password." };
 }
 
 const NOT_CHECKED = "We could not check this number. Please ask for a new code.";

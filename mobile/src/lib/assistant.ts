@@ -71,7 +71,7 @@ export const deleteTalk = (id: string) => assistant("DELETE", `sessions/${id}`);
 export const addReminder = (id: string, content: string, due_on: string | null) => assistant("POST", `sessions/${id}/reminders`, { content, due_on });
 export const setReminder = (id: string, done: boolean) => assistant("POST", `reminders/${id}`, { done });
 
-/** The number the AI answers, and what the person taught it. The same data as on the website. */
+/** The number the AI answers, and what the person taught it. */
 export type MyLine = { state: "none" | "asked" } | { state: "ready"; number: string; /** Everyone uses this number. */ shared?: true };
 /** What callers hear right now. `until` is a moment, or null until it is changed. */
 export type Status = { text: string; until: string | null };

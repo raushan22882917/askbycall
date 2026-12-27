@@ -1,9 +1,9 @@
-import { finishPractice, noteConversation, prepareCard, startPractice } from "@/app/practice-actions";
+import { finishPractice, noteConversation, prepareCard, startPractice } from "@/lib/practice";
 import { changeSettings, checkLogin, chooseVoice, connectPhone, createAccount, enterWithGoogle, enterWithPhone, removeAccount, saveTask } from "@/lib/accounts";
 import { getSettings, saveKnowledge, saveStatus } from "@/lib/agents/sessions";
 import { query } from "@/lib/db";
 import { askForLine, expectJoin, leaveLine, myLine } from "@/lib/lines";
-import { appToken, currentUser, endSession, newToken, type User } from "@/lib/session";
+import { currentUser, endSession, newToken, type User } from "@/lib/session";
 import { isUuid, todayInIndia } from "@/lib/validate";
 
 // Everything the Android app needs. The voice address itself comes from /api/practice.
@@ -56,8 +56,7 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
   if (route === "POST phone") return reply(await enter(await enterWithPhone(body.proof, body.name)));
   if (route === "POST google") return reply(await enter(await enterWithGoogle(body.proof)));
 
-  // Only the app's own token counts here, never a browser cookie, so another website cannot use this.
-  const user = (await appToken()) ? await currentUser() : null;
+  const user = await currentUser();
   if (!user) return reply({ message: "Please log in again." }, 401);
 
   switch (route) {

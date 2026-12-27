@@ -1,6 +1,4 @@
-"use server";
-
-import { revalidatePath } from "next/cache";
+import "server-only";
 import { agentVariables, cleanCard, type Card } from "@/lib/card";
 import { oneAtATime, query } from "@/lib/db";
 import { belongsToCall } from "@/lib/interaction";
@@ -70,7 +68,7 @@ export async function startPractice(taskId: string, input: Card): Promise<Starte
   });
 }
 
-/** Saved as soon as the call connects, so the result is not lost if the page closes. */
+/** Saved as soon as the call connects, so the result is not lost if the app closes. */
 export async function noteConversation(callId: string, interactionId: string) {
   const user = await requireUser();
   if (!isUuid(callId)) return;
@@ -81,13 +79,13 @@ export async function noteConversation(callId: string, interactionId: string) {
 
 export type Finished = { result: Result; lines: Line[] };
 
-/** Marks the call as over, then reads the transcript from Sarvam. The browser's copy is never trusted. */
+/** Marks the call as over, then reads the transcript from Sarvam. The phone's copy is never trusted. */
 export async function finishPractice(callId: string): Promise<Finished | Problem> {
   const user = await requireUser();
   if (!isUuid(callId)) return { problem: "This practice call was not found." };
-  const [call] = await query<{ task_id: string; card: Card; interaction_id: string | null; result: Result | null; transcript: Line[] | null }>(
+  const [call] = await query<{ card: Card; interaction_id: string | null; result: Result | null; transcript: Line[] | null }>(
     `update practice_calls set ended_at = coalesce(ended_at, now()) where id = $1 and user_id = $2
-     returning task_id, card, interaction_id, result, transcript`,
+     returning card, interaction_id, result, transcript`,
     [callId, user.id],
   );
   if (!call) return { problem: "This practice call was not found." };
@@ -103,7 +101,6 @@ export async function finishPractice(callId: string): Promise<Finished | Problem
       ? decide(lines, await readTranscript(call.card, lines, user.language, todayInIndia()), call.card)
       : { status: "not_done", answer: "Nobody answered the AI, so there is no result.", why: null, proof: null, when: null, price: null, next_step: null };
     await query("update practice_calls set transcript = $1, result = $2 where id = $3", [JSON.stringify(lines), result, callId]);
-    revalidatePath(`/dashboard/calls/${call.task_id}`);
     return { result, lines };
   } catch (error) {
     console.error("Practice result failed:", error instanceof Error ? error.message : "unknown error");

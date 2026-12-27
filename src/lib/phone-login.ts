@@ -7,14 +7,6 @@ const project = () => (process.env.FIREBASE_PROJECT_ID ?? "").trim();
 /** Minutes a checked number stays good. Long enough to type a first name after the code. */
 const FRESH = 10;
 
-export type PhoneSetup = { projectId: string; apiKey: string };
-
-/** What the website needs to ask for a code. Both values are public. Null while phone login is not set up. */
-export function phoneSetup(): PhoneSetup | null {
-  const apiKey = (process.env.FIREBASE_WEB_API_KEY ?? "").trim();
-  return project() && apiKey ? { projectId: project(), apiKey } : null;
-}
-
 /** An Indian mobile number as +91 and ten digits, or null. */
 export function cleanPhone(value: unknown) {
   if (typeof value !== "string") return null;

@@ -3,6 +3,10 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // The website has no accounts any more. Old links lead home.
+  async redirects() {
+    return ["/login", "/signup", "/dashboard", "/dashboard/:path*"].map((source) => ({ source, destination: "/", permanent: false }));
+  },
   async headers() {
     return [
       {

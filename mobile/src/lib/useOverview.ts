@@ -12,7 +12,7 @@ export function useOverview() {
   const [pulling, setPulling] = useState(false);
   const load = useCallback(() => getOverview().then((found) => {
     setAll(found);
-    SimCalls?.setBusyUntil(busyEnd(found.settings.status)); // It may have been changed on the website.
+    SimCalls?.setBusyUntil(busyEnd(found.settings.status)); // It may have been changed on another phone.
     setTrouble("");
   }).catch((error) => setTrouble(explain(error).message)), []);
   useFocusEffect(useCallback(() => void load(), [load]));

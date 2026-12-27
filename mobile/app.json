@@ -3,7 +3,7 @@
     "name": "AskByCall",
     "slug": "askbycall",
     "scheme": "askbycall",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -20,6 +20,7 @@
     },
     "android": {
       "package": "com.autobot360.askbycall",
+      "versionCode": 2,
       "allowBackup": false,
       "permissions": [
         "android.permission.RECORD_AUDIO",

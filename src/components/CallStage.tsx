@@ -3,8 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { CallScene } from "./call-scene";
 
-/** Shows the 3D scene over the paper slip. Without WebGL, or with reduced motion, the slip stays. */
-export function CallStage({ children }: { children: React.ReactNode }) {
+// Each scene is loaded only when its place on the page is near.
+const SCENES = {
+  desk: () => import("./call-scene").then(({ createCallScene, LENGTH }) => ({ make: createCallScene, length: LENGTH })),
+  app: () => import("./app-scene").then(({ createAppScene, LENGTH }) => ({ make: createAppScene, length: LENGTH })),
+};
+
+/** Shows a 3D scene over a flat picture of the same thing. Without WebGL, or with reduced motion, the picture stays. */
+export function CallStage({ scene: name, children }: { scene: keyof typeof SCENES; children: React.ReactNode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const control = useRef<() => void>(undefined);
   const [mode, setMode] = useState<"slip" | "playing" | "finished">("slip");
@@ -55,15 +61,20 @@ export function CallStage({ children }: { children: React.ReactNode }) {
       visible = entry.isIntersecting;
       wake();
     }, { threshold: 0.35 });
+    const near = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      near.disconnect();
+      void load();
+    }, { rootMargin: "600px" });
     const sizer = new ResizeObserver(() => scene?.resize());
 
-    (async () => {
+    const load = async () => {
       try {
-        const module = await import("./call-scene");
-        const made = await module.createCallScene(target);
+        const { make, length: full } = await SCENES[name]();
+        const made = await make(target);
         if (gone) return made.dispose();
         scene = made;
-        length = module.LENGTH;
+        length = full;
         control.current = () => {
           const replay = time >= length;
           time = replay ? 0 : length;
@@ -77,20 +88,22 @@ export function CallStage({ children }: { children: React.ReactNode }) {
         addEventListener("pointermove", onPointer, { passive: true });
         target.addEventListener("webglcontextlost", onLost);
       } catch {
-        // No WebGL here. The slip already shows the same example.
+        // No WebGL here. The flat picture already shows the same example.
       }
-    })();
+    };
+    near.observe(target);
 
     return () => {
       gone = true;
       cancelAnimationFrame(frame);
+      near.disconnect();
       watcher.disconnect();
       sizer.disconnect();
       removeEventListener("pointermove", onPointer);
       target.removeEventListener("webglcontextlost", onLost);
       scene?.dispose();
     };
-  }, []);
+  }, [name]);
 
   return (
     <>

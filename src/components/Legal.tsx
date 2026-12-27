@@ -1,17 +1,15 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/session";
 import { Header } from "./Header";
 
 /** Privacy and Terms pages. The words must match what the app really does, and the short copy in mobile/src/app/welcome/legal.tsx. */
-export async function Legal({ title, parts }: { title: string; parts: readonly (readonly [string, string])[] }) {
-  const user = await currentUser();
+export function Legal({ title, parts }: { title: string; parts: readonly (readonly [string, string])[] }) {
   const email = process.env.SUPPORT_EMAIL;
   return (
     <>
-      <Header user={user} />
+      <Header />
       <main className="wrap legal">
         <h1>{title}</h1>
-        <p className="meta">AskByCall, last changed on 26 December 2026</p>
+        <p className="meta">AskByCall, last changed on 27 December 2026</p>
         {parts.map(([heading, text]) => (
           <section key={heading}>
             <h2>{heading}</h2>

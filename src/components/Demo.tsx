@@ -6,7 +6,6 @@ import type { SceneName } from "@/lib/agents/scenes";
 import type { Action, IncomingReport, Kind, OutgoingReport, Plan } from "@/lib/agents/types";
 import type { Job } from "@/lib/agents/work";
 import { todayInIndia } from "@/lib/validate";
-import { CARRIED_TASK } from "./carried";
 import { ask, hearNote, makePlan, Refused, useAssistantTalk, type Said, type Talked } from "./useAssistantTalk";
 import { ReportActions } from "./ReportActions";
 import { useWatch, type Part } from "./useWatch";
@@ -185,18 +184,7 @@ export function Demo({ languages, name }: { languages: [Language, string][]; nam
   const place = SCENES.find((one) => one.key === scene)?.place ?? contact;
   const you = mode === "watch" ? capital(place) : kind === "incoming" ? "The caller" : task?.plan.contact || "The other person";
 
-  // Words typed on the home page come along.
-  useEffect(() => {
-    try {
-      const carried = sessionStorage.getItem(CARRIED_TASK);
-      if (!carried) return () => stop.current();
-      setRequest(carried);
-      setScene("own");
-    } catch {
-      // Storage can be turned off.
-    }
-    return () => stop.current();
-  }, []);
+  useEffect(() => () => stop.current(), []);
 
   const explain = (error: unknown) => {
     setProblem(error instanceof Error && error.message ? error.message : "Something went wrong. Please try again.");

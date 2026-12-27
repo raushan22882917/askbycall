@@ -8,8 +8,8 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
  */
 export const LENGTH = 9.6;
 
-const INK = "#14213d";
-const STAMP = "#1d65e5";
+const INK = "#15191e";
+const STAMP = "#ff3d00";
 const TILT = THREE.MathUtils.degToRad(7);
 const PAPER = { w: 4.05, h: 4.05, px: 1200, py: 1200 };
 const MARK = { x: 880, y: 1010 }; // centre of the stamp mark on the paper, in texture pixels
@@ -22,9 +22,9 @@ const TALK: [string, string][] = [
 const LINE_TIMES = [2.7, 3.6, 4.5, 5.4];
 const HIT = 7.35;
 
-const clamp = (value: number) => Math.min(1, Math.max(0, value));
-const span = (t: number, from: number, to: number) => clamp((t - from) / (to - from));
-const smooth = (k: number) => k * k * (3 - 2 * k);
+export const clamp = (value: number) => Math.min(1, Math.max(0, value));
+export const span = (t: number, from: number, to: number) => clamp((t - from) / (to - from));
+export const smooth = (k: number) => k * k * (3 - 2 * k);
 
 function canvas(width: number, height: number) {
   const element = document.createElement("canvas");
@@ -112,7 +112,7 @@ function slip(font: string, anisotropy: number) {
     if (key === drawn) return;
     drawn = key;
     ctx.globalAlpha = 1;
-    ctx.fillStyle = "#fdfdff";
+    ctx.fillStyle = "#fffefc";
     ctx.fillRect(0, 0, PAPER.px, PAPER.py);
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle = INK;
@@ -124,10 +124,10 @@ function slip(font: string, anisotropy: number) {
     TALK.forEach(([who, line], i) => {
       const y = 344 + i * 146;
       ctx.globalAlpha = 1;
-      ctx.fillStyle = "#c5d7f3";
+      ctx.fillStyle = "#dfdfe7";
       ctx.fillRect(70, y + 52, PAPER.px - 140, 3);
       ctx.globalAlpha = shown[i];
-      ctx.fillStyle = "#294488";
+      ctx.fillStyle = "#4e5155";
       ctx.font = `400 40px ${font}`;
       ctx.fillText(who, 70, y - 38);
       ctx.fillStyle = INK;
@@ -153,9 +153,9 @@ function slip(font: string, anisotropy: number) {
   return { texture, draw };
 }
 
-function buildPhone() {
+export function buildPhone() {
   const phone = new THREE.Group();
-  const shell = new THREE.MeshPhysicalMaterial({ color: "#1d5fd6", roughness: 0.34, clearcoat: 0.55, clearcoatRoughness: 0.22 });
+  const shell = new THREE.MeshPhysicalMaterial({ color: "#f02e00", roughness: 0.34, clearcoat: 0.55, clearcoatRoughness: 0.22 });
   const cast = (mesh: THREE.Mesh) => {
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;
@@ -180,7 +180,7 @@ function buildPhone() {
   phone.add(face);
 
   const [labels, ctx] = canvas(768, 1024);
-  ctx.fillStyle = "#f8f9fd";
+  ctx.fillStyle = "#fbfaf8";
   ctx.fillRect(0, 0, 768, 1024);
   ctx.fillStyle = INK;
   ctx.font = "600 122px system-ui, sans-serif";
@@ -190,7 +190,7 @@ function buildPhone() {
   const labelMap = new THREE.CanvasTexture(labels);
   labelMap.colorSpace = THREE.SRGBColorSpace;
   labelMap.anisotropy = 8;
-  const plastic = new THREE.MeshStandardMaterial({ color: "#f8f9fd", roughness: 0.45 });
+  const plastic = new THREE.MeshStandardMaterial({ color: "#fbfaf8", roughness: 0.45 });
   const top = new THREE.MeshStandardMaterial({ map: labelMap, roughness: 0.45 });
   const keyShape = new RoundedBoxGeometry(0.33, 0.12, 0.23, 4, 0.045);
   for (let i = 0; i < 12; i++) {
@@ -209,7 +209,7 @@ function buildPhone() {
   }
   const screen = new THREE.Mesh(
     new RoundedBoxGeometry(1.2, 0.05, 0.46, 4, 0.024),
-    new THREE.MeshPhysicalMaterial({ color: "#c5d7f3", roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }),
+    new THREE.MeshPhysicalMaterial({ color: "#2a2f36", roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }),
   );
   screen.position.set(0, 0.01, -0.58);
   face.add(screen);
@@ -240,7 +240,7 @@ function buildPhone() {
   }
   phone.add(handset);
 
-  const cord = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: "#294488", roughness: 0.5 }));
+  const cord = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: "#15191e", roughness: 0.5 }));
   cord.castShadow = true;
   phone.add(cord);
   const plug = new THREE.Vector3(-1.3, 0.16, 0.62);
@@ -281,7 +281,7 @@ function buildStamp() {
   const stamp = new THREE.Group();
   const grain = woodTexture();
   const wood = new THREE.MeshPhysicalMaterial({ map: grain, roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.18, bumpMap: grain, bumpScale: 0.6 });
-  const rubber = new THREE.Mesh(new RoundedBoxGeometry(1.32, 0.09, 0.68, 3, 0.02), new THREE.MeshStandardMaterial({ color: "#14213d", roughness: 0.85 }));
+  const rubber = new THREE.Mesh(new RoundedBoxGeometry(1.32, 0.09, 0.68, 3, 0.02), new THREE.MeshStandardMaterial({ color: "#15191e", roughness: 0.85 }));
   rubber.position.y = 0.045;
   const block = new THREE.Mesh(new RoundedBoxGeometry(1.42, 0.26, 0.78, 5, 0.05), wood);
   block.position.y = 0.22;
@@ -304,12 +304,20 @@ function buildStamp() {
   return stamp;
 }
 
+/** Moves the camera a little toward the pointer. Returns false once it has settled. */
+export function follow(eye: { x: number; y: number }, x: number, y: number) {
+  const dx = x - eye.x;
+  const dy = y - eye.y;
+  if (Math.abs(dx) + Math.abs(dy) < 0.002) return false;
+  eye.x += dx * 0.06;
+  eye.y += dy * 0.06;
+  return true;
+}
+
 export type CallScene = { seek(time: number): void; look(x: number, y: number): boolean; resize(): void; dispose(): void };
 
-export async function createCallScene(target: HTMLCanvasElement): Promise<CallScene> {
-  const font = getComputedStyle(document.body).fontFamily;
-  await Promise.all([400, 500, 700, 800].map((weight) => document.fonts.load(`${weight} 50px ${font}`, "Rao हो गया")));
-
+/** The renderer, soft room light and sun that both scenes share. */
+export function studio(target: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas: target, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -335,7 +343,30 @@ export async function createCallScene(target: HTMLCanvasElement): Promise<CallSc
   sun.shadow.bias = -0.0004;
   scene.add(sun);
 
-  const table = new THREE.Mesh(new THREE.CircleGeometry(4.8, 48), new THREE.ShadowMaterial({ color: "#14213d", opacity: 0.2 }));
+  const clear = () => {
+    scene.traverse((part) => {
+      if (!(part instanceof THREE.Mesh)) return;
+      part.geometry.dispose();
+      for (const material of [part.material].flat() as THREE.MeshStandardMaterial[]) {
+        material.map?.dispose();
+        material.bumpMap?.dispose();
+        material.dispose();
+      }
+    });
+    sun.shadow.map?.dispose();
+    environment.dispose();
+    renderer.dispose();
+  };
+  return { renderer, scene, clear };
+}
+
+export async function createCallScene(target: HTMLCanvasElement): Promise<CallScene> {
+  const font = getComputedStyle(document.body).fontFamily;
+  await Promise.all([400, 500, 700, 800].map((weight) => document.fonts.load(`${weight} 50px ${font}`, "Rao हो गया")));
+
+  const { renderer, scene, clear } = studio(target);
+
+  const table = new THREE.Mesh(new THREE.CircleGeometry(4.8, 48), new THREE.ShadowMaterial({ color: "#15191e", opacity: 0.2 }));
   table.rotation.x = -Math.PI / 2;
   table.receiveShadow = true;
   scene.add(table);
@@ -428,29 +459,8 @@ export async function createCallScene(target: HTMLCanvasElement): Promise<CallSc
       now = time;
       render();
     },
-    /** Eases the camera toward the pointer. Returns false once it has settled. */
-    look(x, y) {
-      const dx = x - eye.x;
-      const dy = y - eye.y;
-      if (Math.abs(dx) + Math.abs(dy) < 0.002) return false;
-      eye.x += dx * 0.06;
-      eye.y += dy * 0.06;
-      return true;
-    },
+    look: (x, y) => follow(eye, x, y),
     resize,
-    dispose() {
-      scene.traverse((part) => {
-        if (!(part instanceof THREE.Mesh)) return;
-        part.geometry.dispose();
-        for (const material of [part.material].flat() as THREE.MeshStandardMaterial[]) {
-          material.map?.dispose();
-          material.bumpMap?.dispose();
-          material.dispose();
-        }
-      });
-      sun.shadow.map?.dispose();
-      environment.dispose();
-      renderer.dispose();
-    },
+    dispose: clear,
   };
 }
