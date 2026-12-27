@@ -22,6 +22,8 @@ export function Flow({ title, onBack, side, foot, page, children }: { title: str
           {children}
         </View>
       </ScrollView>
+      {/* The page scrolls behind the clock and the battery sign, so they stay readable. */}
+      <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: edge.top, backgroundColor: colors.bg }} />
       <View style={{ width: "100%", maxWidth: 640, alignSelf: "center", gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: Math.max(edge.bottom, 12) + 4 }}>{foot}</View>
     </KeyboardAvoidingView>
   );

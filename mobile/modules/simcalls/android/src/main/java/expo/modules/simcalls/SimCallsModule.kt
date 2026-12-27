@@ -10,6 +10,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.telecom.TelecomManager
+import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -51,8 +53,13 @@ class SimCallsModule : Module() {
     Function("isForwarded") { CallList(context).forwarded }
     Function("setForwarded") { on: Boolean -> CallList(context).forwarded = on }
     Function("sims") {
-      val manager = context.getSystemService(TelecomManager::class.java)
-      sims().mapIndexed { i, sim -> mapOf("id" to sim.id, "name" to "SIM ${i + 1}, ${manager.getPhoneAccount(sim)?.label ?: "unknown"}") }
+      // The name comes from the SIM itself. Asking Telecom for it needs one more permission, READ_PHONE_NUMBERS.
+      val cards = if (may(Manifest.permission.READ_PHONE_STATE)) runCatching { context.getSystemService(SubscriptionManager::class.java).activeSubscriptionInfoList }.getOrNull().orEmpty() else emptyList()
+      sims().mapIndexed { i, sim ->
+        val number = if (Build.VERSION.SDK_INT >= 30) runCatching { context.getSystemService(TelephonyManager::class.java).getSubscriptionId(sim) }.getOrNull() else sim.id.toIntOrNull()
+        val card = cards.find { it.subscriptionId == number }
+        mapOf("id" to sim.id, "name" to "SIM ${(card?.simSlotIndex ?: i) + 1}${card?.carrierName?.takeIf { it.isNotBlank() }?.let { ", $it" } ?: ""}")
+      }
     }
     // The phone sends the code to the phone company and shows its answer. The person does not need to press call again.
     Function("dialCode") { code: String, sim: String ->

@@ -36,7 +36,7 @@ export function Onboarding() {
 
   const load = useCallback(() => { getReceptionist().then((found) => setLine(found.line)).catch((error) => setNote(explain(error).message)); }, []);
   useEffect(load, [load]);
-  const know = useCallback(({ facts }: Knowledge) => setTaught(facts.some(({ verification }) => verification === "verified")), []);
+  const know = useCallback(({ facts, contacts }: Knowledge) => setTaught(contacts.length > 0 || facts.some(({ verification }) => verification === "verified")), []);
 
   function go(to: number) {
     setNote("");
