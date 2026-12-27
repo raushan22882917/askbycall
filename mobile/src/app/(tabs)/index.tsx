@@ -9,6 +9,7 @@ import { ResultCard } from "@/components/ResultCard";
 import { useHomeForward } from "@/components/ForwardCard";
 import { ForwardMini, ForwardPanel } from "@/components/ForwardSwitch";
 import { StatusCard } from "@/components/StatusCard";
+import { WalletCard } from "@/components/WalletCard";
 import { Press, Rise } from "@/components/Motion";
 import { Skeleton } from "@/components/Skeleton";
 import { BAR, colors, Notice, T } from "@/components/ui";
@@ -90,6 +91,8 @@ function Dashboard() {
           </Rise>
 
           {forward && <ForwardPanel forward={forward} />}
+
+          <WalletCard />
 
           {all?.settings.status !== undefined && <Rise at={2}><StatusCard status={all.settings.status} /></Rise>}
 

@@ -67,7 +67,7 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
     }
     case "POST receptionist": return reply(await saveKnowledge(user, { knowledge: body.knowledge, wishes: body.wishes }));
     case "POST status": return reply(await saveStatus(user, { text: body.text, minutes: body.minutes }));
-    case "POST line": await askForLine(user); return reply({ line: await myLine(user) });
+    case "POST line": return reply((await askForLine(user)) ?? { line: await myLine(user) });
     case "DELETE line": await leaveLine(user); return reply({ line: await myLine(user) });
     case "POST join": return reply(await expectJoin(user));
     case "GET wallet": return reply(await getWallet(user));

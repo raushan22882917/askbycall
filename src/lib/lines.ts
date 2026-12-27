@@ -9,7 +9,7 @@ import { readLines, type Call } from "./phone";
 import { callerDigits, onlyOne, type SharedCall } from "./router";
 import { hash, type User } from "./session";
 import { used } from "./wallet/meter";
-import { metered } from "./wallet/wallet";
+import { EMPTY, hasCredit, metered } from "./wallet/wallet";
 
 // Connects real phone numbers to people. With SHARED_LINE everyone uses one number. Without it, each person has a number of their own.
 // Each number has its own copy of the Sarvam agent, because Sarvam does not tell us at the start which number was dialled.
@@ -19,17 +19,30 @@ const LOCK = 7003;
 /** The name of the line that everyone shares. Empty means there is none. */
 const sharedLine = () => (lines().has(process.env.SHARED_LINE ?? "") ? process.env.SHARED_LINE! : null);
 
-export type MyLine = { state: "none" | "asked" } | { state: "ready"; number: string; /** Everyone uses this number, so the person's phone must tell us which calls are theirs. */ shared?: true };
+export type MyLine = { state: "none" | "asked" } | { state: "ready"; number: string; /** Everyone uses this number, so the person's phone must tell us which calls are theirs. */ shared?: true; /** The wallet has no credit, so the AI takes no calls. */ empty?: true };
 
 export async function myLine(user: User): Promise<MyLine> {
   const shared = sharedLine();
-  if (shared) return { state: "ready", number: lines().get(shared)!, shared: true };
+  const empty = (await hasCredit(user)) ? {} : { empty: true as const };
+  if (shared) return { state: "ready", number: lines().get(shared)!, shared: true, ...empty };
   const [row] = await query<{ line: string | null }>("select line from phone_lines where user_id = $1", [user.id]);
   const number = row?.line && lines().get(row.line);
-  return number ? { state: "ready", number } : { state: row ? "asked" : "none" };
+  return number ? { state: "ready", number, ...empty } : { state: row ? "asked" : "none" };
 }
 
-export const askForLine = (user: User) => query("insert into phone_lines (user_id) values ($1) on conflict do nothing", [user.id]);
+/** Gives the person a free number at once. Only credit in the wallet is needed. If every number is taken, they wait and can ask again. */
+export async function askForLine(user: User) {
+  if (!(await hasCredit(user))) return EMPTY;
+  if (sharedLine()) return null; // Everyone already has it.
+  await oneAtATime(LOCK, async (run) => {
+    await run("insert into phone_lines (user_id) values ($1) on conflict do nothing", [user.id]);
+    const taken = new Set((await run<{ line: string }>("select line from phone_lines where line is not null")).map(({ line }) => line));
+    const free = [...lines().keys()].find((name) => name !== sharedLine() && !taken.has(name));
+    // A line that is no longer in the settings is replaced too.
+    if (free) await run("update phone_lines set line = $2, given_at = now() where user_id = $1 and (line is null or not (line = any($3)))", [user.id, free, [...lines().keys()]]);
+  });
+  return null;
+}
 /** Gives the number back. From then on nobody's settings are used on it. */
 export const leaveLine = (user: User) => query("delete from phone_lines where user_id = $1", [user.id]);
 
@@ -37,6 +50,7 @@ export const leaveLine = (user: User) => query("delete from phone_lines where us
 export async function expectJoin(user: User) {
   const line = await myLine(user);
   if (line.state !== "ready") return { problem: "Connect a number first." };
+  if (line.empty) return EMPTY;
   if (line.shared) {
     if (!user.phone) return { problem: "Add your mobile number to your account first. Then the AI knows that the call is yours." };
     await query("update users set join_until = now() + interval '5 minutes' where id = $1", [user.id]);
@@ -59,6 +73,7 @@ export async function settingsForCall(line: string) {
   if (!lines().has(line)) return null;
   if (line === sharedLine()) return NOBODY;
   const [user] = await findUser(line);
+  if (user && !(await hasCredit(user))) return NOBODY;
   if (user && (await takeJoin(line))) return joinedBy(user);
   return answerFor(user);
 }
@@ -128,7 +143,7 @@ export async function settingsForSharedCall(line: string, call: SharedCall) {
     await new Promise((done) => setTimeout(done, 700));
     owner = await whoseCall(call);
   }
-  if (!owner) return NOBODY;
+  if (!owner || !(await hasCredit(owner.user))) return NOBODY;
   await query("delete from shared_calls where started_at < now() - interval '7 days'");
   await query("insert into shared_calls (interaction_id, caller, user_id, joined) values ($1, $2, $3, $4) on conflict (interaction_id) do nothing", [call.id, call.caller && scrambled(call.caller), owner.user.id, owner.joined]);
   return owner.joined ? joinedBy(owner.user) : answerFor(owner.user, call.caller);
@@ -155,7 +170,8 @@ export async function saveCall(call: Call) {
   const line = [...lines()].find(([, number]) => number === call.to)?.[0];
   const shared = line && line === sharedLine() ? await knownCall({ id: call.interaction, caller: callerDigits(call.from) }, call.started, 120) : null;
   const [user] = shared ? [shared] : line && line !== sharedLine() ? await findUser(line) : [];
-  if (!user) return null;
+  // Without credit the AI knew nothing on this call and took no message, so there is nothing to save or charge. This call itself is charged below.
+  if (!user || !(await hasCredit(user))) return null;
   const context = { name: user.first_name, reader: user.language, ...(await settingsFor(user, call.from)), from: call.from };
   // In a joined call the number is the person's own, so it must not become a caller or a lead.
   const [joined] = shared ? [shared.joined || null] : await query("select 1 from phone_lines where user_id = $1 and joined_at between $2::timestamptz - interval '2 minutes' and $2::timestamptz + interval '2 minutes'", [user.id, call.started]);

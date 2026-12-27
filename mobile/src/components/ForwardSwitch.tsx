@@ -1,7 +1,8 @@
+import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, Image, PermissionsAndroid, Pressable, StyleSheet, Switch, View } from "react-native";
 import { explain } from "@/lib/api";
-import { askForNumber, getReceptionist, leaveNumber, type MyLine } from "@/lib/assistant";
+import { askForNumber, leaveNumber, type MyLine } from "@/lib/assistant";
 import { forwardingCodes, STOP } from "@/lib/forwarding";
 import { letItTell } from "@/lib/watch";
 import SimCalls, { type Sim } from "../../modules/simcalls";
@@ -28,7 +29,6 @@ function useForwarding({ number, shared }: { number: string; shared: boolean }) 
   const [asking, setAsking] = useState(false); // The phone has shown its answer, and only the person can see it.
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
-  const codes = forwardingCodes(number);
 
   function keep(yes: boolean) {
     SimCalls?.setForwarded(yes);
@@ -36,13 +36,13 @@ function useForwarding({ number, shared }: { number: string; shared: boolean }) 
     setAsking(false);
   }
 
-  async function run(what: "on" | "off") {
-    const code = what === "off" ? STOP : codes?.on;
+  async function run(what: "on" | "off", to = number, tells = shared) {
+    const code = what === "off" ? STOP : forwardingCodes(to)?.on;
     if (!SimCalls || !code) return setNote("This phone cannot be connected yet.");
     setBusy(true);
     setNote("");
     try {
-      const missing = what === "on" && shared ? await letItTell() : "";
+      const missing = what === "on" && tells ? await letItTell() : "";
       if (missing) return setNote(missing);
       const answers = await PermissionsAndroid.requestMultiple(PHONE);
       if (PHONE.some((name) => answers[name] !== "granted")) return setNote("Allow Phone for AskByCall. It is used only to switch forwarding on and off. If Android does not ask again, open your phone’s settings.");
@@ -70,20 +70,20 @@ function useForwarding({ number, shared }: { number: string; shared: boolean }) 
   const pick = (id: string) => { setNote(""); setSim(id); SimCalls?.setChosenSim(id); };
   /** Reads again what another page may have changed. */
   const refresh = () => { setConnected(isConnected()); setSim(SimCalls?.chosenSim() ?? ""); setAsking(false); setNote(""); };
-  return { connected, sims, sim, pick, asking, busy, note, turnOn: () => void run("on"), askOff, answer, refresh };
+  return { connected, sims, sim, pick, asking, busy, note, turnOn: (to?: string, tells?: boolean) => void run("on", to, tells), askOff, answer, refresh };
 }
 
 /** What the switch shows and does. Home shows it twice, in the header and as a card, so both use the same state. */
 export function useForward(line: MyLine | null, onLine: (line: MyLine) => void) {
-  const ready = line?.state === "ready", shared = ready && !!line.shared;
+  const ready = line?.state === "ready", shared = ready && !!line.shared, empty = ready && !!line.empty;
   const phone = useForwarding({ number: ready ? line.number : "", shared });
   const { asking, connected, busy, note, turnOn, askOff, answer } = phone;
   const [sending, setSending] = useState(false);
   const [wrong, setWrong] = useState("");
-  const send = (what: () => Promise<MyLine>) => {
+  const send = (what: () => Promise<MyLine>, then?: (line: MyLine) => void) => {
     setSending(true);
     setWrong("");
-    void what().then(onLine).catch((error) => setWrong(explain(error).message)).finally(() => setSending(false));
+    void what().then((line) => { onLine(line); return line; }).then(then).catch((error) => setWrong(explain(error).message)).finally(() => setSending(false));
   };
   // The phone may still forward calls when the line was taken back, so it can always be switched off.
   const waiting = line?.state === "asked" && !connected;
@@ -92,43 +92,47 @@ export function useForward(line: MyLine | null, onLine: (line: MyLine) => void) 
   const tap = () => {
     if (asking) return Alert.alert("Is call forwarding on?", "Your phone has just shown a message about it.", [{ text: "No", style: "cancel", onPress: () => answer(false) }, { text: "Yes", onPress: () => answer(true) }]);
     if (connected) return askOff();
+    if (empty) return Alert.alert("No credit in your wallet", "Your AI answers calls only when your wallet has credit.", [{ text: "Not now", style: "cancel" }, { text: "Open wallet", onPress: () => router.push("/account/wallet") }]);
     if (ready) return turnOn();
-    if (!waiting) return send(askForNumber);
-    Alert.alert("Waiting for approval", "We check each request ourselves, because real calls cost money. After that, you can switch this on.", [
-      { text: "Cancel request", style: "destructive", onPress: () => send(leaveNumber) },
-      { text: "Check again", onPress: () => send(async () => (await getReceptionist()).line) },
+    // One tap gets a number and switches forwarding on.
+    const get = () => send(askForNumber, (found) => { if (found.state === "ready" && !found.empty) turnOn(found.number, !!found.shared); });
+    if (!waiting) return get();
+    Alert.alert("All numbers are in use", "Your AI needs a free number to answer your calls. Please check again later.", [
+      { text: "Stop waiting", style: "destructive", onPress: () => send(leaveNumber) },
+      { text: "Check again", onPress: get },
       { text: "OK", style: "cancel" },
     ]);
   };
-  const text = sending || busy ? "Please wait" : asking ? "Look at what your phone says." : connected ? "On. Calls you miss or decline go to your AI."
-    : waiting ? "Your request is sent. We check each one ourselves, because real calls cost money. After that, you can switch this on."
-    : ready ? "Off. Only your phone rings." : "Off. Real calls need our approval first. Switch this on to ask for it.";
-  return { ...phone, shared, waiting, on, still, tap, text, note: wrong || note, refresh: () => { phone.refresh(); setWrong(""); } };
+  const text = sending || busy ? "Please wait" : asking ? "Look at what your phone says." : connected && empty ? "Your wallet has no credit, so your AI takes no messages. Switch this off, or callers reach an AI that cannot help them."
+    : connected ? "On. Calls you miss or decline go to your AI."
+    : waiting ? "All numbers are in use now. Tap to check again."
+    : empty ? "Off. Your wallet has no credit." : "Off. Only your phone rings.";
+  return { ...phone, shared, empty, waiting, on, still, tap, text, note: wrong || note, refresh: () => { phone.refresh(); setWrong(""); } };
 }
 export type Forward = ReturnType<typeof useForward>;
 
 /** The switch in the header of Home: the AI slides to the right while it takes the missed calls. */
-export const ForwardMini = ({ forward: { on, connected, waiting, still, tap, text } }: { forward: Forward }) => (
-  <Press deep={0.92} accessibilityRole={waiting ? "button" : "switch"} accessibilityLabel={waiting ? `${FORWARD}, waiting for approval` : FORWARD} accessibilityHint={text} accessibilityState={waiting ? { busy: still } : { checked: on, disabled: still }} disabled={still} onPress={tap} hitSlop={6}
-    style={[look.track, connected && { backgroundColor: "#16915a" }, on && !connected && { backgroundColor: colors.primary }, waiting && { backgroundColor: "#fbe3bd" }, still && { opacity: 0.6 }]}>
-    {on && <View style={look.sign}><Icon name={connected ? "tick" : "question"} size={16} color={colors.white} /></View>}
+export const ForwardMini = ({ forward: { on, connected, empty, waiting, still, tap, text } }: { forward: Forward }) => (
+  <Press deep={0.92} accessibilityRole={waiting ? "button" : "switch"} accessibilityLabel={waiting ? `${FORWARD}, waiting for a free number` : FORWARD} accessibilityHint={text} accessibilityState={waiting ? { busy: still } : { checked: on, disabled: still }} disabled={still} onPress={tap} hitSlop={6}
+    style={[look.track, connected && { backgroundColor: empty ? colors.errorText : "#16915a" }, on && !connected && { backgroundColor: colors.primary }, waiting && { backgroundColor: "#fbe3bd" }, still && { opacity: 0.6 }]}>
+    {on && <View style={look.sign}><Icon name={connected ? (empty ? "minus" : "tick") : "question"} size={16} color={colors.white} /></View>}
     <Image source={require("../../assets/robot-round.png")} style={[look.thumb, on ? { right: 3 } : { left: 3 }]} accessible={false} />
     {!on && <View style={[look.sign, { left: undefined, right: 5 }]}><Icon name={waiting ? "clock" : "call"} size={16} color={waiting ? AMBER : colors.primary} /></View>}
   </Press>
 );
 
-/** One switch for "missed calls go to my AI". The setup and My Calls use it like this. Without our approval, switching it on asks for that first. */
+/** One switch for "missed calls go to my AI". The setup and My Calls use it like this. Without a number, switching it on gets one first. */
 export function ForwardSwitch({ line, onLine, more }: { line: MyLine; onLine: (line: MyLine) => void; more?: boolean }) {
   return <ForwardPanel forward={useForward(line, onLine)} more={more} />;
 }
 
 export function ForwardPanel({ forward, more }: { forward: Forward; /** When the AI takes a call, and what it costs. */ more?: boolean }) {
-  const { sims, sim, pick, asking, connected, waiting, on, still, tap, text, note, shared, answer } = forward;
+  const { sims, sim, pick, asking, connected, empty, waiting, on, still, tap, text, note, shared, answer } = forward;
   return (
     <View style={[box.card, { gap: 12 }]}>
       {/* The whole row can be tapped, because a switch alone is small. */}
-      <Pressable accessibilityRole={waiting ? "button" : "switch"} accessibilityLabel={waiting ? `${FORWARD}, waiting for approval` : FORWARD} accessibilityHint={text} accessibilityState={waiting ? { busy: still } : { checked: on, disabled: still }} disabled={still} onPress={tap} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 }}>
-        <View style={[box.badge, connected && { backgroundColor: "#d3f2e5" }]}><Icon name={connected ? "tick" : waiting ? "clock" : "call"} color={connected ? "#0f7a4c" : colors.primary} /></View>
+      <Pressable accessibilityRole={waiting ? "button" : "switch"} accessibilityLabel={waiting ? `${FORWARD}, waiting for a free number` : FORWARD} accessibilityHint={text} accessibilityState={waiting ? { busy: still } : { checked: on, disabled: still }} disabled={still} onPress={tap} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 }}>
+        <View style={[box.badge, connected && { backgroundColor: empty ? "#fde3e6" : "#d3f2e5" }]}><Icon name={connected ? (empty ? "minus" : "tick") : waiting ? "clock" : "call"} color={connected ? (empty ? colors.errorText : "#0f7a4c") : colors.primary} /></View>
         <T size="strong" style={{ flex: 1 }}>{FORWARD}</T>
         {/* A locked switch looks broken, so it is not shown while the request waits. */}
         {waiting ? <View style={look.pill}><Icon name="clock" size={16} color={AMBER} /><T size="strong" maxFontSizeMultiplier={1.2} color={AMBER} style={{ fontSize: 14, lineHeight: 19 }}>Waiting</T></View> : <View pointerEvents="none" importantForAccessibility="no-hide-descendants"><Switch trackColor={{ true: colors.primary, false: colors.border }} thumbColor={colors.white} value={on} disabled={still} /></View>}

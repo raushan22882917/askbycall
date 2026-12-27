@@ -4,6 +4,7 @@ import { Alert, Image, RefreshControl, StyleSheet, View } from "react-native";
 import { box } from "@/components/Flow";
 import { Icon, type IconName } from "@/components/Icon";
 import { Bell } from "@/components/Top";
+import { credit, useWallet } from "@/components/WalletCard";
 import { Press } from "@/components/Motion";
 import { colors, Notice, Page, Rule, T, Waiting } from "@/components/ui";
 import { explain, logOut } from "@/lib/api";
@@ -18,6 +19,7 @@ const edit = () => router.push("/account/edit");
 export default function Profile() {
   const { me, leave } = useSession();
   const { all, pulling, pull } = useOverview();
+  const wallet = useWallet();
   const [busy, setBusy] = useState(false);
   const [trouble, setTrouble] = useState("");
   // The time of the last reading, so the count does not change while the page is open.
@@ -33,7 +35,7 @@ export default function Profile() {
   const rows: [IconName, string, Href, string?][] = [
     ["call", "My Calls", "/assistant/number", SimCalls?.isForwarded() ? "On" : undefined],
     ...(SimCalls ? [["sim", "My SIM", "/account/sim", me?.sim?.name.split(",")[0] || undefined] as [IconName, string, Href, string?]] : []),
-    ["rupee", "Wallet & Usage", "/account/wallet"],
+    ["rupee", "Wallet & Usage", "/account/wallet", wallet ? credit(wallet) : undefined],
     ["note", "Knowledge Base", "/assistant/knowledge"],
     ["robot", "AI Receptionist Settings", { pathname: "/assistant/incoming", params: { change: "yes" } }],
     ["chat", "What Callers Hear Now", "/assistant/status", all?.settings.status?.text],

@@ -17,7 +17,7 @@ const number = (name: string, usual: number, most: number) => {
 export const isOn = () => process.env.WALLET === "on";
 /** How many times Sarvam's price a person pays. Never less than what we pay. */
 const times = () => Math.max(1, number("WALLET_TIMES", 2, 20));
-const gift = () => number("WALLET_GIFT", 100, 500) * RUPEE;
+const gift = () => number("WALLET_GIFT", 20, 500) * RUPEE;
 /** Enough for about one more minute, so a call does not stop at its first word. */
 const ENOUGH = 2 * RUPEE;
 /** For the public price page. */

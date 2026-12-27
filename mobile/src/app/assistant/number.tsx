@@ -66,7 +66,7 @@ export default function YourNumber() {
           {/* This page can still be opened without them, so the number can always be disconnected. */}
           {line.state === "ready" && !line.shared && !later && <AllowConnected out="Not now" onOut={() => setLater(true)} />}
           <ForwardSwitch more line={line} onLine={(next) => setPhone((now) => now && { ...now, line: next })} />
-          {line.state === "asked" && <Quiet text="Cancel the request" disabled={busy} onPress={() => change(leaveNumber)} />}
+          {line.state === "asked" && <Quiet text="Stop waiting for a number" disabled={busy} onPress={() => change(leaveNumber)} />}
           {line.state === "ready" && !line.shared && <Quiet text="Stop real calls" color={colors.errorText} disabled={busy} onPress={askLeave} />}
           <Part icon="note" title="Longer text for every caller">
             <Button text={busy ? "Please wait" : "Read a price list or menu"} disabled={busy} onPress={read} color={colors.bg2} on={colors.primary} />
