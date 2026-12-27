@@ -302,3 +302,18 @@ create table if not exists payments (
   paid_at timestamptz
 );
 create index if not exists payments_user on payments (user_id, created_at);
+
+-- Real calls that the AI makes for a person, now or at a set time. Each one was confirmed in the app.
+create table if not exists real_calls (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users (id) on delete cascade,
+  task_id uuid not null references outgoing_tasks (id) on delete cascade,
+  phone text not null,
+  due_at timestamptz not null,
+  state text not null default 'waiting' check (state in ('waiting', 'calling', 'done', 'failed', 'stopped')),
+  attempt_id text,
+  dialled_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists real_calls_due on real_calls (due_at) where state = 'waiting';
+create index if not exists real_calls_task on real_calls (task_id, created_at);

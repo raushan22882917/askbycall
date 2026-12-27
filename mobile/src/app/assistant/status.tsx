@@ -3,8 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, PermissionsAndroid, View } from "react-native";
 import { Choice } from "@/components/Assistant";
 import { box, Flow, Toggle } from "@/components/Flow";
+import type { IconName } from "@/components/Icon";
 import { Forward } from "@/components/Intro";
-import { Press } from "@/components/Motion";
+import { About, Picks } from "@/components/Tiles";
 import { Button, colors, Field, Notice, T, Waiting } from "@/components/ui";
 import { explain } from "@/lib/api";
 import { getReceptionist, recentEnd, saveStatus, type Receptionist } from "@/lib/assistant";
@@ -12,9 +13,10 @@ import { busyEnd } from "@/lib/simcalls";
 import { letItTell } from "@/lib/watch";
 import SimCalls from "../../../modules/simcalls";
 
-const READY = [["Busy", "I am busy"], ["Not available", "I cannot talk now"], ["In a meeting", "I am in a meeting"], ["Driving", "I am driving"], ["Sleeping", "I am sleeping"]] as const;
+const READY = [["Busy", "minus"], ["Not available", "missed"], ["In a meeting", "people"], ["Driving", "car"], ["Sleeping", "moon"]] as const;
 const TIMES = [["60", "1 hour"], ["180", "3 hours"], ["480", "8 hours"], ["", "Until I change it"]] as const;
 const FREE = "", OWN = "own";
+const CARDS: [string, IconName, string, string?][] = [[FREE, "chat", "Only take a message"], ...READY.map(([key, icon]) => [key, icon, key] as [string, IconName, string]), [OWN, "edit", "My own words"]];
 
 /** What the AI tells callers right now. */
 export default function RightNow() {
@@ -80,27 +82,16 @@ export default function RightNow() {
   const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   return (
-    <Flow title="What Callers Hear" onBack={leave} foot={phone && <><Notice text={note} /><Forward text={busy ? "Checking" : "Save"} onPress={save} disabled={busy} arrow={false} /></>}>
+    <Flow title="What Callers Hear" side={<About title="What callers hear" text="When your AI answers a call for you, it says this first and then takes a message." />} onBack={leave} foot={phone && <><Notice text={note} /><Forward text={busy ? "Checking" : "Save"} onPress={save} disabled={busy} arrow={false} /></>}>
       {!phone ? (note ? <><Notice text={note} /><Button text="Try again" onPress={() => { setNote(""); load(); }} /></> : <Waiting />) : (
         <>
-          <T color={colors.text2}>When your AI answers a call for you, it says this first and then takes a message.</T>
-          <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
-            {[[FREE, "Nothing special", "It only takes a message"], ...READY, [OWN, "My own words", "Tell callers something else"]].map(([key, title, text]) => {
-              const on = choice === key;
-              return (
-                <Press key={key} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={title} onPress={() => pick(key)} style={[box.card, { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderWidth: 1.5, borderColor: on ? colors.primary : "transparent" }]}>
-                  <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: on ? 7 : 2, borderColor: on ? colors.primary : colors.muted }} />
-                  <View style={{ flex: 1 }}><T size="strong">{title}</T>{!!text && <T size="small" color={colors.text2}>{text}</T>}</View>
-                </Press>
-              );
-            })}
-          </View>
-          {choice === OWN && <Field label="Tell callers" hint="Never write a password or OTP. The AI always says it is an AI" placeholder="I am at a wedding today. For orders, please call after 7 PM" multiline maxLength={200} value={own} onChangeText={(text) => { setNote(""); setOwn(text); }} />}
+          <Picks across={3} label="What callers hear" value={choice} options={CARDS} onChange={pick} />
+          {choice === OWN && <Field label="Tell callers" hint="Never write a password or OTP" placeholder="I am at a wedding today. For orders, please call after 7 PM" multiline maxLength={200} value={own} onChangeText={(text) => { setNote(""); setOwn(text); }} />}
           {choice !== FREE && <Choice label="For how long" value={time} options={TIMES} onChange={(value) => { setNote(""); setTime(value); }} />}
           {ready && !!SimCalls?.isPossible() && choice !== FREE && (
             <View style={[box.card, { gap: 8 }]}>
               <Toggle text="Send every call straight to my AI" on={straight} onChange={turn} />
-              <T size="small" color={colors.text2}>Your phone does not ring while you are busy. When the time ends, calls ring as usual.</T>
+              <T size="small" color={colors.text2}>Your phone does not ring until the time ends.</T>
             </View>
           )}
         </>

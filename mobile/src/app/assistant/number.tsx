@@ -6,10 +6,14 @@ import { AllowConnected } from "@/components/Allow";
 import { Flow, Part } from "@/components/Flow";
 import { ForwardSwitch } from "@/components/ForwardSwitch";
 import { Forward } from "@/components/Intro";
-import { Button, colors, Field, Notice, Quiet, T, Waiting } from "@/components/ui";
+import { About } from "@/components/Tiles";
+import { Button, colors, Field, Notice, Quiet, Waiting } from "@/components/ui";
 import SimCalls from "../../../modules/simcalls";
 import { explain, Problem } from "@/lib/api";
 import { getReceptionist, leaveNumber, readPaper, teachReceptionist, type MyLine, type Receptionist } from "@/lib/assistant";
+
+const ABOUT = "People call your own number, as always. Your phone rings first. The AI takes the call when you decline it or do not answer.\n\nThis replaces voicemail for those calls, and your phone company may charge for forwarded calls.";
+const SHARED = "When someone calls, your phone tells our server who is ringing, so the AI knows that the call is yours. We keep that scrambled, for a few minutes.\n\nIf your phone is off, has no internet, or the caller hides their number, the AI cannot know that the call is for you. It then takes no message.";
 
 /** Connect a real number and teach the AI. */
 export default function YourNumber() {
@@ -60,7 +64,7 @@ export default function YourNumber() {
   const line = phone?.line;
   const changed = !!phone && (text.knowledge !== phone.knowledge || text.wishes !== phone.wishes);
   return (
-    <Flow title="My Calls" onBack={leave} foot={phone && <><Notice text={note || problem?.message} /><Forward text={busy ? "Please wait" : "Save"} onPress={save} disabled={busy || !changed} arrow={false} /></>}>
+    <Flow title="My Calls" side={line?.state === "ready" && <About title="How it works" text={line.shared ? `${ABOUT}\n\n${SHARED}` : ABOUT} />} onBack={leave} foot={phone && <><Notice text={note || problem?.message} /><Forward text={busy ? "Please wait" : "Save"} onPress={save} disabled={busy || !changed} arrow={false} /></>}>
       {!line ? (problem ? <><Notice text={problem.message} /><Button text="Try again" onPress={() => { setProblem(null); load(); }} /></> : <Waiting />) : (
         <>
           {/* This page can still be opened without them, so the number can always be disconnected. */}
@@ -68,11 +72,10 @@ export default function YourNumber() {
           <ForwardSwitch more line={line} onLine={(next) => setPhone((now) => now && { ...now, line: next })} />
           {line.state === "asked" && <Quiet text="Stop waiting for a number" disabled={busy} onPress={() => change(leaveNumber)} />}
           {line.state === "ready" && !line.shared && <Quiet text="Stop real calls" color={colors.errorText} disabled={busy} onPress={askLeave} />}
-          <Part icon="note" title="Longer text for every caller">
-            <Button text={busy ? "Please wait" : "Read a price list or menu"} disabled={busy} onPress={read} color={colors.bg2} on={colors.primary} />
-            <T size="small" color={colors.text2}>A photo or PDF, up to 4 MB. Sarvam reads it, and we do not keep the file.</T>
-            <Field label="What the AI should know" hint={`It answers callers from this and nothing else. Never write a password, OTP or bank detail. ${text.knowledge.length} of 6000`} placeholder={"Shop: Asha Tailors, near the bus stand\nOpen Monday to Saturday, 10 AM to 8 PM"} multiline value={text.knowledge} onChangeText={(knowledge) => type({ knowledge })} error={problem?.fields.knowledge} style={{ minHeight: 150 }} />
-            <Field label="How the AI should handle calls" hint={`It always says it is an AI, and never promises, pays or shares an OTP. ${text.wishes.length} of 1500`} placeholder="Ask which dress it is about and the bill number" multiline value={text.wishes} onChangeText={(wishes) => type({ wishes })} error={problem?.fields.wishes} style={{ minHeight: 100 }} />
+          <Part icon="note" title="What the AI knows">
+            <Button text={busy ? "Please wait" : "Add a photo or PDF"} disabled={busy} onPress={read} color={colors.bg2} on={colors.primary} />
+            <Field label="Tell callers" hint={`No password, OTP or bank detail. ${text.knowledge.length} of 6000`} placeholder={"Shop: Asha Tailors, near the bus stand\nOpen Monday to Saturday, 10 AM to 8 PM"} multiline value={text.knowledge} onChangeText={(knowledge) => type({ knowledge })} error={problem?.fields.knowledge} style={{ minHeight: 150 }} />
+            <Field label="How to handle calls" hint={`${text.wishes.length} of 1500`} placeholder="Ask which dress it is about and the bill number" multiline value={text.wishes} onChangeText={(wishes) => type({ wishes })} error={problem?.fields.wishes} style={{ minHeight: 100 }} />
           </Part>
         </>
       )}

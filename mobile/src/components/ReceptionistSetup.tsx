@@ -4,11 +4,11 @@ import { BackHandler, Platform, Pressable, StyleSheet, View } from "react-native
 import { explain } from "@/lib/api";
 import { LANGUAGES, saveAssistant, type Handling, type Language, type Overview } from "@/lib/assistant";
 import { LONGEST_QUESTION, MOST_QUESTIONS, PEOPLE, SUGGESTED, type Person } from "@/lib/questions";
-import { Choice } from "./Assistant";
 import { box, Flow, Option, Part, Toggle } from "./Flow";
 import { Icon, type IconName } from "./Icon";
 import { Forward } from "./Intro";
 import { Press } from "./Motion";
+import { About, Picks } from "./Tiles";
 import { Button, colors, Field, Notice, Quiet, T } from "./ui";
 
 type Settings = Overview["settings"];
@@ -35,6 +35,7 @@ const SHARING: [NonNullable<Handling["sharing"]> | "each", IconName, string, str
   ["trusted", "people", "Only with trusted contacts", "Other callers can only leave a message"],
   ["private", "lock", "Keep everything private", "The AI only takes messages"],
 ];
+const SHARING_TILES = SHARING.map(([key, icon, title, text], i) => [key, icon, ["What I approved", "Trusted contacts", "Nothing"][i], `${title}. ${text}`] as const);
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const asDate = (time: string) => new Date(2026, 0, 1, Number(time.slice(0, 2)), Number(time.slice(3)));
@@ -62,7 +63,7 @@ const setter = ({ value, onChange }: Editing) => (part: Partial<Handling>) => on
 const flip = <V,>(list: V[], one: V) => (list.includes(one) ? list.filter((item) => item !== one) : [...list, one]);
 
 /** What the AI is used for. It chooses the first questions. */
-export function KindChoice(props: Editing & { missing?: boolean }) {
+export function KindChoice(props: Editing & { missing?: boolean; /** Tiles without the explanations. */ tiles?: boolean }) {
   const { person, questions = [] } = props.value.handling, set = setter(props);
   // The questions of the old kind go, and what the person wrote stays.
   const become = (to: Person) => {
@@ -70,6 +71,7 @@ export function KindChoice(props: Editing & { missing?: boolean }) {
     const own = questions.filter((one) => !Object.values(SUGGESTED).some((list) => list.includes(one)));
     set({ person: to, questions: [...SUGGESTED[to].slice(0, MOST_QUESTIONS - own.length), ...own] });
   };
+  if (props.tiles) return <Picks across={3} label="What do you use it for?" value={person} options={PEOPLE.map(([key, name]) => [key, KINDS[key][0], name, KINDS[key][1]] as const)} onChange={become} />;
   return <View accessibilityRole="radiogroup" style={{ gap: 8 }}>{PEOPLE.map(([key, name]) => <Option key={key} icon={KINDS[key][0]} title={name} text={KINDS[key][1]} missing={props.missing} on={person === key} onPress={() => become(key)} />)}</View>;
 }
 
@@ -81,9 +83,9 @@ export function WhenChoice({ bare, ...props }: Editing & Bare) {
   return (
     <View style={{ gap: 12 }}>
       {!bare && <T size="heading">When should the AI answer?</T>}
-      <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
+      {!bare ? <Picks label="When should the AI answer?" value={handling.when} options={WHEN} onChange={(when) => { setPicking(null); set({ when }); }} /> : <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
         {WHEN.map(([key, icon, title, text]) => <Option key={key} icon={icon} title={title} text={text} on={handling.when === key} onPress={() => { setPicking(null); set({ when: key }); }} />)}
-      </View>
+      </View>}
       {handling.when === "schedule" && (
         <View style={[box.card, { gap: 14 }]}>
           <View style={{ flexDirection: "row", gap: 4 }}>
@@ -107,7 +109,6 @@ export function WhenChoice({ bare, ...props }: Editing & Bare) {
           )}
         </View>
       )}
-      {!bare && <T size="small" color={colors.text2}>Your phone decides which calls reach the AI.</T>}
     </View>
   );
 }
@@ -141,8 +142,7 @@ export const StyleCards = (props: Editing) => (
 
 export const StyleChoice = (props: Editing) => (
   <Part icon="speaker" title="How it speaks">
-    <T size="small" color={colors.text2}>It changes to the caller’s language by itself.</T>
-    <Choice label="Style" value={props.value.handling.style} options={STYLES} onChange={(style) => setter(props)({ style })} />
+    <Picks across={3} label="Style" value={props.value.handling.style} options={STYLES.map(([key, name]) => [key, STYLE_CARDS[key][0], name, STYLE_CARDS[key][1]] as const)} onChange={(style) => setter(props)({ style })} />
   </Part>
 );
 
@@ -151,10 +151,10 @@ export function SharingChoice({ bare, ...props }: Editing & Bare) {
   return (
     <View style={{ gap: 12 }}>
       {!bare && <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Icon name="lock" /><T size="heading" style={{ flex: 1 }}>Information sharing</T></View>}
-      <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
+      {!bare ? <Picks across={3} label="Information sharing" value={handling.sharing ?? "each"} options={SHARING_TILES} onChange={(key) => setter(props)({ sharing: key === "each" ? undefined : key })} /> : <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
         {SHARING.map(([key, icon, title, text]) => <Option key={key} icon={icon} title={title} text={text} on={(handling.sharing ?? "each") === key} onPress={() => setter(props)({ sharing: key === "each" ? undefined : key })} />)}
-      </View>
-      {!bare && handling.sharing !== "private" && <Field label="What it may tell callers" hint="Leave this empty to share nothing more" placeholder={EXAMPLE[handling.person ?? "personal"]} value={note} onChangeText={(to) => onChange({ ...value, note: to })} maxLength={400} multiline />}
+      </View>}
+      {!bare && handling.sharing !== "private" && <Field label="What it may tell callers" placeholder={EXAMPLE[handling.person ?? "personal"]} value={note} onChangeText={(to) => onChange({ ...value, note: to })} maxLength={400} multiline />}
     </View>
   );
 }
@@ -174,18 +174,17 @@ export const AfterPage = ({ children, ...props }: Editing & { children?: ReactNo
   <View style={box.card}><Toggle text="Add reminders for things to do" on={props.value.handling.reminders} onChange={(reminders) => setter(props)({ reminders })} />{children}</View>
 );
 export const AfterChoice = (props: Editing) => (
-  <Part icon="bolt" title="Key preferences">
+  <Part icon="bolt" title="After a call">
     <View>
       <Toggle text="Add reminders for things to do" on={props.value.handling.reminders} onChange={(reminders) => setter(props)({ reminders })} />
     </View>
-    <T size="small" color={colors.text2}>The summary is always written. The AI never pays, books or promises anything for you.</T>
   </Part>
 );
 
 /** All of it on one page, for changes. The setup shows the same parts one step at a time. */
 const AnswerChoices = (props: Editing) => (
   <>
-    <View style={{ gap: 12 }}><T size="heading">What do you use it for?</T><KindChoice {...props} /></View>
+    <View style={{ gap: 12 }}><T size="heading">What do you use it for?</T><KindChoice {...props} tiles /></View>
     <WhenChoice {...props} />
     <MainLanguage {...props} />
     <StyleChoice {...props} />
@@ -225,6 +224,8 @@ function Questions({ suggested, value, onChange, bare }: Bare & { suggested: rea
   );
 }
 
+const ABOUT = "Your phone decides which calls reach the AI.\n\nThe AI changes to the caller’s language by itself. It tells callers only what you allow.\n\nThe summary is always written. The AI never pays, books or promises anything for you.";
+
 /** Only for changes. The first choice is made in the setup after signing up. */
 export function ReceptionistSettings({ settings, onDone, onLeave }: { settings: Settings; onDone: (saved: Answers) => void; onLeave: () => void }) {
   const [value, setValue] = useState(() => asAnswers(settings));
@@ -249,7 +250,7 @@ export function ReceptionistSettings({ settings, onDone, onLeave }: { settings: 
     }
   }
   return (
-    <Flow title="AI Receptionist" onBack={onLeave} foot={<><Notice text={trouble} /><Forward text={busy ? "Saving" : "Save"} onPress={() => void save()} disabled={busy} arrow={false} /></>}>
+    <Flow title="AI Receptionist" side={<About title="AI Receptionist" text={ABOUT} />} onBack={onLeave} foot={<><Notice text={trouble} /><Forward text={busy ? "Saving" : "Save"} onPress={() => void save()} disabled={busy} arrow={false} /></>}>
       <AnswerChoices value={value} onChange={(next) => { setTrouble(""); setValue(next); }} />
     </Flow>
   );

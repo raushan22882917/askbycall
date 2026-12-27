@@ -53,7 +53,7 @@ export function SimPicker({ value, onChange, error, centered }: { centered?: boo
     <View style={{ gap: 16 }}>
       {state === "ask" && (
         <View style={[box.card, { gap: 14 }]}>
-          <T>Android asks for the Phone permission to show your SIMs. The app never calls anyone by itself.</T>
+          <T>Android asks for the Phone permission first.</T>
           <Button text="Show my SIMs" onPress={() => void ask()} />
         </View>
       )}
@@ -61,7 +61,7 @@ export function SimPicker({ value, onChange, error, centered }: { centered?: boo
       {state === "shown" && !sims?.length && <Notice text="No SIM was found in this phone. You can type your number instead." />}
       {!!sims?.length && <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: 12, justifyContent: centered ? "center" : undefined }}>{sims.map((sim) => <Card key={sim.id} white={centered} sim={sim} on={value?.id === sim.id} onPress={() => choose(sim)} />)}</View>}
       {typing && (
-        <Field label="Your mobile number" hint="Your account only. Callers and the AI do not see it." error={error} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" maxLength={16}
+        <Field label="Your mobile number" hint="Callers and the AI do not see it" error={error} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" maxLength={16}
           before={<T color={colors.text2} style={{ paddingLeft: 16 }}>+91</T>} value={value?.phone ?? ""} onChangeText={(phone) => onChange({ id: value?.id ?? "", name: value?.name ?? "", phone })} />
       )}
     </View>

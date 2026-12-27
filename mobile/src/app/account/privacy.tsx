@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Alert, Linking, View } from "react-native";
 import { box, Flow } from "@/components/Flow";
 import { Go } from "@/components/Leads";
+import { About, Pictures } from "@/components/Tiles";
 import { Button, colors, Field, Notice, Quiet, Rule, T } from "@/components/ui";
 import { deleteAccount, explain, SERVER, type Problem } from "@/lib/api";
 import { askGoogle } from "@/lib/google";
@@ -45,20 +46,18 @@ export default function PrivacyAndSecurity() {
   }
 
   return (
-    <Flow title="Privacy & Security" onBack={() => (router.canGoBack() ? router.back() : router.replace("/profile"))} foot={null}>
-      <View style={[box.card, { gap: 12 }]}>
-        {FACTS.map((fact) => <View key={fact} style={{ flexDirection: "row", gap: 10 }}><T size="strong" color={colors.success}>✓</T><T style={{ flex: 1 }}>{fact}</T></View>)}
-      </View>
+    <Flow title="Privacy & Security" onBack={() => (router.canGoBack() ? router.back() : router.replace("/profile"))} side={<About title="Your privacy" text={FACTS.join("\n\n")} />} foot={null}>
+      <View style={box.card}><Pictures items={[["lock", "Others cannot see calls"], ["robot", "Says it is an AI"], ["shield", "Never shares an OTP"]]} /></View>
       <View style={[box.card, { paddingVertical: 4 }]}>
-        <Go icon="shield" text="Privacy Policy" detail="Opens our website" onPress={() => page("/privacy")} /><Rule />
-        <Go icon="note" text="Terms of Service" detail="Opens our website" onPress={() => page("/terms")} /><Rule />
-        <Go icon="mic" text="Delete my recordings" detail="Practice calls saved on this phone" onPress={askRecordings} />
+        <Go icon="shield" text="Privacy Policy" onPress={() => page("/privacy")} /><Rule />
+        <Go icon="note" text="Terms of Service" onPress={() => page("/terms")} /><Rule />
+        <Go icon="mic" text="Delete my recordings" onPress={askRecordings} />
       </View>
       <Notice text={note} />
       {me && (!deleting ? <Quiet text="Delete my account" color={colors.errorText} onPress={() => { setDeleting(true); setProblem(null); setNote(""); }} /> : (
         <View style={[box.card, { gap: 16 }]}>
           <T size="heading">Delete your account?</T>
-          <T>This deletes your calls, results, and the recordings on this phone. It cannot be undone.</T>
+          <T>Your calls, results and recordings are deleted. This cannot be undone.</T>
           {me.google
             ? <><T>Choose your Google account again to show it is you.</T><Notice text={problem?.message} /></>
             : <Field label="Your password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" textContentType="password" error={problem?.fields.password ?? problem?.message} />}

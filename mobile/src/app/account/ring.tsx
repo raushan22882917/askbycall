@@ -2,7 +2,8 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Linking, View } from "react-native";
 import { box, Flow, Toggle } from "@/components/Flow";
-import { Button, colors, Notice, T } from "@/components/ui";
+import { About, Pictures } from "@/components/Tiles";
+import { Button, Notice } from "@/components/ui";
 import { explain } from "@/lib/api";
 import { letItRing } from "@/lib/ring";
 import Ring from "../../../modules/ring";
@@ -31,11 +32,11 @@ export default function RingMe() {
     }
   }
   return (
-    <Flow title="Ring Me When Done" onBack={() => (router.canGoBack() ? router.back() : router.replace("/profile"))} foot={null}>
-      <View style={box.card}><Toggle text="My phone rings when my AI has a result" on={on} onChange={(want) => void change(want)} /></View>
+    <Flow title="Ring Me When Done" onBack={() => (router.canGoBack() ? router.back() : router.replace("/profile"))} side={<About title="Ring Me When Done" text={FACTS.join("\n\n")} />} foot={null}>
+      <View style={box.card}><Toggle text="Ring my phone" on={on} onChange={(want) => void change(want)} /></View>
       <Notice text={blocked ? "Notifications are off for AskByCall. Allow them in your phone’s settings." : note} />
       {blocked && <Button text="Open settings" onPress={() => void Linking.openSettings()} />}
-      <View style={[box.card, { gap: 12 }]}>{FACTS.map((fact) => <T key={fact} color={colors.text2}>{fact}</T>)}</View>
+      <View style={box.card}><Pictures steps items={[["robot", "AI finishes"], ["bell", "Phone rings"], ["note", "See the result"]]} /></View>
     </Flow>
   );
 }

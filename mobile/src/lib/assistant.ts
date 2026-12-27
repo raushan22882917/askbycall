@@ -64,6 +64,12 @@ export const WIRES = {
   call: { start: (kind: Kind, task?: string) => startTalk(kind, task), turn: (id: string, turn: Parameters<typeof takeTurn>[1]) => takeTurn(id, turn), finish: (id: string): Promise<unknown> => finishTalk(id) },
   back: { start: (id: string) => assistant<Turn & { id: string }>("POST", `callbacks/${id}/start`, {}), turn: (id: string, turn: object) => assistant<Turn>("POST", `callbacks/${id}/turn`, turn), finish: (id: string): Promise<unknown> => finishCallback(id) },
 };
+/** Real calls: only when the server says they are open. */
+export type RealCall = { id: string; state: "waiting" | "calling" | "done" | "failed" | "stopped"; due_at: string };
+export const getCalling = () => assistant<{ on: boolean; from: number; to: number }>("GET", "calling").catch(() => ({ on: false, from: 9, to: 21 })); // An older server does not know it.
+export const getRealCall = async (id: string) => (await assistant<{ call: RealCall | null }>("GET", `tasks/${id}/real`)).call;
+export const askRealCall = async (id: string, plan: Plan, at: string | null) => (await assistant<{ call: RealCall }>("POST", `tasks/${id}/real`, { plan, at })).call;
+export const stopRealCall = async (id: string) => (await assistant<{ call: RealCall | null }>("POST", `tasks/${id}/stop`, {})).call;
 export const cancelTask = (id: string) => assistant("POST", `tasks/${id}/cancel`, {});
 export const startTalk = (kind: Kind, task?: string) => assistant<Turn & { id: string }>("POST", "sessions", { kind, task });
 export const takeTurn = (id: string, turn: { turn: number; audio?: string; text?: string; interrupted?: boolean }) => assistant<Turn>("POST", `sessions/${id}/turn`, turn);

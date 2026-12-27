@@ -4,6 +4,7 @@ import { AppState, Linking, StyleSheet, View } from "react-native";
 import { box, Flow } from "@/components/Flow";
 import { Icon } from "@/components/Icon";
 import { Press } from "@/components/Motion";
+import { About, Pictures } from "@/components/Tiles";
 import { Button, colors, Field, Notice, Quiet, Rule, T, Waiting } from "@/components/ui";
 import { addMoney, checkPayment, explain, getWallet, type Wallet, type WalletEntry } from "@/lib/api";
 import { FEATURE, inWords, rupees } from "@/lib/usage";
@@ -83,7 +84,8 @@ export default function WalletPage() {
   }
 
   return (
-    <Flow title="Wallet & Usage" onBack={() => (router.canGoBack() ? router.back() : router.replace("/profile"))} foot={null}>
+    <Flow title="Wallet & Usage" onBack={() => (router.canGoBack() ? router.back() : router.replace("/profile"))} foot={null}
+      side={wallet?.on && <About title="Your AI credit" text={"It is only for AI work in AskByCall. It cannot be sent to others.\n\nMoney you added and did not use can be returned within 30 days if you write to us."} />}>
       <Notice text={note} />
       {!wallet ? !note && <Waiting /> : (
         <>
@@ -92,15 +94,14 @@ export default function WalletPage() {
               <>
                 <T color={colors.text2}>Your AI credit</T>
                 <T accessibilityLabel={`Your AI credit is ${rupees(wallet.balance)}`} style={look.money} maxFontSizeMultiplier={1.3}>{rupees(wallet.balance)}</T>
-                {wallet.low && <T size="strong" color={colors.errorText}>Your credit is used up. New AI calls cannot start.</T>}
-                <T size="small" color={colors.text2}>It is only for AI work in AskByCall. It cannot be sent to others. Money you added and did not use can be returned within 30 days if you write to us.</T>
+                {wallet.low && <T size="strong" color={colors.errorText}>Used up. AI calls cannot start.</T>}
               </>
             ) : (
-              <><T size="heading">Free now</T><T color={colors.text2}>AskByCall costs nothing in this test version. Here you see what your AI used.</T></>
+              <><T size="heading">Free now</T><T color={colors.text2}>This test version costs nothing.</T></>
             )}
           </View>
 
-          {wallet.on && SELLS && !wallet.pays && <View style={[box.card, { gap: 4 }]}><T size="heading">Add money</T><T color={colors.text2}>This opens soon. Until then you can use the credit you have.</T></View>}
+          {wallet.on && SELLS && !wallet.pays && <View style={[box.card, { gap: 4 }]}><T size="heading">Add money</T><T color={colors.text2}>This opens soon.</T></View>}
           {wallet.on && SELLS && wallet.pays && (
             <View style={[box.card, { gap: 14 }]}>
               <T size="heading">Add money</T>
@@ -113,7 +114,7 @@ export default function WalletPage() {
               <Field label="Or another amount" keyboardType="number-pad" maxLength={4} value={amount} error={error} onChangeText={(text) => { setAmount(text.replace(/\D/g, "")); setError(""); }} before={<T color={colors.text2} style={{ paddingLeft: 16 }}>₹</T>} />
               <Button text={busy ? "Please wait" : "Continue to Razorpay"} disabled={busy} onPress={() => void pay()} />
               {waits && <Quiet text="I have paid. Check now" onPress={() => void check()} />}
-              <T size="small" color={colors.text2}>{wallet.test ? "Test mode: no real money moves." : "Razorpay opens in your browser. You can pay with UPI, card or net banking."}</T>
+              {wallet.test ? <T size="small" color={colors.text2}>Test mode: no real money moves.</T> : <Pictures items={[["call", "UPI"], ["rupee", "Card"], ["globe", "Net banking"]]} />}
             </View>
           )}
 
@@ -132,7 +133,7 @@ export default function WalletPage() {
 
           <View style={[box.card, { paddingVertical: 8 }]}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 }}><Icon name="note" /><T size="heading" style={{ flex: 1 }}>History</T></View>
-            {wallet.entries.length ? wallet.entries.map((entry) => <View key={entry.id}><Rule color={colors.bg2} /><Row entry={entry} free={!wallet.on} /></View>) : <T color={colors.text2} style={{ paddingBottom: 12 }}>Nothing yet. Your AI calls will be listed here.</T>}
+            {wallet.entries.length ? wallet.entries.map((entry) => <View key={entry.id}><Rule color={colors.bg2} /><Row entry={entry} free={!wallet.on} /></View>) : <T color={colors.text2} style={{ paddingBottom: 12 }}>Nothing yet</T>}
           </View>
         </>
       )}

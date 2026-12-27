@@ -169,7 +169,7 @@ export function Waits({ known }: { known: Known }) {
   const waiting = (known.all?.facts ?? []).filter(({ verification }) => verification === "pending");
   return waiting.length > 0 && (
     <View style={{ gap: 12 }}>
-      <View><T size="heading">Check these first</T><T color={colors.text2}>Your AI uses a note only after you approve it.</T></View>
+      <View><T size="heading">Check these first</T><T color={colors.text2}>Approve a note before your AI uses it.</T></View>
       {waiting.map((fact) => <Edit key={fact.id} fact={fact} known={known} />)}
     </View>
   );
@@ -199,7 +199,7 @@ export function Easy({ known, toTop }: { known: Known; /** New notes wait at the
         <View style={[box.badge, { backgroundColor: colors.white }]}><Icon name="attach" /></View>
         <View style={{ flex: 1 }}>
           <T size="strong">Add more easily</T>
-          <T size="small" color={colors.text2}>{listening ? "Listening. Say it in your own words, up to 30 seconds at a time." : "Say it, type it, or add a PDF, DOCX, TXT or photo of up to 4 MB. Your AI sorts it, and you check it."}</T>
+          <T size="small" color={colors.text2}>{listening ? "Listening, up to 30 seconds" : "You check it before the AI uses it"}</T>
         </View>
       </View>
       <Button text={listening ? "Stop, I am done" : voice.state === "writing" ? "Writing it down" : busy || "Talk to AI"} disabled={!!busy || voice.state === "writing"} onPress={() => (listening ? voice.finish() : void voice.listen())} />
@@ -214,7 +214,7 @@ export function Easy({ known, toTop }: { known: Known; /** New notes wait at the
         </>
       )}
       <Notice text={voice.problem?.message} />
-      <T size="small" color={colors.text2}>We do not keep the file. Never add a password, OTP or bank detail.</T>
+      <T size="small" color={colors.text2}>Never add a password, OTP or bank detail.</T>
     </View>
   );
 }
@@ -238,7 +238,7 @@ export function KnowledgeBase({ who, toTop }: { who?: Person; toTop?: () => void
             <View key={key} style={i > 0 && look.next}>
               <Press accessibilityRole="button" accessibilityLabel={`${title}, ${count ? `${count} added` : "nothing added yet"}. ${hint}`} accessibilityState={{ expanded: on }} onPress={() => { setShown(on ? null : key); known.setNote(""); }} style={look.row}>
                 <View style={box.badge}><Icon name={icon} /></View>
-                <View style={{ flex: 1 }}><T size="strong">{title}</T><T size="small" color={colors.text2}>{hint}</T></View>
+                <View style={{ flex: 1 }}><T size="strong">{title}</T></View>
                 <View style={[look.pill, count > 0 && { backgroundColor: "#d3f2e5" }]}><T size="small" maxFontSizeMultiplier={1.1} color={count ? "#0f6b43" : colors.primary}>{count ? `${count} added` : "Add"}</T></View>
                 <View style={{ transform: [{ rotate: on ? "90deg" : "0deg" }] }}><Icon name="chevron" size={18} color={colors.text2} /></View>
               </Press>

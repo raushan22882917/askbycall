@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, BackHandler, Image, View, type ScrollViewInstance } from "react-native";
 import { Back, Trouble } from "@/components/Assistant";
-import { CallDetails, SOON, TASK_STEPS } from "@/components/CallDetails";
+import { inWords, QuestionList, SOON, Speaks, TASK_STEPS, When, Who, type Details } from "@/components/CallDetails";
 import { box, Flow, Part, Steps, Toggle } from "@/components/Flow";
 import { Icon, type IconName } from "@/components/Icon";
 import { LiveCall } from "@/components/LiveCall";
@@ -11,30 +11,47 @@ import { ResultCard } from "@/components/ResultCard";
 import { Button, colors, Field, Notice, Page, Quiet, Rule, T, Waiting } from "@/components/ui";
 import Ring from "../../../../modules/ring";
 import { explain, Problem } from "@/lib/api";
-import { approveTask, cancelTask, getOverview, getTask, LANGUAGES, runTask, type Action, type Plan, type TaskDetail, type Waiting as Result } from "@/lib/assistant";
+import { approveTask, askRealCall, cancelTask, getCalling, getRealCall, getOverview, getTask, LANGUAGES, runTask, stopRealCall, type Action, type RealCall, type Plan, type TaskDetail, type Waiting as Result } from "@/lib/assistant";
 import { letItRing } from "@/lib/ring";
+import { MOST_LINES, readRequest, timeOf } from "@/lib/tasks";
 import { useAssistantCall } from "@/lib/useAssistantCall";
 
 const ACTIONS: [Action, string][] = [["book", "Book or order"], ["change", "Change a booking"], ["cancel", "Cancel a booking"]];
+
+const STATES: Partial<Record<RealCall["state"], [IconName, string]>> = { waiting: ["clock", "Call is set"], calling: ["call", "Calling now"], done: ["check", "Call finished"], failed: ["missed", "The call did not start"] };
 
 export default function Task() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [task, setTask] = useState<TaskDetail | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
+  const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(1); // The details were just written, so the script is first.
   const [away, setAway] = useState<"" | "ring" | "home">(""); // The AI makes the call alone.
   const [result, setResult] = useState<Result | null>(null);
+  const [open, setOpen] = useState(false); // The AI can ring real phones.
+  const [real, setReal] = useState<RealCall | null>(null);
   const page = useRef<ScrollViewInstance>(null);
   const call = useAssistantCall(useCallback((talk: string) => router.replace({ pathname: "/assistant/details/[id]", params: { id: talk } }), []));
 
   useEffect(() => {
     getTask(id).then((found) => {
       setTask(found);
-      setPlan(found.plan);
+      const { questions } = readRequest(found.request);
+      // Until it is approved, the person's own questions count, not the AI's version of them.
+      setPlan(found.status === "draft" && questions.length ? { ...found.plan, questions } : found.plan);
     }).catch((error) => setProblem(explain(error)));
   }, [id]);
+
+  useEffect(() => { void getCalling().then(async ({ on }) => { setOpen(on); if (on) setReal(await getRealCall(id).catch(() => null)); }); }, [id]);
+  // A real call moves on by itself, so its card does too.
+  const moving = real?.state === "waiting" || real?.state === "calling";
+  useEffect(() => {
+    if (!moving) return;
+    const look = setInterval(() => void getRealCall(id).then(setReal).catch(() => {}), 8000);
+    return () => clearInterval(look);
+  }, [moving, id]);
 
   // The ring can be missed, so this page also looks for the result.
   const contact = plan?.contact;
@@ -75,6 +92,7 @@ export default function Task() {
     );
 
   const set = (part: Partial<Plan>) => setPlan({ ...plan, ...part });
+  const change = (part: Partial<Details>) => set(part as Partial<Plan>);
   const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
   function go(to: number) {
     if (to < 0) return leave();
@@ -83,8 +101,12 @@ export default function Task() {
   }
   async function next() {
     setProblem(null);
+    // A question that was typed but not added counts too.
+    const last = draft.replace(/\s+/g, " ").trim();
+    const questions = last && !plan!.questions.includes(last) ? [...plan!.questions, last].slice(0, MOST_LINES) : plan!.questions;
+    if (last) { set({ questions }); setDraft(""); }
     if (step === 0 && !plan!.contact.trim()) return setProblem(new Problem("", { contact: "Write who the AI calls" }));
-    const missing = { ...(!plan!.purpose.trim() && { purpose: "Write why the AI calls" }), ...(!plan!.questions.some((line) => line.trim()) && { questions: "Write at least one question" }) };
+    const missing = { ...(!plan!.purpose.trim() && { purpose: "Write why the AI calls" }), ...(!questions.some((line) => line.trim()) && { questions: "Write at least one question" }) };
     if (step === 1 && Object.keys(missing).length) return setProblem(new Problem("", missing));
     if (step < 2) return go(step + 1);
     setBusy(true);
@@ -112,6 +134,17 @@ export default function Task() {
     }
     setBusy(false);
   }
+  function askReal() {
+    setProblem(null);
+    const time = timeOf(plan!.when);
+    if (!plan!.phone) { go(0); return setProblem(new Problem("", { phone: "Add the number to call" })); }
+    if (!time) { go(0); return setProblem(new Problem("Choose the time again.")); }
+    Alert.alert(`${time === "now" ? "Call" : "Schedule a call to"} ${plan!.contact}?`, `The AI rings ${plan!.phone} ${time === "now" ? "now" : `on ${plan!.when}`}. It says that it is an AI calling for you. The call is paid from your wallet.`, [
+      { text: "Not now", style: "cancel" },
+      { text: time === "now" ? "Call" : "Schedule", onPress: () => { setBusy(true); askRealCall(id, plan!, time === "now" ? null : time.toISOString()).then(setReal).catch((error) => setProblem(explain(error))).finally(() => setBusy(false)); } },
+    ], { cancelable: true });
+  }
+  const stop = () => { setBusy(true); stopRealCall(id).then(setReal).catch((error) => setProblem(explain(error))).finally(() => setBusy(false)); };
   const askCancel = () =>
     Alert.alert("Delete this task?", "The AI will not make the call. The plan is removed.", [
       { text: "Keep it", style: "cancel" },
@@ -122,9 +155,16 @@ export default function Task() {
   const questions = plan.questions.filter((line) => line.trim());
 
   return (
-    <Flow page={page} title={["Task Details", "Call Script", "Review & Start Call"][step]} onBack={() => go(step - 1)} side={<Quiet text="Delete" label="Delete this task" color={colors.errorText} onPress={askCancel} style={{ paddingHorizontal: 0 }} />}
-      foot={step < 2 ? <Forward text="Next" arrow={false} onPress={next} /> : (
+    <Flow page={page} title={["Task", "Script", "Review"][step]} onBack={() => go(step - 1)} side={<Quiet text="Delete" label="Delete this task" color={colors.errorText} onPress={askCancel} style={{ paddingHorizontal: 0 }} />}
+      foot={step < 2 ? <Forward text="Next" arrow={false} onPress={next} /> : moving ? <><Notice text={problem?.message} /><Forward text="Go to Tasks" arrow={false} onPress={() => router.replace("/tasks")} /></> : open ? (
         <>
+          <Notice text={problem?.message} />
+          <Forward text={busy ? "Starting" : plan.when ? "Schedule Call" : "Call Now"} icon={plan.when ? "calendar" : "call"} arrow={false} disabled={busy} onPress={askReal} />
+          <Quiet text="Test it first" disabled={busy} onPress={() => void alone()} />
+        </>
+      ) : (
+        <>
+          <Notice text={problem?.message} />
           <Forward text={busy ? "Starting" : "Do It and Ring Me"} icon="bell" arrow={false} disabled={busy} onPress={() => void alone()} />
           <Quiet text={`I play ${plan.contact} myself`} disabled={busy} onPress={next} />
           <T size="small" color={colors.text2} style={{ textAlign: "center" }}>A test: a second AI plays the other side.</T>
@@ -134,8 +174,10 @@ export default function Task() {
 
       {step === 0 && (
         <>
-          <View style={{ gap: 4 }}><T size="strong">Your request</T><T color={colors.text2}>{task.request}</T></View>
-          <CallDetails value={plan} onChange={(part) => set(part as Partial<Plan>)} errors={wrong} />
+          <View style={{ gap: 4 }}><T size="strong">Your request</T><T color={colors.text2}>{readRequest(task.request).about || task.request}</T></View>
+          <Who value={plan} onChange={change} errors={wrong} />
+          <When value={plan} onChange={change} />
+          <Speaks value={plan} onChange={change} />
         </>
       )}
 
@@ -143,23 +185,29 @@ export default function Task() {
         <>
           <Part icon="chat" title="What the AI says">
             <Field label="Why it calls" error={wrong.purpose} value={plan.purpose} maxLength={300} multiline onChangeText={type("purpose")} />
-            <Field label="Questions, one on each line" error={wrong.questions} value={plan.questions.join("\n")} maxLength={1000} multiline onChangeText={(text) => setPlan((now) => now && { ...now, questions: text.split("\n") })} />
+            <QuestionList value={plan.questions} onChange={(questions) => set({ questions })} error={wrong.questions} draft={draft} onDraft={setDraft} />
           </Part>
           <Part icon="ban" title="Its limits">
             <Field label="It must not cross" hint="Days, times or prices" value={plan.limits} maxLength={300} multiline onChangeText={type("limits")} />
             <Field label="It may share" hint="Anything not written here stays private" value={plan.share} maxLength={300} multiline onChangeText={type("share")} />
           </Part>
           <Part icon="bolt" title="What it may do for you">
-            <T color={colors.text2}>It may always ask questions. If a switch is off, it says it must ask you first.</T>
             <View>{ACTIONS.map(([action, text]) => <Toggle key={action} text={text} on={plan.allowed.includes(action)} onChange={(on) => set({ allowed: on ? [...plan.allowed, action] : plan.allowed.filter((one) => one !== action) })} />)}</View>
-            <T size="small" color={colors.text2}>Paying, and sharing OTPs or card details, is never allowed.</T>
+            <T size="small" color={colors.text2}>If off, it asks you first. It never pays or shares an OTP.</T>
           </Part>
         </>
       )}
 
       {step === 2 && (
         <>
-          <Part icon="clip" title="Calling Summary">
+          {real && STATES[real.state] && (
+            <View accessibilityLiveRegion="polite" style={[box.card, { flexDirection: "row", alignItems: "center", gap: 12 }]}>
+              <View style={box.badge}><Icon name={STATES[real.state]![0]} /></View>
+              <View style={{ flex: 1 }}><T size="strong">{STATES[real.state]![1]}</T><T size="small" color={colors.text2}>{real.state === "failed" ? "Check the number and try again" : inWords(new Date(real.due_at))}</T></View>
+              {real.state === "waiting" && <Quiet text="Stop" label="Stop this call" color={colors.errorText} disabled={busy} onPress={stop} />}
+            </View>
+          )}
+          <Part icon="clip" title="Your call">
             <View>
               <Row icon="note" name="Task" value={plan.purpose} first />
               <Row icon="call" name="Call to" value={[plan.contact, plan.phone].filter(Boolean).join("\n")} />
@@ -169,7 +217,7 @@ export default function Task() {
               <Row icon="check" name="It may" value={["Ask questions", ...ACTIONS.filter(([action]) => plan.allowed.includes(action)).map(([, text]) => text)].join("\n")} />
             </View>
           </Part>
-          <Part icon="chat" title="Questions AI Will Ask">
+          <Part icon="chat" title="Questions">
             {questions.map((question, i) => (
               <View key={i} accessible style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <View style={[box.badge, { width: 32, height: 32 }]}><T size="strong" maxFontSizeMultiplier={1.1} color={colors.primary}>{i + 1}</T></View>
@@ -177,11 +225,11 @@ export default function Task() {
               </View>
             ))}
           </Part>
-          <T size="small" color={colors.text2}>The AI says at the start that it is an AI and that it notes the answers. Only the words are saved, not the sound.</T>
+          <T size="small" color={colors.text2}>The AI says it is an AI. Only the words are saved, not the sound.</T>
           <Trouble problem={call.problem} />
         </>
       )}
-      <Notice text={problem?.message} />
+      {step < 2 && <Notice text={problem?.message} />}
     </Flow>
   );
 }

@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Flow } from "@/components/Flow";
 import { Forward } from "@/components/Intro";
 import { SimPicker } from "@/components/SimPicker";
-import { colors, Notice, T } from "@/components/ui";
+import { About } from "@/components/Tiles";
+import { Notice } from "@/components/ui";
 import { explain, saveSim } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { tenDigits } from "@/lib/digits";
@@ -33,9 +34,8 @@ export default function MySim() {
     setBusy(false);
   }
   return (
-    <Flow title="My SIM" onBack={() => (router.canGoBack() ? router.back() : router.replace("/profile"))}
+    <Flow title="My SIM" side={<About title="My SIM" text="Pick the number that people call you on. If you change it while your AI answers your calls, open My Calls and switch it off and on again." />} onBack={() => (router.canGoBack() ? router.back() : router.replace("/profile"))}
       foot={<><Notice text={note} /><Forward text={busy ? "Please wait" : "Save"} arrow={false} disabled={busy || !choice} onPress={() => void save()} /></>}>
-      <T color={colors.text2}>Pick the number that people call you on. If you change it and your AI answers your calls, open My Calls and connect again.</T>
       <SimPicker value={choice} error={error} onChange={(next) => { setChoice(next); setNote(""); setError(""); }} />
     </Flow>
   );

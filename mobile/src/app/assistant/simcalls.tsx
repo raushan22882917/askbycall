@@ -6,12 +6,15 @@ import { box, Flow, Toggle } from "@/components/Flow";
 import { Icon } from "@/components/Icon";
 import { Forward } from "@/components/Intro";
 import { Press } from "@/components/Motion";
+import { About, Pictures } from "@/components/Tiles";
 import { Button, colors, Notice, Quiet, T } from "@/components/ui";
 import { getOverview, getReceptionist, recently, type SessionRow } from "@/lib/assistant";
 import { readCalls, takenByAi, type SimCall } from "@/lib/simcalls";
 import SimCalls from "../../../modules/simcalls";
 
 const CONTACTS = PermissionsAndroid.PERMISSIONS.READ_CONTACTS;
+
+const ABOUT = "Android asks you to choose AskByCall as the caller ID and spam app. It only notes the number and time. It does not answer or record calls, and the list stays on this phone.\n\nIf the shared AI number answers your calls, our server is told who is ringing, for a few minutes.\n\nIt declines calls only while you are busy and chose to send them to your AI.";
 
 /** Incoming calls on the phone's own SIM, and which of them the AI took. The list stays on the phone. */
 export default function OnYourSim() {
@@ -49,19 +52,19 @@ export default function OnYourSim() {
   const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   return (
-    <Flow title="Calls on your SIM" onBack={leave} foot={on && <Forward text="Add AI to a call" icon="plus" arrow={false} onPress={() => router.push("/assistant/join")} />}>
+    <Flow title="Calls on your SIM" side={<About title="Calls on your SIM" text={ABOUT} />} onBack={leave} foot={on && <Forward text="Add AI to a call" icon="plus" arrow={false} onPress={() => router.push("/assistant/join")} />}>
       <View style={[box.card, { gap: 8 }]}>
         <Toggle text="Note who calls my SIM" on={on} onChange={(wanted) => void turn(wanted)} />
-        <T size="small" color={colors.text2}>Android asks you to choose AskByCall as the caller ID and spam app. It only notes the number and time. It does not answer or record calls, and the list stays on this phone. If the shared AI number answers your calls, our server is told who is ringing, for a few minutes. It declines calls only while you are busy and chose to send them to your AI.</T>
+        <Pictures items={[["note", "Number and time"], ["mute", "Never records"], ["lock", "List stays here"]]} />
         <Notice text={note} />
       </View>
       {on && !contacts && (
         <View style={[box.card, { gap: 12 }]}>
-          <T>Android hides calls from your saved contacts until you allow contacts. AskByCall does not read their names.</T>
+          <T>Calls from saved contacts are hidden. AskByCall does not read their names.</T>
           <Button text="Also note my contacts" color={colors.bg2} on={colors.primary} onPress={() => void addContacts()} />
         </View>
       )}
-      {calls.length ? calls.map((call) => <Row key={call.at} call={call} session={takenByAi(call, sessions)} />) : on && <View style={box.card}><T color={colors.text2}>No calls yet. The next call on your SIM will be here.</T></View>}
+      {calls.length ? calls.map((call) => <Row key={call.at} call={call} session={takenByAi(call, sessions)} />) : on && <View style={box.card}><T color={colors.text2}>No calls yet</T></View>}
       {calls.length > 0 && <Quiet text="Clear this list" color={colors.errorText} onPress={clear} />}
     </Flow>
   );

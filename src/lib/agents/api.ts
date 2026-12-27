@@ -5,6 +5,7 @@ import { isUuid } from "../validate";
 import { about, forFree } from "../wallet/meter";
 import { featureOf, goesOn } from "../wallet/prices";
 import { EMPTY, hasCredit, metered } from "../wallet/wallet";
+import { askRealCall, callingState, dialDue, getRealCall, stopRealCall } from "../realcalls";
 import { callbackTurn, closeCallback, finishCallback, getCallback, newRingKey, startCallback } from "./callbacks";
 import { addContact, addKnowledge, deleteCalendar, deleteContact, deleteFact, fillForm, getKnowledge, saveCalendar, saveFact, saveForm } from "./knowledge";
 import { deleteLead, getLead, listLeads, listMinutes, setStage } from "./leads";
@@ -71,6 +72,14 @@ export async function answer(request: Request, user: User, path: string[]) {
       after(() => metered(user, "talk", run.id, run.work));
       return reply({ id: run.id });
     }
+    case "GET calling": return reply(callingState());
+    case "GET tasks/:id/real": return reply(await getRealCall(user, id));
+    case "POST tasks/:id/real": {
+      const asked = await askRealCall(user, id, body);
+      if ("call" in asked) after(dialDue);
+      return reply(asked);
+    }
+    case "POST tasks/:id/stop": return reply(await stopRealCall(user, id));
     case "POST ring-key": return reply(await newRingKey(user));
     case "GET callbacks/:id": return found(await getCallback(user, id));
     case "POST callbacks/:id/start": return said(await startCallback(user, id));

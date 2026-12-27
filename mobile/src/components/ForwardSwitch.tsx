@@ -8,15 +8,18 @@ import { letItTell } from "@/lib/watch";
 import SimCalls, { type Sim } from "../../modules/simcalls";
 import { Choice } from "./Assistant";
 import { box } from "./Flow";
-import { Icon, type IconName } from "./Icon";
+import { Icon } from "./Icon";
 import { Press } from "./Motion";
+import { Pictures } from "./Tiles";
 import { Button, colors, Notice, T } from "./ui";
 
-const WHEN: [IconName, string][] = [["minus", "You decline the call"], ["missed", "You do not answer"]];
 const PHONE = [PermissionsAndroid.PERMISSIONS.CALL_PHONE, PermissionsAndroid.PERMISSIONS.READ_PHONE_STATE];
 
 /** What the person told us after switching it on. Android has no way to ask the phone company. */
 const isConnected = () => !!SimCalls?.isForwarded();
+
+/** The phone has shown its answer, and the person has not told it yet. Kept here, so the question stays when they open another page. */
+let unanswered = false;
 
 const FORWARD = "Forward my calls to AI";
 const REFUSED = "Check that this SIM has signal and balance, then switch it on again. Some plans do not allow call forwarding. Your phone company can tell you.";
@@ -26,11 +29,12 @@ function useForwarding({ number, shared }: { number: string; shared: boolean }) 
   const [connected, setConnected] = useState(isConnected);
   const [sims, setSims] = useState<Sim[]>([]);
   const [sim, setSim] = useState(() => SimCalls?.chosenSim() ?? "");
-  const [asking, setAsking] = useState(false); // The phone has shown its answer, and only the person can see it.
+  const [asking, setAsking] = useState(unanswered); // Only the person can see what the phone said.
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
 
   function keep(yes: boolean) {
+    unanswered = false;
     SimCalls?.setForwarded(yes);
     setConnected(yes);
     setAsking(false);
@@ -51,7 +55,7 @@ function useForwarding({ number, shared }: { number: string; shared: boolean }) 
       const chosen = found.length > 1 ? (found.find(({ id }) => id === sim)?.id ?? "") : (found[0]?.id ?? "");
       if (found.length > 1 && !chosen) return setNote("You have more than one SIM. Choose the one that people call, then switch it on again.");
       if (!SimCalls.dialCode(code, chosen)) return setNote("Your phone app could not be opened. Please try again.");
-      if (what === "on") return setAsking(true);
+      if (what === "on") { unanswered = true; return setAsking(true); }
       SimCalls.setStraight(false); // Without forwarding, declined callers would hear nothing.
       SimCalls.stopTelling();
       keep(false);
@@ -69,7 +73,7 @@ function useForwarding({ number, shared }: { number: string; shared: boolean }) 
   };
   const pick = (id: string) => { setNote(""); setSim(id); SimCalls?.setChosenSim(id); };
   /** Reads again what another page may have changed. */
-  const refresh = () => { setConnected(isConnected()); setSim(SimCalls?.chosenSim() ?? ""); setAsking(false); setNote(""); };
+  const refresh = () => { setConnected(isConnected()); setSim(SimCalls?.chosenSim() ?? ""); setAsking(unanswered); setNote(""); };
   return { connected, sims, sim, pick, asking, busy, note, turnOn: (to?: string, tells?: boolean) => void run("on", to, tells), askOff, answer, refresh };
 }
 
@@ -151,10 +155,8 @@ export function ForwardPanel({ forward, more }: { forward: Forward; /** When the
       )}
       {more && (
         <>
-          <T size="strong">People call your own number, as always. Your phone rings first. The AI takes the call when:</T>
-          {WHEN.map(([icon, when]) => <View key={when} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Icon name={icon} size={20} /><T style={{ flex: 1 }}>{when}</T></View>)}
-          <T size="small" color={colors.text2}>This replaces voicemail for those calls, and your phone company may charge for forwarded calls.{shared && " When someone calls, your phone tells our server who is ringing, so the AI knows that the call is yours. We keep that scrambled, for a few minutes."}</T>
-          {shared && <T size="small" color={colors.text2}>If your phone is off, has no internet, or the caller hides their number, the AI cannot know that the call is for you. It then takes no message.</T>}
+          <Pictures steps items={[["call", "Phone rings"], ["missed", "You miss or decline"], ["robot", "AI answers"]]} />
+          <T size="small" color={colors.text2}>{shared ? "Keep your internet on. " : ""}Your phone company may charge for forwarded calls.</T>
         </>
       )}
     </View>

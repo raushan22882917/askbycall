@@ -13,7 +13,6 @@ import { useOverview } from "@/lib/useOverview";
 import Ring from "../../../modules/ring";
 import SimCalls from "../../../modules/simcalls";
 
-const PER_DAY = 40; // The same number as on the server, in src/lib/agents/sessions.ts.
 const edit = () => router.push("/account/edit");
 
 export default function Profile() {
@@ -22,9 +21,6 @@ export default function Profile() {
   const wallet = useWallet();
   const [busy, setBusy] = useState(false);
   const [trouble, setTrouble] = useState("");
-  // The time of the last reading, so the count does not change while the page is open.
-  const [dayAgo] = useState(() => Date.now() - 86_400_000);
-  const used = all?.sessions.filter((row) => Date.parse(row.started_at) > dayAgo).length;
 
   const askOut = () =>
     Alert.alert("Log out?", SimCalls?.isForwarded() ? "Your missed calls still go to the AI, but it will not know they are yours. To stop that, first switch it off in My Calls." : "Your calls stay in your account. The list of calls on your SIM is removed from this phone.", [
@@ -65,15 +61,6 @@ export default function Profile() {
         )}
       </View>
 
-      <View accessible style={[box.card, look.plan]}>
-        <View style={[look.icon, { width: 48, height: 48, borderRadius: 24 }]}><Icon name="sparkle" /></View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <T size="strong">Your AI calls today</T>
-          <T size="small" color={colors.text2}>{used == null ? `Up to ${PER_DAY} AI calls a day` : `${Math.min(used, PER_DAY)} of ${PER_DAY} AI calls used in the last 24 hours`}</T>
-          <View style={look.track}><View style={[look.fill, { width: `${Math.min(100, ((used ?? 0) / PER_DAY) * 100)}%` }]} /></View>
-        </View>
-      </View>
-
       <View style={[box.card, { paddingVertical: 4 }]}>
         {rows.map(([icon, text, to, tag], i) => (
           <View key={text}>
@@ -100,9 +87,6 @@ const look = StyleSheet.create({
   wave: { position: "absolute", right: -20, top: 70, width: "73%", height: 110 },
   face: { width: 112, height: 112, borderRadius: 56, borderWidth: 4, borderColor: colors.white, alignItems: "center", justifyContent: "center", backgroundColor: "#d5e4fc", boxShadow: "0 6px 18px rgba(41, 68, 136, 0.16)" },
   pen: { position: "absolute", right: -6, bottom: -2, width: 36, height: 36, borderRadius: 18, borderWidth: 3, borderColor: colors.white, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary },
-  plan: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 2, borderColor: colors.white },
-  track: { height: 6, marginTop: 6, borderRadius: 3, overflow: "hidden", backgroundColor: colors.bg2 },
-  fill: { height: 6, borderRadius: 3, backgroundColor: colors.primary },
   row: { minHeight: 56, paddingVertical: 6, flexDirection: "row", alignItems: "center", gap: 12 },
   icon: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#dceafe" },
   tag: { maxWidth: 120, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 12, backgroundColor: "#d3f2e5" },

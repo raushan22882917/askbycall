@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { readAtMost } from "@/lib/body";
 import { saveCall } from "@/lib/lines";
 import { readCall } from "@/lib/phone";
 import { signedBySarvam } from "@/lib/signature";
@@ -7,21 +8,6 @@ import { signedBySarvam } from "@/lib/signature";
 
 const MOST = 1_000_000;
 const send = (message: string, status = 200) => Response.json({ message }, { status });
-
-async function readAtMost(request: Request, most: number) {
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  const reader = request.body?.getReader();
-  for (let next = await reader?.read(); next && !next.done; next = await reader?.read()) {
-    size += next.value.length;
-    if (size > most) {
-      await reader?.cancel();
-      return null;
-    }
-    parts.push(next.value);
-  }
-  return Buffer.concat(parts).toString("utf8");
-}
 
 export async function POST(request: Request) {
   const body = await readAtMost(request, MOST);
