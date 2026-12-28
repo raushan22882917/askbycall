@@ -69,7 +69,9 @@ const longDay = (time: number) => new Intl.DateTimeFormat("en-GB", { weekday: "l
 /** The model is poor at working out dates, so it gets a small calendar to read from. */
 export function calendar(today: string) {
   const start = Date.parse(`${today}T00:00:00Z`);
-  return Array.from({ length: 10 }, (_, i) => `${["Today (aaj)", "Tomorrow (kal)", "Day after tomorrow (parso)"][i] ?? `In ${i} days`}: ${longDay(start + i * 86_400_000)}`).join("\n");
+  const weekday = longDay(start).split(/,? /)[0];
+  const names: Record<number, string> = { 0: "Today (aaj)", 1: "Tomorrow (kal)", 2: "Day after tomorrow (parso)", 7: `In 7 days (if someone says only "${weekday}", it is this day, not today)` };
+  return Array.from({ length: 10 }, (_, i) => `${names[i] ?? `In ${i} days`}: ${longDay(start + i * 86_400_000)}`).join("\n");
 }
 
 export async function draftCard(request: string, name: string, today: string) {

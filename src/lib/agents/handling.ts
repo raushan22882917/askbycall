@@ -48,6 +48,11 @@ export const manner = (handling?: Handling | null) => MANNER[handling?.style ?? 
 /** What the person wrote for callers is told to nobody, or only to trusted contacts, if they chose so. */
 export const mayTell = (handling: Handling | null | undefined, trusted: boolean) => !handling?.sharing || (handling.sharing === "trusted" && trusted);
 
+/** Seconds. From `closing` the AI asks nothing new, and its first reply after `last` is the goodbye. So a call that someone keeps going ends at about two minutes. */
+export const PACE = { closing: 75, last: 95 };
+/** The AI on a real phone has no clock, so it is also told how to be quick. */
+const QUICK = `Keep the whole call under two minutes. What the caller says first often answers several of these, so ask only for what is still missing, the most important first. Do not comment on each answer or say it back: go straight to the next question. As soon as you know who called, what they want and what must be done, stop asking and finish.`;
+
 /** The list of what to ask. What the person switched off is not on it, but is still noted if the caller says it. */
 export function toFindOut(name: string, handling?: Handling | null) {
   const asks = (detail: Handling["collect"][number]) => !handling || handling.collect.includes(detail);
@@ -59,8 +64,9 @@ export function toFindOut(name: string, handling?: Handling | null) {
     asks("time") && "- The day, time, price or amount, if there is one",
     `- What ${name} must do${asks("time") ? ", and by when" : ""}`,
     asks("number") && "- A number to call back, only if a call back is needed",
-    handling?.questions?.length && `Then ask these too, in the caller's language and one at a time, even if that makes more than four questions. Skip one that does not fit this call or is already answered:\n${handling.questions.map((one) => `- ${one}`).join("\n")}`,
+    handling?.questions?.length && `Then ask these too, in the caller's language and one at a time, even if that makes more than three questions. Keep each under 10 words. Skip one that does not fit this call or is already answered:\n${handling.questions.map((one) => `- ${one}`).join("\n")}`,
     off.length && `Never ask for ${off.join(", or ")}. If the caller says it anyway, note it.`,
+    QUICK,
   ].filter(Boolean).join("\n");
 }
 

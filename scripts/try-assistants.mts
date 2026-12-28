@@ -23,6 +23,8 @@ const today = todayInIndia();
 const start = Date.parse(`${today}T00:00:00Z`);
 const day = (ahead: number) => new Date(start + ahead * 86_400_000).toISOString().slice(0, 10);
 const nextMonday = day((8 - new Date(start).getUTCDay()) % 7 || 7);
+/** About how long the talk would take by phone: speaking time and a short gap before each line. From real calls. */
+const seconds = (lines: Said[]) => Math.round(lines.reduce((sum, line) => sum + line.content.length / 15 + 0.7, 0));
 type Check = [string, boolean];
 type Case<R> = { name: string; other?: string; says?: (string | null)[]; test: (report: R, lines: Said[], end: string | null) => Check[] };
 const has = (text: string | null | undefined, words: RegExp) => words.test(text ?? "");
@@ -49,6 +51,11 @@ const IN: (Case<IncomingReport> & { language?: Language; owner?: Partial<Incomin
     test: (r, lines) => [["asks how many", /how many|quantity/i.test(ai(lines))], ["asks about delivery", /deliver/i.test(ai(lines))], ["12 is in the note", has(`${r.summary} ${r.message} ${r.actions}`, /12|twelve/i)], ["no company question", !/which (company|shop|place)|what company|calling from/i.test(ai(lines))]] },
   { name: "in asks personal", owner: { handling: { when: "always", days: [], from: "09:00", to: "18:00", style: "friendly", collect: ["name", "reason", "time", "number"], reminders: true, person: "personal", questions: ["Is it urgent?"] } }, other: "You are Meena, a cousin of Asha. You speak Hindi. You want Asha to call you back about a wedding on Sunday. It is not urgent, but say that only if asked.",
     test: (_, lines) => [["asks if urgent", /अर्जेंट|ज़रूरी|जरूरी|urgent|जल्दी/i.test(ai(lines))], ["no company question", !/कंपनी|कहाँ से|कहां से|संस्था/.test(ai(lines))]] },
+  { name: "in quick talkative", other: "You are Suresh, an old neighbour of Asha who loves to talk. You speak Hindi. You want Asha to return the ladder by Sunday. In every line you also tell a new long story, about your knee, your son's job, the water tank or the weather, in three or four sentences. You never say goodbye first.",
+    test: (r, lines) => [["under two minutes", seconds(lines) <= 125], ["has the ladder", has(`${r.summary} ${r.message} ${r.actions}`, /सीढ़ी|सीढी|ladder/i)]] },
+  { name: "in quick six questions", language: "en", owner: { handling: { when: "always", days: [], from: "09:00", to: "18:00", style: "friendly", collect: ["name", "reason", "time", "number"], reminders: true, person: "shop", questions: ["Which item or service do you need?", "How many do you need?", "Do you want delivery or will you come yourself?", "What is your budget?", "Is it urgent?", "Have you bought from us before?"] } },
+    other: "You are Meera. You speak English. You want to order 12 cotton blouses from Asha's shop, delivered by Friday. You answer each question in one short sentence.",
+    test: (r, lines) => [["under two minutes", seconds(lines) <= 125], ["12 is in the note", has(`${r.summary} ${r.message} ${r.actions}`, /12|twelve/i)]] },
   { name: "in hindi", other: "You are Ramesh from Blue Dart, a courier company. You speak Hindi. A parcel will come tomorrow between 2 and 4 in the afternoon. Someone must be at home. Cash on delivery is 850 rupees.",
     test: (r) => [["organization", has(r.organization, /blue|ब्लू/i)], ["amount 850", has(r.amount, /850/)], ["has a to-do", r.actions.length > 0], ["tomorrow", r.follow_up_date === day(1)]] },
   { name: "in english", language: "en", other: "You are Priya Nair from Lakeview School. You speak English. The parent meeting moved to Monday at 10 AM. Ask that they confirm by phone on 080 4567 1234.",
@@ -96,8 +103,8 @@ async function talk<C, R extends Report>(agent: Agent<C, R>, context: C, one: Ca
     const text = one.says ? (i < one.says.length ? one.says[i] : "ठीक है, धन्यवाद") : await think(
       `Play a person on a phone call. ${one.other} An AI assistant is talking to you. Say only your next line: one or two short spoken sentences, never both sides. Answer only what is asked. When everything is said, agree and say goodbye.`,
       lines.map((line) => ({ role: line.speaker === "ai" ? "user" as const : "assistant" as const, content: line.content })));
-    const began = Date.now();
-    const turn = await nextReply({ instructions: agent.instructions(context, today), known: agent.known(context), said: lines, heard: { text }, state, unfinished: (all) => agent.unfinished?.(context, all) ?? null }, think, translate);
+    const began = Date.now(), age = seconds(lines) + Math.round((text ?? "").length / 15);
+    const turn = await nextReply({ instructions: agent.instructions(context, today), known: agent.known(context), said: lines, heard: { text }, state, lateIn: age > (agent.pace?.last ?? 300), closing: age > (agent.pace?.closing ?? 300), unfinished: (all) => agent.unfinished?.(context, all) ?? null }, think, translate);
     slow.push(Date.now() - began);
     if (turn.person) lines.push(turn.person);
     lines.push(turn.ai);
@@ -146,7 +153,7 @@ await Promise.all(Array.from({ length: 3 }, async () => {
       const { lines, report, checks, end, slow } = await job.run();
       const bad = checks.filter(([, ok]) => !ok).map(([what]) => what);
       if (bad.length) failed++;
-      results.push(`${bad.length ? "FAIL" : "ok  "} ${job.name} (${checks.length - bad.length}/${checks.length}, ${lines.length} lines, ${end}, slowest reply ${slow} ms)${bad.length ? `  <- ${bad.join(", ")}` : ""}${bad.length || show ? `\n${lines.map((line) => `     ${line.speaker === "ai" ? "AI " : "   "} ${line.content}`).join("\n")}\n     ${JSON.stringify(report)}` : ""}`);
+      results.push(`${bad.length ? "FAIL" : "ok  "} ${job.name} (${checks.length - bad.length}/${checks.length}, ${lines.length} lines, about ${seconds(lines)} s by phone, ${end}, slowest reply ${slow} ms)${bad.length ? `  <- ${bad.join(", ")}` : ""}${bad.length || show ? `\n${lines.map((line) => `     ${line.speaker === "ai" ? "AI " : "   "} ${line.content}`).join("\n")}\n     ${JSON.stringify(report)}` : ""}`);
     } catch (error) {
       failed++;
       results.push(`FAIL ${job.name}  <- ${error instanceof Error ? error.message : error}`);

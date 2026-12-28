@@ -1,8 +1,8 @@
 import "server-only";
 import { ask, calendar, choice, maybe, text } from "../sarvam";
-import { allWords, broken, careful, daysAsText, doubtful, fixNumbers, futureDate, inEnglish, meaningOn, orNull, plainlyRefuses, refusesNotes, saidDays, script, wrongLanguage } from "./check";
+import { allWords, broken, careful, daysAsText, doubtful, fixNumbers, fixPhones, futureDate, inEnglish, meaningOn, orNull, plainlyRefuses, refusesNotes, saidDays, script, wrongLanguage } from "./check";
 import { INCOMING, isSpam, judge } from "./judge";
-import { manner, rightNow, toFindOut, untilWords } from "./handling";
+import { manner, PACE, rightNow, toFindOut, untilWords } from "./handling";
 import { LANGUAGES, languages, speaksAs, words } from "./language";
 import type { Agent, IncomingContext, IncomingReport } from "./types";
 
@@ -17,6 +17,7 @@ const SPOKEN = languages.map((key) => LANGUAGES[key].name.split(",")[0]).join(",
 export const incoming: Agent<IncomingContext, IncomingReport> = {
   voice: "ishita_enhi_customer",
   language: ({ language }) => language,
+  pace: PACE,
   known: ({ note, knowledge, wishes, status }) => `${note} ${knowledge ?? ""} ${wishes ?? ""} ${status ? `${status.text} ${status.until ? untilWords(status.until) : ""}` : ""} 112`,
 
   greeting: ({ name, voice }, language) => words(language, voice).answer(name),
@@ -35,7 +36,7 @@ How to speak
 
 What to find out, one at a time, only what fits this call
 ${toFindOut(name, handling)}
-If the caller already said something, never ask it again. If they do not know or will not say, accept it and go on. Three or four questions are enough.
+If the caller already said something, never ask it again. If they do not know or will not say, accept it and go on. Two or three questions are enough.
 
 Ending
 1. When you have the message, repeat the important details in one sentence and ask if that is right and if there is anything else.
@@ -62,7 +63,7 @@ Never
       ...doubtful({ caller_phone: r.caller_phone, amount: r.amount }, heard),
       ...doubtful({ when: r.when, summary: r.summary, message: r.message, actions: r.actions.join(" ") }, `${heard} ${daysAsText(saidDays(heard, today))}`),
     ];
-    const fix = <T extends string | null>(value: T) => fixNumbers(value, heard);
+    const fix = <T extends string | null>(value: T) => fixPhones(fixNumbers(value, heard), heard);
     const summaryKey = reader === "hi" ? "summary_in_hindi" : "summary_in_english";
     // Someone who calls is judged by a second model too. In a joined call the person knows who it is.
     const second = joined ? null : judge(inEnglish(lines), INCOMING);

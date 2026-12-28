@@ -1,7 +1,7 @@
 import { rightYears } from "../src/lib/agents/check";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { broken, careful, doneLine, fixNumbers, futureDate, madeUpNumber, orNull, plainlyRefuses, refusesNotes, saidDays } from "../src/lib/agents/check";
+import { broken, careful, doneLine, fixNumbers, fixPhones, futureDate, madeUpNumber, noAnswer, orNull, plainlyRefuses, refusesNotes, saidDays } from "../src/lib/agents/check";
 import { nextReply, type Heard, saysBye } from "../src/lib/agents/engine";
 import { followLanguage, LANGUAGES, languages, speaksAs, words, writtenIn } from "../src/lib/agents/language";
 import { noted, summed, timed } from "../src/lib/agents/work";
@@ -10,9 +10,9 @@ import { translateLines, withMeaning } from "../src/lib/agents/translate";
 import type { OutgoingContext, Plan, Said } from "../src/lib/agents/types";
 
 const hello: Said = { speaker: "ai", content: "Hello! I'm the AI assistant for Asha.", language: "en" };
-const turn = (heard: Heard, answers: string[], more: { said?: Said[]; quiet?: number; lateIn?: boolean; known?: string } = {}) => {
+const turn = (heard: Heard, answers: string[], more: { said?: Said[]; quiet?: number; lateIn?: boolean; closing?: boolean; known?: string } = {}) => {
   const asked: string[] = [];
-  return nextReply({ instructions: "Rules.", known: more.known ?? "", said: more.said ?? [hello], heard, state: { language: "en", quiet: more.quiet ?? 0 }, lateIn: more.lateIn },
+  return nextReply({ instructions: "Rules.", known: more.known ?? "", said: more.said ?? [hello], heard, state: { language: "en", quiet: more.quiet ?? 0 }, lateIn: more.lateIn, closing: more.closing },
     async (system) => (asked.push(system), answers[Math.min(asked.length, answers.length) - 1])).then((reply) => ({ ...reply, asked }));
 };
 
@@ -88,6 +88,20 @@ test("ends on a goodbye, on time, and never on a question", async () => {
   assert.equal((await turn({ text: "Tell them to call" }, ["Anything else? [END]"])).end, null);
   assert.deepEqual(await turn({ text: "Never call me again" }, ["[END]"]).then((r) => [r.ai.content, r.end]), [LANGUAGES.en.over, "finished"]);
   assert.equal((await turn({ text: "And one more thing" }, ["Goodbye."], { lateIn: true })).end, "time_up");
+  assert.equal((await turn({ text: "And one more thing" }, ["I will tell Asha. What is your number? [END]"], { lateIn: true })).ai.content, "I have to end the call now. Thank you for your time.");
+});
+
+test("a reply that leaves it open is not an answer", () => {
+  for (const open of ["The fee will be decided after seeing the work.", "It is not confirmed yet.", "It depends on the parts"]) assert.ok(noAnswer(open), open);
+  for (const answer of ["11 AM tomorrow", "It costs 500 rupees after the discount", "Yes, it is confirmed for 6 PM", "The kurta is not ready yet"]) assert.ok(!noAnswer(answer), answer);
+});
+
+test("near the end it asks nothing new, but may still wait for a yes", async () => {
+  const closing = await turn({ text: "And my knee hurts too" }, ["You want the ladder back by Sunday. Is that right?"], { closing: true });
+  assert.match(closing.asked[0], /Ask nothing new/);
+  assert.equal(closing.end, null);
+  assert.doesNotMatch((await turn({ text: "Hi" }, ["Who is calling?"])).asked[0], /Ask nothing new/);
+  assert.doesNotMatch((await turn({ text: "Hi" }, ["Goodbye."], { closing: true, lateIn: true })).asked[0], /Ask nothing new/);
 });
 
 test("spoken words only, without notes or markers", async () => {
@@ -111,6 +125,12 @@ test("puts back one changed digit, only when it is clear which number was meant"
   assert.equal(fixNumbers("Call 080 4967 1234", "on 080 4567 1234"), "Call 080 4567 1234");
   assert.equal(fixNumbers("Call 5555", "4567 or 1234"), "Call 5555");
   assert.equal(fixNumbers(null, "4567"), null);
+  const school = "It moved to 10 AM, please call 080 4567 1234.";
+  assert.equal(fixPhones("कॉल करें: 080 4056 7890", school), "कॉल करें: 080 4567 1234");
+  assert.equal(fixPhones("Call +91 80 4567 1234", school), "Call +91 80 4567 1234");
+  assert.equal(fixPhones("On 2026-12-28 10 AM, for 1500 rupees", school), "On 2026-12-28 10 AM, for 1500 rupees");
+  assert.equal(fixPhones("Call 98765 43210", "80 4567 1234 or 98765 00000"), "Call 98765 43210"); // Two were said, so we cannot know which.
+  assert.equal(fixPhones(null, school), null);
 });
 
 test("dates must be named in the call", () => {
@@ -120,6 +140,13 @@ test("dates must be named in the call", () => {
   assert.deepEqual(saidDays("It takes 4 days", today), ["2026-12-29"]);
   assert.deepEqual(saidDays("No idea when", today), []);
   assert.equal(futureDate("2026-12-28", today, "on Monday"), "2026-12-28");
+  // Said on Monday 28 December.
+  assert.deepEqual(saidDays("The meeting moved to Monday", "2026-12-28"), ["2027-01-04"]);
+  assert.equal(futureDate("2026-12-28", "2026-12-28", "The meeting moved to Monday"), "2027-01-04");
+  assert.equal(futureDate("2026-12-28", "2026-12-28", "Asha is not available right now. The meeting moved to Monday"), "2027-01-04");
+  assert.deepEqual(saidDays("Come right now", "2026-12-28"), ["2026-12-28"]);
+  assert.equal(futureDate("2026-12-28", "2026-12-28", "Today is Monday, come today"), "2026-12-28");
+  assert.equal(futureDate("2026-12-28", "2026-12-28", "Please call me this evening"), "2026-12-28");
   assert.equal(futureDate("2026-12-31", today, "31 दिसंबर को"), "2026-12-31");
   assert.equal(futureDate("2026-12-27", today, "in 4 days"), null);
   assert.equal(futureDate("2026-12-20", today, "20 December"), null);

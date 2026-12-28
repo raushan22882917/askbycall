@@ -58,6 +58,15 @@ export function fixNumbers<T extends string | null>(text: T, heard: string): T {
   })) as T;
 }
 
+/** Whole phone numbers, also with spaces or dashes in them. A date such as 2026-12-28 is not one. */
+const PHONE = /(?<![\d-])(?!\d{4}-\d{2}-\d{2})\+?\d(?:[ -]?\d){9,12}(?![\d-])/g;
+const lastTen = (phone: string) => phone.replace(/\D/g, "").slice(-10);
+/** A wrong phone number is worse than none. If the call has only one, any other number that was written is replaced by it. */
+export function fixPhones<T extends string | null>(text: T, heard: string): T {
+  const said = [...new Map((heard.match(PHONE) ?? []).map((phone) => [lastTen(phone), phone])).values()];
+  return (text && text.replace(PHONE, (phone) => (said.length === 1 && lastTen(said[0]) !== lastTen(phone) ? said[0] : phone))) as T;
+}
+
 /** Every word of the call, with the English of the languages we cannot read ourselves. */
 export const allWords = (lines: Said[]) => lines.map((line) => `${line.content} ${line.english ?? ""}`).join(" ");
 
@@ -94,14 +103,19 @@ export async function careful<T>(read: (again: boolean) => Promise<T>, mistakes:
 }
 
 const WEEK = ["sunday|रविवार|इतवार|संडे", "monday|सोमवार|मंडे", "tuesday|मंगलवार|ट्यूज़डे", "wednesday|बुधवार", "thursday|गुरुवार|बृहस्पतिवार", "friday|शुक्रवार|फ्राइडे", "saturday|शनिवार|सैटरडे"];
-const NEAR = ["today|tonight|आज|aaj|अभी|तुरंत|right now", "tomorrow|कल|kal", "day after tomorrow|परसों|parso"];
+const TODAY = "today|tonight|this (?:morning|afternoon|evening)|आज|aaj";
+const NEAR = [`${TODAY}|अभी|तुरंत|right now`, "tomorrow|कल|kal", "day after tomorrow|परसों|parso"];
 
-/** The days of the next week and a half that somebody really named. Models like to add a date nobody said. */
+const names = (words: string | undefined, heard: string) => !!words && new RegExp(`(^|\\P{L})(${words})(?=\\P{L}|$)`, "iu").test(heard);
+
+/** The days of the next week and a half that somebody really named. Models like to add a date nobody said. Someone who says "Monday" on a Monday means the next one, unless they also say "today". */
 export function saidDays(heard: string, today: string) {
   const start = Date.parse(`${today}T00:00:00Z`);
   const count = new Set(heardNumbers((heard.match(/\S+\s+(days?|दिन|din)(?=\P{L}|$)/giu) ?? []).join(" ")));
+  // Our own greeting says "not available right now", so "now" does not make it today.
+  const nextOne = names(WEEK[new Date(start).getUTCDay()], heard) && !names(TODAY, heard);
   return Array.from({ length: 10 }, (_, i) => new Date(start + i * 86_400_000))
-    .filter((day, i) => count.has(i) || [WEEK[day.getUTCDay()], NEAR[i]].some((words) => words && new RegExp(`(^|\\P{L})(${words})(?=\\P{L}|$)`, "iu").test(heard)))
+    .filter((day, i) => count.has(i) || (names(NEAR[i], heard) && !(i === 0 && nextOne)) || (i > 0 && names(WEEK[day.getUTCDay()], heard)))
     .map((day) => day.toISOString().slice(0, 10));
 }
 /** Those days as text, so their numbers count as said. */
@@ -120,7 +134,7 @@ export const wrongLanguage = (texts: (string | null)[], reader: string) => texts
 
 /** "I cannot say yet" is a reply, but not an answer. */
 export const noAnswer = (text: string) =>
-  /(can ?not|can't|unable to|will not) (tell|say|give|confirm)|(do not|don't|does not|doesn't|did not|not) know|depends on|not sure|not decided|नहीं बता|पता नहीं|नहीं पता|निर्भर|देखने के बाद|देखकर (ही )?(पता|बता|चल)/i.test(text);
+  /(can ?not|can't|unable to|will not) (tell|say|give|confirm)|(do not|don't|does not|doesn't|did not|not) know|depends on|not sure|not (yet )?(decided|confirmed)|(decided|known|told|clear) (only )?(after|once|when) |नहीं बता|पता नहीं|नहीं पता|निर्भर|देखने के बाद|देखकर (ही )?(पता|बता|चल)/i.test(text);
 
 /** A real date from today up to a year ahead that was named in the call, or null. */
 export function futureDate(value: string | null, today: string, heard: string) {
@@ -128,6 +142,8 @@ export function futureDate(value: string | null, today: string, heard: string) {
   const time = Date.parse(`${value}T00:00:00Z`);
   if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== value) return null;
   const days = (time - Date.parse(`${today}T00:00:00Z`)) / 86_400_000;
+  const nextWeek = new Date(time + 7 * 86_400_000).toISOString().slice(0, 10);
+  if (days === 0 && !names(TODAY, heard) && saidDays(heard, today).includes(nextWeek)) return nextWeek; // "Monday", said on a Monday.
   const said = saidDays(heard, today).includes(value) || heardNumbers(heard).includes(Number(value.slice(8)));
   return days >= 0 && days <= 366 && said ? value : null;
 }

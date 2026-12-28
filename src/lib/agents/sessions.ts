@@ -27,7 +27,7 @@ const PER_DAY = 40; // conversations for each person
 const ALL_PER_DAY = 400; // for the whole app, so the cost has a ceiling
 const PLANS_PER_DAY = 40;
 const NOTES_PER_DAY = 80; // Spoken answers of the setup are such notes.
-const LONGEST = 5 * 60; // seconds
+const LONGEST = 5 * 60; // seconds, for an assistant without a pace of its own
 const MOST_SOUND = 30 * 32_000; // Sarvam takes 30 seconds at once.
 export const LOCK = 7002;
 
@@ -311,7 +311,7 @@ async function oneTurn(user: User, id: string, input: Record<string, unknown>, a
     if (interrupted && said.length) said[said.length - 1].cut = true;
     const today = todayInIndia();
     const next = await nextReply(
-      { instructions: agent.instructions(session.context, today), known: agent.known(session.context), said, heard, state: { language: session.language, quiet: session.quiet }, voice, lateIn: session.age > LONGEST, unfinished: (lines) => agent.unfinished?.(session.context, lines) ?? null },
+      { instructions: agent.instructions(session.context, today), known: agent.known(session.context), said, heard, state: { language: session.language, quiet: session.quiet }, voice, lateIn: session.age > (agent.pace?.last ?? LONGEST), closing: session.age > (agent.pace?.closing ?? LONGEST), unfinished: (lines) => agent.unfinished?.(session.context, lines) ?? null },
       think,
       translate,
     );

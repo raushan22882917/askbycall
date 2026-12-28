@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as app from "../mobile/src/lib/questions";
 import * as server from "../src/lib/agents/questions";
-import { activeStatus, cleanHandling, manner, mayTell, rightNow, toFindOut, untilAfter, untilWords, type Handling } from "../src/lib/agents/handling";
+import { activeStatus, cleanHandling, manner, mayTell, PACE, rightNow, toFindOut, untilAfter, untilWords, type Handling } from "../src/lib/agents/handling";
 
 const all: Handling = { when: "always", days: [1, 2], from: "09:00", to: "18:00", style: "friendly", collect: ["name", "reason", "time", "number"], reminders: true };
 
@@ -49,6 +49,11 @@ test("the company is asked only when the person wants it", () => {
   const work = toFindOut("Asha", { ...all, collect: [...all.collect, "company"] });
   assert.match(work, /Which company or place they call from, only if/);
   assert.doesNotMatch(work, /Do not ask which company/);
+});
+
+test("a call stays under two minutes", () => {
+  for (const handling of [null, all]) assert.match(toFindOut("Asha", handling), /under two minutes/);
+  assert.ok(PACE.closing < PACE.last && PACE.last < 120);
 });
 
 test("sharing can only be made narrower", () => {

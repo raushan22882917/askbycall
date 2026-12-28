@@ -1,6 +1,6 @@
 import "server-only";
 import { ask, calendar, choice, maybe, text } from "../sarvam";
-import { allWords, broken, careful, daysAsText, doneLine, doubtful, fixNumbers, futureDate, heardNumbers, meaningOn, noAnswer, orNull, plainlyRefuses, rightYears, refusesNotes, saidDays, script, unsure, wordsOn, wrongLanguage, inEnglish, rightDays } from "./check";
+import { allWords, broken, careful, daysAsText, doneLine, doubtful, fixNumbers, fixPhones, futureDate, heardNumbers, meaningOn, noAnswer, orNull, plainlyRefuses, rightYears, refusesNotes, saidDays, script, unsure, wordsOn, wrongLanguage, inEnglish, rightDays } from "./check";
 import { judge, sureOf } from "./judge";
 import { checkedAsIs, isLanguage, LANGUAGES, languages, speaksAs, words as fixed, writtenIn, type Language } from "./language";
 import { translate } from "./translate";
@@ -282,7 +282,7 @@ Never
   async report(context, lines, today) {
     const { name, plan, reader } = context;
     const check = (read: Read) => finishReport(context, read, lines, today);
-    const fix = <T extends string | null>(value: T) => fixNumbers(named(value), allWords(lines));
+    const fix = <T extends string | null>(value: T) => fixPhones(fixNumbers(named(value), allWords(lines)), allWords(lines));
     const summaryKey = reader === "hi" ? "summary_in_hindi" : "summary_in_english";
     const system = `Our AI called "${plan.contact}" for ${name}. OTHER is the person who answered. Write the report for ${name}.
 Calendar:
