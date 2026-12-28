@@ -6,10 +6,9 @@ import { LANGUAGES, type Language } from "@/lib/assistant";
 import { LONGEST_LINE, MOST_LINES } from "@/lib/tasks";
 import { Choice } from "./Assistant";
 import { box, Part } from "./Flow";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { Press } from "./Motion";
-import { Picks } from "./Tiles";
-import { Button, colors, Field, Notice, Quiet, T } from "./ui";
+import { colors, Field, Notice, Quiet, T } from "./ui";
 
 export const TASK_STEPS = ["Task", "Script", "Review"] as const;
 export const SOON = "As soon as possible";
@@ -48,30 +47,26 @@ export function Who({ value, onChange, errors }: Editing & { errors: Record<stri
   }
   const chosen = value.contact || value.phone;
   return (
-    <Part icon="person" title="Who to call">
+    <Part icon="person" title="Who to call" side={!!SimCalls && <Quiet text={typing ? "Contacts" : chosen ? "Edit" : "Type number"} label={typing ? "Choose from contacts" : chosen ? "Edit the name or number" : "Type a number"} onPress={() => (typing ? void choose() : setTyping(true))} style={look.side} />}>
       {typing ? (
         <>
           <Field label="Name" placeholder="City Clinic" value={value.contact} onChangeText={(contact) => onChange({ contact })} maxLength={80} error={errors.contact} />
           <Field label="Phone number" error={errors.phone} value={withoutCode(value.phone)} keyboardType="phone-pad" maxLength={16}
             onChangeText={(typed) => onChange({ phone: !typed.trim() ? "" : typed.startsWith("+") ? typed : CODE + typed })} before={abroad ? undefined : <T color={colors.text2} style={{ paddingLeft: 16 }}>+91</T>} />
         </>
-      ) : chosen ? (
-        <View style={look.person}>
-          <View style={look.face}><T size="heading" maxFontSizeMultiplier={1.1} color={colors.white}>{(value.contact || "#").trim().charAt(0).toUpperCase()}</T></View>
-          <View accessible style={{ flex: 1 }}><T size="strong" numberOfLines={1}>{value.contact || "No name"}</T>{!!value.phone && <T size="small" color={colors.text2}>{value.phone}</T>}</View>
-          <Press accessibilityRole="button" accessibilityLabel="Change the name or number" onPress={() => setTyping(true)} style={look.small}><Icon name="edit" size={20} /></Press>
-        </View>
-      ) : null}
-      {!!SimCalls && (
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <Button text={chosen ? "Other contact" : "Contacts"} label="Choose from contacts" color={chosen ? colors.bg2 : colors.primary} on={chosen ? colors.primary : colors.white} onPress={() => void choose()} style={{ flex: 1 }} />
-          {!typing && !chosen && <Button text="Type number" color={colors.bg2} on={colors.primary} onPress={() => setTyping(true)} style={{ flex: 1 }} />}
-        </View>
+      ) : (
+        <Press accessibilityRole="button" accessibilityLabel={chosen ? `${value.contact || "No name"}, ${value.phone}. Choose someone else` : "Choose from contacts"} onPress={() => void choose()} style={look.person}>
+          <View style={look.face}>{!chosen ? <Icon name="people" size={26} /> : PLACE.test(value.contact) || !value.contact ? <Icon name={value.contact ? "building" : "call"} size={26} /> : <T size="heading" maxFontSizeMultiplier={1.1} color={colors.primary}>{value.contact.trim().charAt(0).toUpperCase()}</T>}</View>
+          <View style={{ flex: 1 }}><T size="strong" numberOfLines={1}>{chosen ? value.contact || "No name" : "Choose a contact"}</T><T size="small" numberOfLines={1} color={colors.text2}>{chosen ? value.phone || "No number" : "From your phone"}</T></View>
+          <Icon name="chevron" size={18} color={colors.text} />
+        </Press>
       )}
       <Notice text={note} />
     </Part>
   );
 }
+// A place gets a building, a person gets the first letter.
+const PLACE = /clinic|hospital|doctor|dental|dentist|shop|store|bank|hotel|restaurant|school|college|office|salon|centre|center|service/i;
 
 /** The questions the AI asks, one row each. */
 export function QuestionList({ value, onChange, error, draft, onDraft }: { value: string[]; onChange: (value: string[]) => void; error?: string; /** What is typed but not added yet. The page keeps it, so it is not lost. */ draft: string; onDraft: (text: string) => void }) {
@@ -118,19 +113,36 @@ export function When({ value, onChange }: Editing) {
     setPicking(null);
     onChange({ when: to === "soon" ? "" : inWords(to === "hour" ? hour : morning) });
   }
+  const times = [["hour", `${hour.getDate() === today.getDate() ? "Today" : "Tomorrow"} ${clock(hour)}`], ["morning", "Tomorrow 10 AM"], ["own", now === "own" ? value.when : "Choose time"]] as const;
   return (
-    <View style={{ gap: 12 }}>
-      <T size="heading">When</T>
-      <Picks label="When to call" value={now} onChange={choose} options={[["soon", "bolt", "Now"], ["hour", "clock", `${hour.getDate() === today.getDate() ? "Today" : "Tomorrow"} ${clock(hour)}`, inWords(hour)], ["morning", "calendar", "Tomorrow 10 AM", inWords(morning)], ["own", "edit", now === "own" ? value.when : "Choose time", "Opens the calendar"]]} />
+    <Part icon="calendar" title="When to call">
+      <View accessibilityRole="radiogroup" accessibilityLabel="When to call" style={{ flexDirection: "row", gap: 10 }}>
+        <Pick icon="bolt" text="Now" on={now === "soon"} onPress={() => choose("soon")} />
+        <Pick icon="calendar" text="Schedule" on={now !== "soon"} onPress={() => now === "soon" && choose("hour")} />
+      </View>
+      {now !== "soon" && (
+        <View accessibilityRole="radiogroup" accessibilityLabel="Time" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {times.map(([key, text]) => (
+            <Press key={key} accessibilityRole="radio" accessibilityState={{ checked: now === key }} accessibilityHint={key === "own" ? "Opens the calendar" : undefined} onPress={() => choose(key)} style={[look.time, now === key && { backgroundColor: colors.primary }]}>
+              <T size="strong" maxFontSizeMultiplier={1.3} color={now === key ? colors.white : colors.primary} style={{ fontSize: 15, lineHeight: 20 }}>{text}</T>
+            </Press>
+          ))}
+        </View>
+      )}
       {picking && (
         <DateTimePicker key={picking} value={time} mode={picking} display={Platform.OS === "ios" ? "spinner" : "default"} accentColor={colors.primary} themeVariant="light" minimumDate={picking === "date" ? today : undefined}
           onValueChange={(_, date) => { setTime(date); if (Platform.OS === "ios" || picking === "time") keep(date); if (Platform.OS !== "ios") setPicking(picking === "date" ? "time" : null); }} onDismiss={() => { if (picking === "time") keep(time); setPicking(null); }} />
       )}
       {picking === "date" && Platform.OS === "ios" && <Quiet text="Choose the time" onPress={() => setPicking("time")} />}
       <Notice text={past && "This time has passed. Choose a later time."} />
-    </View>
+    </Part>
   );
 }
+const Pick = ({ icon, text, on, onPress }: { icon: IconName; text: string; on: boolean; onPress: () => void }) => (
+  <Press accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={onPress} style={[look.pick, on && look.on]}>
+    <Icon name={icon} size={22} color={on ? colors.primary : colors.text} /><T size="strong" maxFontSizeMultiplier={1.3} style={{ fontSize: 16 }}>{text}</T>
+  </Press>
+);
 const clock = (time: Date) => time.toLocaleTimeString("en-IN", { hour: "numeric" }).toUpperCase();
 
 /** The language the AI speaks first. Closed until it is needed. */
@@ -149,8 +161,12 @@ export function Speaks({ value, onChange, open: first = false }: Editing & { ope
 }
 
 const look = StyleSheet.create({
-  person: { flexDirection: "row", alignItems: "center", gap: 12 },
-  face: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary },
+  person: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 76, paddingVertical: 10, paddingLeft: 12, paddingRight: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.input },
+  side: { marginVertical: -10, paddingHorizontal: 0 },
+  pick: { flex: 1, minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 8, borderRadius: 20, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.input },
+  on: { borderColor: colors.primary, backgroundColor: "#e3eefe" },
+  time: { minHeight: 48, paddingHorizontal: 16, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg2 },
+  face: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: "#dceafe" },
   small: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   question: { flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 10, borderRadius: 16, backgroundColor: colors.bg2 },
   number: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: colors.white },

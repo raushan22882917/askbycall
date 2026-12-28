@@ -4,12 +4,13 @@ import { Linking, Pressable, View } from "react-native";
 import { box, Flow } from "@/components/Flow";
 import { Icon } from "@/components/Icon";
 import { Forward } from "@/components/Intro";
-import { colors, Notice, Rule, T } from "@/components/ui";
+import { Button, colors, Notice, Rule, T } from "@/components/ui";
 import { SERVER } from "@/lib/api";
+import { setTour } from "@/lib/tour";
 
 const ANSWERS = [
   ["missed", "The AI did not answer a call", "Open My Calls and switch “Forward my calls to AI” off and on again. Choose the SIM that people call. Your wallet needs credit, and your phone needs internet."],
-  ["call", "Can the AI call a shop for me?", "Not on a real phone yet. In a task you play the other person and see how the AI asks."],
+  ["call", "Can the AI call a shop for me?", "Yes, between 9 AM and 9 PM, when your wallet has credit. You can also practice first and play the other person."],
   ["plus", "Add the AI to my call", "Save your number in My SIM, and ask the other person first. Then open AI Receptionist, tap Add AI to a call, and merge the two calls."],
   ["lock", "Who hears what I teach?", "Everyone hears notes marked Everyone. Trusted contacts also hear notes marked for them. The AI never says notes marked Private or Ask me first."],
   ["mic", "The AI did not hear me", "Allow the microphone for AskByCall in your phone’s settings, or type your answer."],
@@ -35,6 +36,7 @@ export default function Help() {
           </View>
         ))}
       </View>
+      <Button text="Take the app tour" color={colors.bg2} on={colors.primary} onPress={() => { if (router.canDismiss()) router.dismissAll(); router.navigate("/"); setTour("on"); }} />
     </Flow>
   );
 }

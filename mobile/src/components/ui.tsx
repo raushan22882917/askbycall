@@ -73,14 +73,14 @@ export const Must = ({ yes }: { yes: boolean }) => (
 /** True on pages that are turned with a swipe. A plain text box keeps the touch for itself, so a swipe that starts on it was lost. */
 export const Swiped = createContext(false);
 
-export function Field({ label, must, hint, error, style, children, before, box, value, onChangeText, ...input }: TextInputProps & { label: string; /** Marks the box as required. */ must?: boolean; hint?: string; error?: string; children?: ReactNode; before?: ReactNode; box?: ViewStyle }) {
+export function Field({ label, plain, must, hint, error, style, children, before, box, value, onChangeText, ...input }: TextInputProps & { label: string; /** The title above says it already, so the label is only read aloud. */ plain?: boolean; /** Marks the box as required. */ must?: boolean; hint?: string; error?: string; children?: ReactNode; before?: ReactNode; box?: ViewStyle }) {
   // Text the person typed is never written back into the box: that drops letters when they arrive fast.
   const [typed, setTyped] = useState<string>();
   const Input = useContext(Swiped) ? SwipeInput : TextInput;
   // Autocorrect is off because it turns Hindi written in English letters into other words.
   return (
     <View style={{ gap: 6 }}>
-      {must ? <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 }}><T size="strong">{label}</T><Must yes /></View> : <T size="strong">{label}</T>}
+      {plain ? null : must ? <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 }}><T size="strong">{label}</T><Must yes /></View> : <T size="strong">{label}</T>}
       <View style={[look.field, { borderColor: error ? colors.error : colors.border, backgroundColor: input.editable === false ? colors.bg2 : colors.input }, box, !!error && { borderColor: colors.error }]}>
         {before}
         <Input accessibilityLabel={must ? `${label}, required` : label} accessibilityHint={error ?? hint} placeholderTextColor={colors.muted} maxFontSizeMultiplier={1.6} autoCorrect={false} spellCheck={false} {...input}

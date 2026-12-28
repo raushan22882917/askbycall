@@ -9,6 +9,7 @@ import { Press } from "@/components/Motion";
 import { useMarker } from "@/components/Segments";
 import { colors, T } from "@/components/ui";
 import { useSession } from "@/lib/session";
+import { spot } from "@/lib/tour";
 
 const PLACES: Record<string, [IconName, string]> = { index: ["home", "Home"], calls: ["call", "Calls"], tasks: ["calendar", "Tasks"], profile: ["person", "Profile"] };
 
@@ -34,7 +35,7 @@ function Bar({ state, emitter, navigateToTab }: BottomTabBarProps) {
       if (!here && !event.defaultPrevented) navigateToTab(route.key);
     };
     return (
-      <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: here }} onPress={go} style={look.tab} onLayout={({ nativeEvent: { layout } }) => setPlaces((all) => ({ ...all, [i]: layout }))}>
+      <Pressable key={route.key} ref={route.name === "calls" || route.name === "profile" ? spot(route.name) : undefined} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: here }} onPress={go} style={look.tab} onLayout={({ nativeEvent: { layout } }) => setPlaces((all) => ({ ...all, [i]: layout }))}>
         <Icon name={icon} color={color} />
         <T size={here ? "strong" : "body"} maxFontSizeMultiplier={1.2} color={color} style={{ fontSize: 13, lineHeight: 18 }}>{label}</T>
       </Pressable>
@@ -49,7 +50,7 @@ function Bar({ state, emitter, navigateToTab }: BottomTabBarProps) {
         <View style={{ width: 68 }} />
         {tabs.slice(2)}
       </View>
-      <Press deep={0.92} accessibilityRole="button" accessibilityLabel="Create a task" onPress={() => router.push({ pathname: "/assistant/outgoing", params: { mode: "new" } })} style={look.add}>
+      <Press ref={spot("add")} deep={0.92} accessibilityRole="button" accessibilityLabel="Create a task" onPress={() => router.push({ pathname: "/assistant/outgoing", params: { mode: "new" } })} style={look.add}>
         <Icon name="add" size={30} color={colors.white} />
       </Press>
     </View>

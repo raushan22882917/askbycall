@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from "react";
-import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import { useEffect, type ReactNode, type Ref } from "react";
+import { Pressable, type PressableProps, type StyleProp, type ViewInstance, type ViewStyle } from "react-native";
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSpring, withTiming } from "react-native-reanimated";
 
 /** One spring for the whole app: quick, and it hardly swings past its end. */
@@ -7,7 +7,7 @@ export const SPRING = { damping: 22, stiffness: 260, mass: 0.8, reduceMotion: Re
 const Touch = Animated.createAnimatedComponent(Pressable);
 
 /** Everything that can be tapped gives way a little under the finger. */
-export function Press({ style, deep = 0.97, onPressIn, onPressOut, ...rest }: Omit<PressableProps, "style"> & { style?: StyleProp<ViewStyle>; deep?: number }) {
+export function Press({ style, deep = 0.97, onPressIn, onPressOut, ...rest }: Omit<PressableProps, "style"> & { style?: StyleProp<ViewStyle>; deep?: number; ref?: Ref<ViewInstance> }) {
   const still = useReducedMotion();
   const down = useSharedValue(0);
   const give = useAnimatedStyle(() => ({ opacity: 1 - down.get() * (still ? 0.25 : 0.08), transform: [{ scale: still ? 1 : 1 - down.get() * (1 - deep) }] }));

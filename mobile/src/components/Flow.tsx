@@ -29,9 +29,9 @@ export function Flow({ title, onBack, side, foot, page, children }: { title: str
   );
 }
 
-/** The line to the next step is drawn when the step before it is done. */
-function Line({ on }: { on: boolean }) {
-  const draw = useAnimatedStyle(() => ({ transform: [{ scaleX: withTiming(on ? 1 : 0, { duration: 320, reduceMotion: ReduceMotion.System }) }] }));
+/** The line to a step is full when the person is there, and half drawn when it is the next one. */
+function Line({ drawn }: { drawn: number }) {
+  const draw = useAnimatedStyle(() => ({ transform: [{ scaleX: withTiming(drawn, { duration: 320, reduceMotion: ReduceMotion.System }) }] }));
   return <View style={look.line}><Animated.View style={[look.drawn, draw]} /></View>;
 }
 
@@ -39,7 +39,7 @@ export const Steps = ({ names, at }: { names: readonly string[]; at: number }) =
   <View accessible accessibilityLabel={`Step ${at + 1} of ${names.length}, ${names[at]}`} style={{ flexDirection: "row" }}>
     {names.map((name, i) => (
       <View key={name} style={{ flex: 1, alignItems: "center", gap: 6 }}>
-        {i > 0 && <Line on={i <= at} />}
+        {i > 0 && <Line drawn={i <= at ? 1 : i === at + 1 ? 0.55 : 0} />}
         <View style={[look.number, i <= at && { backgroundColor: colors.primary }]}>
           {i < at ? <Animated.View entering={ZoomIn.springify().damping(14).stiffness(260).reduceMotion(ReduceMotion.System)}><Icon name="tick" size={18} color={colors.white} /></Animated.View> : <T size="strong" maxFontSizeMultiplier={1.1} color={i === at ? colors.white : colors.text} style={{ fontSize: 15, lineHeight: 20 }}>{i + 1}</T>}
         </View>
@@ -49,9 +49,9 @@ export const Steps = ({ names, at }: { names: readonly string[]; at: number }) =
   </View>
 );
 
-export const Part = ({ icon, title, children }: { icon: IconName; title: string; children: ReactNode }) => (
+export const Part = ({ icon, title, side, children }: { icon: IconName; title: string; /** A small button next to the title. */ side?: ReactNode; children: ReactNode }) => (
   <View style={[box.card, { gap: 16 }]}>
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Icon name={icon} /><T size="heading" style={{ flex: 1 }}>{title}</T></View>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Icon name={icon} /><T size="heading" style={{ flex: 1 }}>{title}</T>{side}</View>
     {children}
   </View>
 );

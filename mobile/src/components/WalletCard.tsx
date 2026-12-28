@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { getWallet, type Wallet } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { spot } from "@/lib/tour";
 import { rupees } from "@/lib/usage";
 import { box } from "./Flow";
 import { Icon } from "./Icon";
@@ -29,7 +30,7 @@ export function WalletCard() {
   if (!wallet) return null;
   const text = !wallet.on ? "You pay nothing for AI calls now" : wallet.low ? "Your credit is used up" : "Your credit for AI calls";
   return (
-    <Press accessibilityRole="button" accessibilityLabel={`Wallet, ${credit(wallet)}. ${text}`} onPress={() => router.push("/account/wallet")} style={[box.card, { flexDirection: "row", alignItems: "center", gap: 12 }]}>
+    <Press ref={spot("wallet")} accessibilityRole="button" accessibilityLabel={`Wallet, ${credit(wallet)}. ${text}`} onPress={() => router.push("/account/wallet")} style={[box.card, { flexDirection: "row", alignItems: "center", gap: 12 }]}>
       <View style={box.badge}><Icon name="rupee" /></View>
       <View style={{ flex: 1 }}>
         <T size="strong">Wallet</T>

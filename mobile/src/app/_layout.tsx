@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 import { AllowFirst } from "@/components/Allow";
 import { Onboarding } from "@/components/Onboarding";
+import { Tour } from "@/components/Tour";
 import { colors } from "@/components/ui";
 import { keepCalendarFresh } from "@/lib/calendar";
 import { SessionProvider, useSession } from "@/lib/session";
@@ -44,7 +45,7 @@ function Screens() {
     <>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
-      {state === "in" && !outside && (me?.set_up === false ? <Onboarding /> : <AllowFirst />)}
+      {state === "in" && !outside && (me?.set_up === false ? <Onboarding /> : <><Tour key={me?.id} /><AllowFirst /></>)}
     </>
   );
 }

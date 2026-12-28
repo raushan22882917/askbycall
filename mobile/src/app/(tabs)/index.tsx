@@ -16,6 +16,7 @@ import { BAR, colors, Notice, T } from "@/components/ui";
 import { getCalls } from "@/lib/api";
 import { recently, type SessionRow } from "@/lib/assistant";
 import { useSession } from "@/lib/session";
+import { home, spot, type Spot } from "@/lib/tour";
 import { useOverview } from "@/lib/useOverview";
 
 const PURPLE = "#4a2bc2";
@@ -59,7 +60,7 @@ function Dashboard() {
   const count = (kind: "incoming" | "outgoing" | "completed") => all?.counts?.[kind] ?? "–";
   return (
     <View style={look.back}>
-      <ScrollView refreshControl={<RefreshControl refreshing={pulling} tintColor={colors.primary} onRefresh={pull} />} contentContainerStyle={{ paddingTop: edge.top + 8, paddingBottom: edge.bottom + BAR + 16 }}>
+      <ScrollView ref={(list) => { home.list = list; }} scrollEventThrottle={32} onScroll={({ nativeEvent }) => { home.at = nativeEvent.contentOffset.y; }} refreshControl={<RefreshControl refreshing={pulling} tintColor={colors.primary} onRefresh={pull} />} contentContainerStyle={{ paddingTop: edge.top + 8, paddingBottom: edge.bottom + BAR + 16 }}>
         <View style={look.page}>
           <View style={look.row}>
             <Image source={require("../../../assets/emblem.png")} style={{ width: 44, height: 44, marginLeft: -4 }} accessible={false} />
@@ -86,8 +87,8 @@ function Dashboard() {
           {all?.callback && <ResultCard key={all.callback.id} waiting={all.callback} />}
 
           <Rise at={1} style={{ flexDirection: "row", gap: 12 }}>
-            <Helper art={require("../../../assets/robot-in.png")} title="AI Receptionist" text="Answers your calls when you’re busy or unavailable." tag="Incoming" tagIcon="in" tagColor={GREEN} color={colors.primary} action="Open" icon="robot" to="/assistant/incoming" back="linear-gradient(140deg, #cfe4fd 0%, #a9d0fc 100%)" />
-            <Helper art={require("../../../assets/robot-out.png")} title="AI Caller" text="Makes calls on your behalf to get things done." tag="Outgoing" tagIcon="out" tagColor={PURPLE} color={PURPLE} action="Create a Task" icon="plus" to={{ pathname: "/assistant/outgoing", params: { mode: "new" } }} back="linear-gradient(140deg, #e6defc 0%, #bfc3fb 100%)" />
+            <Helper spot="in" art={require("../../../assets/robot-in.png")} title="AI Receptionist" text="Answers your calls when you’re busy or unavailable." tag="Incoming" tagIcon="in" tagColor={GREEN} color={colors.primary} action="Open" icon="robot" to="/assistant/incoming" back="linear-gradient(140deg, #cfe4fd 0%, #a9d0fc 100%)" />
+            <Helper spot="out" art={require("../../../assets/robot-out.png")} title="AI Caller" text="Makes calls on your behalf to get things done." tag="Outgoing" tagIcon="out" tagColor={PURPLE} color={PURPLE} action="Create a Task" icon="plus" to={{ pathname: "/assistant/outgoing", params: { mode: "new" } }} back="linear-gradient(140deg, #e6defc 0%, #bfc3fb 100%)" />
           </Rise>
 
           {forward && <ForwardPanel forward={forward} />}
@@ -138,9 +139,9 @@ function Dashboard() {
   );
 }
 
-function Helper({ art, title, text, tag, tagIcon, tagColor, color, action, icon, to, back }: { art: ImageSourcePropType; title: string; text: string; tag: string; tagIcon: IconName; tagColor: string; color: string; action: string; icon: IconName; to: Href; back: string }) {
+function Helper({ spot: name, art, title, text, tag, tagIcon, tagColor, color, action, icon, to, back }: { spot: Spot; art: ImageSourcePropType; title: string; text: string; tag: string; tagIcon: IconName; tagColor: string; color: string; action: string; icon: IconName; to: Href; back: string }) {
   return (
-    <Press accessibilityRole="button" accessibilityLabel={`${title}. ${text} ${action}`} onPress={() => router.push(to)} style={[look.helper, { experimental_backgroundImage: back }]}>
+    <Press ref={spot(name)} accessibilityRole="button" accessibilityLabel={`${title}. ${text} ${action}`} onPress={() => router.push(to)} style={[look.helper, { experimental_backgroundImage: back }]}>
       <View style={look.tag}><Icon name={tagIcon} size={13} color={tagColor} /><T size="strong" maxFontSizeMultiplier={1.1} color={tagColor} style={{ fontSize: 12, lineHeight: 16 }}>{tag}</T></View>
       <Image source={art} style={{ width: 114, height: 80, marginLeft: -4 }} accessible={false} />
       <T size="strong" maxFontSizeMultiplier={1.2} style={{ fontSize: 19, lineHeight: 25, marginTop: 4 }}>{title}</T>
