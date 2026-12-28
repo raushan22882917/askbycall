@@ -11,6 +11,7 @@ import { Button, colors, Field, Notice, Quiet, Waiting } from "@/components/ui";
 import SimCalls from "../../../modules/simcalls";
 import { explain, Problem } from "@/lib/api";
 import { getReceptionist, leaveNumber, readPaper, teachReceptionist, type MyLine, type Receptionist } from "@/lib/assistant";
+import { MOST_KNOWLEDGE, MOST_WISHES, room } from "@/lib/room";
 
 const ABOUT = "People call your own number, as always. Your phone rings first. The AI takes the call when you decline it or do not answer.\n\nThis replaces voicemail for those calls, and your phone company may charge for forwarded calls.";
 const SHARED = "When someone calls, your phone tells our server who is ringing, so the AI knows that the call is yours. We keep that scrambled, for a few minutes.\n\nIf your phone is off, has no internet, or the caller hides their number, the AI cannot know that the call is for you. It then takes no message.";
@@ -74,8 +75,8 @@ export default function YourNumber() {
           {line.state === "ready" && !line.shared && <Quiet text="Stop real calls" color={colors.errorText} disabled={busy} onPress={askLeave} />}
           <Part icon="note" title="What the AI knows">
             <Button text={busy ? "Please wait" : "Add a photo or PDF"} disabled={busy} onPress={read} color={colors.bg2} on={colors.primary} />
-            <Field label="Tell callers" hint={`No password, OTP or bank detail. ${text.knowledge.length} of 6000`} placeholder={"Shop: Asha Tailors, near the bus stand\nOpen Monday to Saturday, 10 AM to 8 PM"} multiline value={text.knowledge} onChangeText={(knowledge) => type({ knowledge })} error={problem?.fields.knowledge} style={{ minHeight: 150 }} />
-            <Field label="How to handle calls" hint={`${text.wishes.length} of 1500`} placeholder="Ask which dress it is about and the bill number" multiline value={text.wishes} onChangeText={(wishes) => type({ wishes })} error={problem?.fields.wishes} style={{ minHeight: 100 }} />
+            <Field label="Tell callers" hint={`No password, OTP or bank detail. ${room(text.knowledge, MOST_KNOWLEDGE)}`} placeholder={"Shop: Asha Tailors, near the bus stand\nOpen Monday to Saturday, 10 AM to 8 PM"} multiline value={text.knowledge} onChangeText={(knowledge) => type({ knowledge })} error={problem?.fields.knowledge} style={{ minHeight: 150 }} />
+            <Field label="How to handle calls" hint={room(text.wishes, MOST_WISHES)} placeholder="Ask which dress it is about and the bill number" multiline value={text.wishes} onChangeText={(wishes) => type({ wishes })} error={problem?.fields.wishes} style={{ minHeight: 100 }} />
           </Part>
         </>
       )}
