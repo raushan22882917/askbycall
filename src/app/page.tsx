@@ -6,7 +6,10 @@ import Link from "next/link";
 import { CallStage } from "@/components/CallStage";
 import { FriendsLeft, FriendsRight, FriendsTogether, PhoneAtRest } from "@/components/Friends";
 import { Logo } from "@/components/Logo";
+import { SampleCall } from "@/components/SampleCall";
 import { apkSize } from "@/lib/apk";
+import { PRICES, RUPEE } from "@/lib/wallet/prices";
+import { offer } from "@/lib/wallet/wallet";
 import "./landing.css";
 import answer from "./screens/answer.webp";
 import calendar from "./screens/calendar.webp";
@@ -44,6 +47,7 @@ const ASKS = [
 const QUESTIONS = [
   ["Does it call real people?", "This is new and in early testing. In the app, the AI can ring a contact of yours, now or at a time you set, but only after you check the plan and say yes. It rings Indian mobile numbers from 9 AM to 9 PM, and the call is paid from your wallet. In a test call no real phone rings."],
   ["Will the other person know it is an AI?", "Yes. It says so in its first sentence, and it never pretends to be human."],
+  ["Is the other person told that their words are saved?", "Yes. When the AI calls someone, it says at the start that it will note their answers for you. When it answers a call on its own number, it says that the call may be recorded."],
   ["Can it pay or book for me?", "It never pays. It agrees to a booking only if you allowed that in the plan, and “done” appears only when the other person’s own words confirm it."],
   ["What does it tell people who call me?", "Only what you approved. For each note and each calendar event you choose who may hear it: everyone, trusted contacts, or nobody."],
   ["Which phones does it work on?", "Android 7 or newer. There is no iPhone version yet."],
@@ -54,6 +58,13 @@ const ABOUT = { "@context": "https://schema.org", "@type": "WebSite", name: "Ask
 function Download({ bytes }: { bytes: number | null }) {
   if (!bytes) return <p className="hint">The Android app is being updated. Please come back in a few minutes.</p>;
   return <a className="pill" href="/download/askbycall.apk" download><DownloadIcon size={18} strokeWidth={2} aria-hidden />Download for Android<span className="sr">, {Math.round(bytes / 1_000_000)} MB</span></a>;
+}
+/** What a real call costs, from the same prices the wallet uses. */
+function Cost() {
+  const { on, gift, times } = offer();
+  if (!on) return null;
+  const minute = ((PRICES.agent + 2 * PRICES.phone) * times) / RUPEE;
+  return <p className="hint">Real calls are in early testing: ₹{minute.toFixed(2)} for each started minute{gift ? `, ₹${gift} free at the start` : ""}. <Link href="/pricing">See prices</Link></p>;
 }
 const Handset = ({ src, alt }: { src: StaticImageData; alt: string }) => (
   <div className="stand"><div className="handset"><Image src={src} alt={alt} sizes="300px" /></div></div>
@@ -81,8 +92,9 @@ export default async function Home() {
           <div className="hero-copy">
             <h1>Finish the calls you keep avoiding</h1>
             <p>Tell AskByCall who to call and what to ask. The AI does the talking in a test call and brings back the answer.</p>
-            <div className="acts"><Download bytes={apk} /></div>
-            <p className="hint">Free for Android 7 or newer. Real calls are in early testing.</p>
+            <div className="acts"><Download bytes={apk} /><SampleCall /></div>
+            <p className="hint">Free for Android 7 or newer. The sample is made with AI voices.</p>
+            <Cost />
           </div>
           <FriendsRight />
         </section>
@@ -181,7 +193,7 @@ export default async function Home() {
             <p className="tag">Safe</p>
             <h2>Rules it never breaks</h2>
             <p>The AI works inside the limits you set. If it cannot handle something safely, it stops and leaves the decision to you.</p>
-            <Ticks all={["Says that it is an AI", "Calls only after you tap Call", "Never pays", "Never shares an OTP", "Never invents an answer"]} />
+            <Ticks all={["Says that it is an AI", "Says that it notes the answers", "Calls only after you tap Call", "Never pays", "Never shares an OTP", "Never invents an answer"]} />
           </div>
         </section>
 
@@ -226,6 +238,7 @@ export default async function Home() {
               </ol>
               <Download bytes={apk} />
               <p className="hint">{apk ? `${Math.round(apk / 1_000_000)} MB. ` : ""}It is not in the public Play Store yet, so your phone may show a warning.</p>
+              <Cost />
             </div>
             <FriendsTogether />
           </div>
