@@ -1,6 +1,6 @@
 import "server-only";
 import { BACKUP, setting } from "../sarvam";
-import { maybeMisheard, words, writtenIn, type AiVoice, type Language } from "./language";
+import { maybeMisheard, spoken, words, writtenIn, type AiVoice, type Language } from "./language";
 import { used } from "../wallet/meter";
 import { tokens } from "../wallet/prices";
 import { timed } from "./work";
@@ -70,7 +70,7 @@ async function speakOnce(text: string, voice: string, now: Language, who: AiVoic
   const response = await fetch("https://api.sarvam.ai/text-to-speech", {
     method: "POST",
     headers: { ...key(), "content-type": "application/json" },
-    body: JSON.stringify({ text, language_code: speech, model: "bulbul:v4-flash", speaker: always ? voice : own ?? voice, speech_sample_rate: RATE }),
+    body: JSON.stringify({ text: spoken(text, speech), language_code: speech, model: "bulbul:v4-flash", speaker: always ? voice : own ?? voice, speech_sample_rate: RATE }),
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new Error(`Sarvam text to speech answered ${response.status}`);

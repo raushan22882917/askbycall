@@ -202,3 +202,8 @@ export function followLanguage(now: Language, said: string, heard?: string | nul
   const next = heard ? languages.find((key) => LANGUAGES[key].speech === heard) : writtenIn(said, now);
   return next && next !== now && sure >= 0.6 && count(said) >= 3 && !maybeMisheard(now, said, heard) ? next : now;
 }
+
+/** English text as the voice should read it. Sarvam's voice reads "10-12" as "one zero one two", and spells "opp." letter by letter. Phone and order numbers stay as they are. */
+export const spoken = (text: string, speech: string) => speech !== "en-IN" ? text : text
+  .replace(/(?<![\w-]|\d[./:,])(\d{1,2}(?:[:.]\d{2})?(?: ?[ap]\.?m\.?)?) ?[-\u2013] ?(\d{1,2}(?:[:.]\d{2})?)(?![\w-]*-|\d|[/:]\d)/gi, "$1 to $2")
+  .replace(/\bopp\. /gi, "opposite ");
