@@ -91,7 +91,7 @@ Ten Sarvam products, each with a real job. The first four are at work in the cal
 
 ## Safety
 
-The AI always says it is an AI. It never pays, shares OTPs or card details, or books anything you did not allow. Your keys stay on the server. Only the words of an assistant call are saved, not the sound, and you can delete them. Talks on the Try it page are deleted after one day, and have daily limits.
+The AI always says it is an AI. It never pays, shares OTPs or card details, or books anything you did not allow. Your keys stay on the server. Only the words of an assistant call are saved, not the sound, and you can delete them.
 
 ## Run the website and server
 
@@ -132,6 +132,7 @@ npx expo run:android
 
 ```bash
 npm test                  # rules, without the internet
+npx next typegen          # once, on a fresh copy
 npm run typecheck
 npm run try:assistants    # real conversations with Sarvam, costs a few paise
 ```
